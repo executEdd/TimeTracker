@@ -3,12 +3,10 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// La captura, los tramos y la inactividad viven en la biblioteca (`lib.rs`).
 mod auth;
-mod capture;
 mod commands;
 mod external;
-mod idle;
-mod spans;
 mod storage;
 mod sync;
 

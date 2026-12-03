@@ -1,1 +1,172 @@
-//! Junta muestras iguales seguidas en un evento con inicio y fin.
+//! Junta muestras iguales seguidas en un evento con inicio y fin (UTC).
+
+use chrono::{DateTime, TimeDelta, Utc};
+use timetracker_common::event::{ActivityEvent, EventKind, WindowInfo};
+use uuid::Uuid;
+
+/// Los tramos más cortos se descartan: son cambios de ventana de paso (Alt+Tab).
+pub const MIN_SPAN: TimeDelta = TimeDelta::seconds(3);
+
+/// Si entre dos muestras pasa más que esto (equipo suspendido, hilo detenido), el tramo se
+/// cierra en la última muestra vista: el tiempo que no se observó no se cuenta.
+pub const MAX_GAP: TimeDelta = TimeDelta::seconds(10);
+
+/// Arma tramos a partir de muestras periódicas de la ventana activa.
+#[derive(Debug, Default)]
+pub struct SpanBuilder {
+    open: Option<OpenSpan>,
+}
+
+#[derive(Debug)]
+struct OpenSpan {
+    window: WindowInfo,
+    started_at: DateTime<Utc>,
+    last_seen: DateTime<Utc>,
+}
+
+impl SpanBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Agrega una muestra. Si la ventana cambió (o ya no hay), devuelve el tramo que se cerró.
+    pub fn push(
+        &mut self,
+        sample: Option<WindowInfo>,
+        now: DateTime<Utc>,
+    ) -> Option<ActivityEvent> {
+        if let Some(open) = &mut self.open
+            && now - open.last_seen <= MAX_GAP
+            && sample.as_ref() == Some(&open.window)
+        {
+            open.last_seen = now;
+            return None;
+        }
+
+        let closed = self.flush(now);
+        self.open = sample.map(|window| OpenSpan {
+            window,
+            started_at: now,
+            last_seen: now,
+        });
+        closed
+    }
+
+    /// Cierra el tramo abierto, por ejemplo al detectar inactividad o al salir.
+    pub fn flush(&mut self, now: DateTime<Utc>) -> Option<ActivityEvent> {
+        let open = self.open.take()?;
+        let ended_at = if now - open.last_seen > MAX_GAP {
+            open.last_seen
+        } else {
+            now
+        };
+        (ended_at - open.started_at >= MIN_SPAN).then(|| ActivityEvent {
+            event_id: Uuid::new_v4(),
+            started_at: open.started_at,
+            ended_at,
+            kind: EventKind::Window {
+                window: open.window,
+            },
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(secs: i64) -> DateTime<Utc> {
+        "2026-12-03T15:00:00Z".parse::<DateTime<Utc>>().unwrap() + TimeDelta::seconds(secs)
+    }
+
+    fn win(process: &str, title: &str) -> Option<WindowInfo> {
+        Some(WindowInfo {
+            process_name: process.into(),
+            window_title: Some(title.into()),
+            file_path: None,
+            url: None,
+            tab_title: None,
+        })
+    }
+
+    fn window_of(event: &ActivityEvent) -> &WindowInfo {
+        match &event.kind {
+            EventKind::Window { window } => window,
+            other => panic!("se esperaba un evento de ventana, llegó {other:?}"),
+        }
+    }
+
+    #[test]
+    fn tres_muestras_iguales_y_una_distinta_cierran_un_tramo() {
+        let mut spans = SpanBuilder::new();
+        let excel = win("EXCEL.EXE", "Prenomina_BS.xlsx - Excel");
+        assert!(spans.push(excel.clone(), at(0)).is_none());
+        assert!(spans.push(excel.clone(), at(2)).is_none());
+        assert!(spans.push(excel.clone(), at(4)).is_none());
+
+        let event = spans
+            .push(win("NOI.exe", "Empresa 04"), at(6))
+            .expect("cerró el tramo de Excel");
+        assert_eq!(event.started_at, at(0));
+        assert_eq!(event.ended_at, at(6));
+        assert_eq!(Some(window_of(&event)), excel.as_ref());
+    }
+
+    #[test]
+    fn una_muestra_vacia_cierra_el_tramo_y_no_abre_otro() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("EXCEL.EXE", "a.xlsx - Excel"), at(0));
+        assert!(spans.push(None, at(10)).is_some());
+        assert!(spans.flush(at(20)).is_none());
+    }
+
+    #[test]
+    fn un_tramo_menor_a_3_segundos_se_descarta() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("EXCEL.EXE", "a.xlsx - Excel"), at(0));
+        assert!(spans.push(win("chrome.exe", "SAT"), at(2)).is_none());
+    }
+
+    #[test]
+    fn cambiar_solo_el_titulo_abre_un_tramo_nuevo() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("EXCEL.EXE", "a.xlsx - Excel"), at(0));
+        let event = spans
+            .push(win("EXCEL.EXE", "b.xlsx - Excel"), at(8))
+            .unwrap();
+        assert_eq!(
+            window_of(&event).window_title.as_deref(),
+            Some("a.xlsx - Excel")
+        );
+    }
+
+    #[test]
+    fn un_hueco_largo_cierra_en_la_ultima_muestra_vista() {
+        let mut spans = SpanBuilder::new();
+        let excel = win("EXCEL.EXE", "a.xlsx - Excel");
+        spans.push(excel.clone(), at(0));
+        spans.push(excel.clone(), at(10));
+
+        // El equipo se suspendió 10 min: el tramo termina en la última muestra, no al despertar.
+        let event = spans.push(excel, at(610)).expect("cerró antes del hueco");
+        assert_eq!(event.ended_at, at(10));
+    }
+
+    #[test]
+    fn flush_cierra_el_tramo_abierto() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("EXCEL.EXE", "a.xlsx - Excel"), at(0));
+        let event = spans.flush(at(5)).unwrap();
+        assert_eq!(event.ended_at, at(5));
+        assert!(spans.flush(at(6)).is_none());
+    }
+
+    #[test]
+    fn cada_tramo_tiene_un_event_id_distinto() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("A.exe", "a"), at(0));
+        let first = spans.push(win("B.exe", "b"), at(5)).unwrap();
+        let second = spans.push(win("C.exe", "c"), at(10)).unwrap();
+        assert_ne!(first.event_id, second.event_id);
+    }
+}
