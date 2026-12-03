@@ -6,6 +6,7 @@
 // La captura, los tramos y la inactividad viven en la biblioteca (`lib.rs`).
 mod activity;
 mod auth;
+mod catalog;
 mod commands;
 mod external;
 mod idle_prompt;
@@ -13,6 +14,8 @@ mod sync;
 #[cfg(test)]
 mod test_server;
 mod tray;
+
+use tauri::Manager;
 
 fn main() {
     timetracker_common::logging::init("info");
@@ -32,6 +35,7 @@ fn main() {
         .setup(move |app| {
             specta.mount_events(app);
             auth::init(app.handle())?;
+            app.manage(idle_prompt::PendingIdle::default());
             tray::create(app.handle())?;
             activity::start(app.handle())?;
             sync::start(app.handle());

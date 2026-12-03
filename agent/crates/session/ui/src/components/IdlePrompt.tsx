@@ -4,8 +4,7 @@
 // panel de la bandeja, donde Aura aparece dormida (el estado sigue en `idle`/`locked`) y despierta
 // sola cuando el ciclo de captura vuelve a `active`. Si el usuario vuelve a usar la computadora
 // sin hacer clic, el agente cierra el aviso solo.
-// Pendiente (D2.6): preguntar en el panel qué hacer con el tiempo inactivo (descartar, mantener
-// o reasignar).
+// Al volver, el panel pregunta qué hacer con el tiempo inactivo (`IdleQuestion.tsx`, D2.6).
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { m } from 'motion/react';

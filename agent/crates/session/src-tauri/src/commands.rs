@@ -6,6 +6,8 @@ use tauri::{AppHandle, State};
 
 use crate::activity::{ActivityNow, CurrentActivity};
 use crate::auth::{self, Auth, SessionChanged, SessionUser};
+use crate::catalog::{self, Catalog};
+use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
 use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
 
@@ -18,13 +20,17 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             open_panel,
             session_user,
             login,
-            logout
+            logout,
+            catalog,
+            pending_idle,
+            resolve_idle
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
             ActivityNow,
             SessionChanged,
-            SyncChanged
+            SyncChanged,
+            IdleAsked
         ])
 }
 
@@ -76,6 +82,32 @@ async fn login(app: AppHandle, email: String, password: String) -> Result<Sessio
 #[specta::specta]
 fn logout(app: AppHandle) {
     auth::logout(&app);
+}
+
+/// Clientes y procesos activos para los selectores.
+#[tauri::command]
+#[specta::specta]
+async fn catalog(app: AppHandle) -> Result<Catalog, String> {
+    catalog::fetch(&app).await
+}
+
+/// El tiempo inactivo que falta responder, si hay.
+#[tauri::command]
+#[specta::specta]
+fn pending_idle(state: State<'_, PendingIdle>) -> Option<IdleAsk> {
+    state.get()
+}
+
+/// Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`.
+#[tauri::command]
+#[specta::specta]
+fn resolve_idle(
+    app: AppHandle,
+    choice: IdleChoice,
+    client_id: Option<String>,
+    process_id: Option<String>,
+) -> Result<(), String> {
+    idle_prompt::resolve(&app, choice, client_id, process_id)
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

@@ -13,6 +13,7 @@ use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use timetracker_common::event::{ActivityEvent, WindowInfo};
 use timetracker_session_core::capture;
+use timetracker_session_core::idle::prompt::AwayTracker;
 use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
@@ -101,6 +102,7 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
     let mut window: Option<WindowInfo> = None;
     let mut since = Utc::now();
     let mut last_state = ActivityState::Active;
+    let mut away = AwayTracker::default();
 
     loop {
         let now = Utc::now();
@@ -124,6 +126,18 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
                 idle_prompt::close(app);
             }
             last_state = state;
+        }
+
+        // Al volver de una ausencia, el panel pregunta qué hacer con ese tiempo (D2.6).
+        let away_since = match (state, idle_state) {
+            (ActivityState::Idle | ActivityState::Locked, IdleState::Idle { since })
+            | (ActivityState::Idle | ActivityState::Locked, IdleState::Locked { since }) => {
+                Some(since)
+            }
+            _ => None,
+        };
+        if let Some(period) = away.update(away_since, now) {
+            idle_prompt::ask(app, period);
         }
 
         let sample = match state {
