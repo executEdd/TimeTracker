@@ -105,7 +105,8 @@ export default function TrayMenu() {
   const aura = useRef<AuraCristalElement>(null);
 
   // Cuando cambia la ventana, el personaje "te cuenta" el cambio.
-  const windowKey = `${activity?.process_name}|${activity?.window_title}`;
+  // Cambia solo cuando empieza otra actividad (no por un indicador animado en el título).
+  const windowKey = `${activity?.process_name}|${activity?.since_ms}`;
   const lastWindowKey = useRef(windowKey);
   useEffect(() => {
     if (lastWindowKey.current !== windowKey && activity?.process_name) {
