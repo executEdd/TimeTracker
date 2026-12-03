@@ -15,6 +15,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { AgentTokenGuard } from '../auth/agent-token.guard';
 import type { AuthUser } from '../auth/roles';
+import { ClassificationService } from '../classification/classification.service';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 
@@ -64,7 +65,10 @@ const validateBatch = ajv.compile<IngestBatch>({
 
 @Controller('ingest')
 export class IngestController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly classification: ClassificationService,
+  ) {}
 
   @Post('events')
   @HttpCode(200)
@@ -113,7 +117,12 @@ export class IngestController {
     });
 
     const { count } = await this.prisma.event.createMany({ data, skipDuplicates: true });
-    // TODO(B3/B4): clasificar y consolidar los días de este usuario que tocó el lote.
+    // Los ya clasificados se saltan, así que reenviar un lote no cambia nada.
+    await this.classification.classifyEvents(
+      req.user.sub,
+      events.map((e) => e.event_id),
+    );
+    // TODO(B4): consolidar en bloques los días de este usuario que tocó el lote.
     return { accepted: count, duplicates: events.length - count };
   }
 }

@@ -37,7 +37,15 @@ const processes: ProcessSeed[] = [
     name: 'NOMINA',
     color: '#2563eb',
     executables: ['NOI.exe'],
-    keywords: ['nomina', 'prenomina', 'timbrado', 'finiquito', 'aguinaldo', 'recibo de nomina'],
+    keywords: [
+      'noi',
+      'nomina',
+      'prenomina',
+      'timbrado',
+      'finiquito',
+      'aguinaldo',
+      'recibo de nomina',
+    ],
   },
   {
     code: 4,
@@ -91,7 +99,7 @@ const processes: ProcessSeed[] = [
     name: 'CONTABILIDAD',
     color: '#a16207',
     executables: ['COI.exe'],
-    keywords: ['poliza', 'conciliacion bancaria', 'auxiliar', 'contabilidad'],
+    keywords: ['coi', 'poliza', 'conciliacion bancaria', 'auxiliar', 'contabilidad'],
   },
   {
     code: 12,
