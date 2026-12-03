@@ -5,6 +5,7 @@
 use tauri::{AppHandle, State};
 
 use crate::activity::{ActivityNow, CurrentActivity};
+use crate::auth::{self, Auth, SessionChanged, SessionUser};
 use crate::tray::{self, PauseChanged, PauseState};
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -13,9 +14,16 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             is_paused,
             set_paused,
             current_activity,
-            open_panel
+            open_panel,
+            session_user,
+            login,
+            logout
         ])
-        .events(tauri_specta::collect_events![PauseChanged, ActivityNow])
+        .events(tauri_specta::collect_events![
+            PauseChanged,
+            ActivityNow,
+            SessionChanged
+        ])
 }
 
 /// Lo que el agente está registrando ahora (el panel lo pide al abrirse; después escucha
@@ -45,6 +53,27 @@ fn is_paused(state: State<'_, PauseState>) -> bool {
 #[specta::specta]
 fn set_paused(app: AppHandle, paused: bool) {
     tray::set_paused(&app, paused);
+}
+
+/// El usuario con la sesión iniciada, o `null` si hay que pedir correo y contraseña.
+#[tauri::command]
+#[specta::specta]
+fn session_user(state: State<'_, Auth>) -> Option<SessionUser> {
+    state.user()
+}
+
+/// Inicia sesión (`POST /auth/login`) y guarda el token cifrado.
+#[tauri::command]
+#[specta::specta]
+async fn login(app: AppHandle, email: String, password: String) -> Result<SessionUser, String> {
+    auth::login(&app, &email, &password).await
+}
+
+/// Cierra la sesión y borra el token guardado.
+#[tauri::command]
+#[specta::specta]
+fn logout(app: AppHandle) {
+    auth::logout(&app);
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

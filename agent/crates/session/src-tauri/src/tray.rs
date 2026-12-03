@@ -1,7 +1,7 @@
 //! Ícono en la bandeja y mini panel (ventana `tray`).
 //!
 //! Clic izquierdo en el ícono: abre el panel junto al reloj (solo Windows; en Linux el clic
-//! no llega y se usa "Abrir" del menú). Clic derecho: Abrir, Pausar, Salir.
+//! no llega y se usa "Abrir" del menú). Clic derecho: Abrir, Pausar, Cerrar sesión, Salir.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -61,8 +61,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
     let open = MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pausar", true, None::<&str>)?;
+    let logout = MenuItem::with_id(app, "logout", "Cerrar sesión", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &pause, &logout, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("TimeTracker")
@@ -78,6 +79,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     tracing::warn!("no se pudo cambiar el texto del menú: {e}");
                 }
             }
+            "logout" => crate::auth::logout(app),
             "quit" => app.exit(0),
             _ => {}
         })

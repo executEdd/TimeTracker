@@ -5,7 +5,8 @@ import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'luc
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
-import { type ActivityNow, commands, events } from '../bindings';
+import { type ActivityNow, commands, events, type SessionUser } from '../bindings';
+import LoginForm from './LoginForm';
 
 // Datos falsos hasta D2.8 (resumen del día desde el backend).
 const demo = {
@@ -38,6 +39,27 @@ function useActivityNow() {
     };
   }, []);
   return activity;
+}
+
+// En el navegador, `?login` muestra el formulario de inicio de sesión.
+const previewUser: SessionUser | null = new URLSearchParams(location.search).has('login')
+  ? null
+  : { name: 'Contador 1', email: 'contador1@timetracker.test' };
+
+// Quién tiene la sesión iniciada: `undefined` mientras se pregunta, `null` si hay que pedir login.
+function useSession() {
+  const [user, setUser] = useState<SessionUser | null | undefined>(
+    isTauri() ? undefined : previewUser,
+  );
+  useEffect(() => {
+    if (!isTauri()) return;
+    commands.sessionUser().then(setUser);
+    const unlisten = events.sessionChanged.listen((e) => setUser(e.payload.user ?? null));
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+  return [user, setUser] as const;
 }
 
 // Dominio de la URL, sin "www." (ej. "sat.gob.mx").
@@ -131,6 +153,9 @@ const previewState = isTauri()
 export default function TrayMenu() {
   const [paused, togglePause] = usePaused();
   const [listening, setListening] = useState(false);
+  const [user, setUser] = useSession();
+  const signedOut = user === null;
+  const [signingIn, setSigningIn] = useState(false);
   const activity = useActivityNow();
   const elapsed = useElapsed(activity?.since_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
@@ -185,7 +210,18 @@ export default function TrayMenu() {
   }, []);
 
   const state: AuraState =
-    previewState ?? (intro ? introState : paused || away ? 'sleep' : listening ? 'listen' : 'idle');
+    previewState ??
+    (intro
+      ? introState
+      : signingIn
+        ? 'think'
+        : signedOut
+          ? 'listen'
+          : paused || away
+            ? 'sleep'
+            : listening
+              ? 'listen'
+              : 'idle');
 
   // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
   // presentación (que ya empieza saludando).
@@ -205,9 +241,9 @@ export default function TrayMenu() {
     };
   }, []);
 
-  // Simulación hasta D2.5: sincroniza (piensa y se alegra).
+  // Simulación hasta D2.5: sincroniza (piensa y se alegra). Sin sesión no hay a dónde enviar.
   useEffect(() => {
-    if (paused || away) return;
+    if (paused || away || signedOut) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const syncTimer = setInterval(() => {
       aura.current?.play('think', 1500);
@@ -217,7 +253,7 @@ export default function TrayMenu() {
       clearInterval(syncTimer);
       for (const t of timers) clearTimeout(t);
     };
-  }, [paused, away]);
+  }, [paused, away, signedOut]);
 
   // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
 
@@ -290,70 +326,86 @@ export default function TrayMenu() {
         </m.div>
       </div>
 
-      <m.section
-        variants={section}
-        className="grid h-24 place-items-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
-      >
-        <AnimatePresence initial={false}>
-          <m.div
-            key={nowKey}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={base}
-            className="flex w-full flex-col items-center [grid-area:1/1]"
+      {signedOut ? (
+        <m.div variants={section}>
+          <LoginForm
+            onBusy={setSigningIn}
+            onSignedIn={(signedIn) => {
+              setUser(signedIn);
+              aura.current?.play('hello', 2500);
+            }}
+          />
+        </m.div>
+      ) : (
+        <>
+          <m.section
+            variants={section}
+            className="grid h-24 place-items-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
           >
-            {paused ? (
-              <p className="text-ink-3">Captura en pausa</p>
-            ) : activity?.state === 'active' && activity.process_name ? (
-              <>
-                {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
-                <p className="w-full truncate font-medium">
-                  {activity.tab_title ?? activity.window_title}
-                </p>
-                <p className="mt-1 w-full truncate text-ink-3 text-xs">
-                  {activity.process_name}
-                  {host(activity.url) && ` · ${host(activity.url)}`}
-                  <span className="text-amber-300/80"> · Sin clasificar</span>
-                </p>
-                <Ticker value={clock(elapsed)} className="mt-2 text-accent text-lg" />
-              </>
-            ) : (
-              <p className="text-ink-3">{absentLabel[activity?.state ?? 'active']}</p>
+            <AnimatePresence initial={false}>
+              <m.div
+                key={nowKey}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={base}
+                className="flex w-full flex-col items-center [grid-area:1/1]"
+              >
+                {paused ? (
+                  <p className="text-ink-3">Captura en pausa</p>
+                ) : activity?.state === 'active' && activity.process_name ? (
+                  <>
+                    {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
+                    <p className="w-full truncate font-medium">
+                      {activity.tab_title ?? activity.window_title}
+                    </p>
+                    <p className="mt-1 w-full truncate text-ink-3 text-xs">
+                      {activity.process_name}
+                      {host(activity.url) && ` · ${host(activity.url)}`}
+                      <span className="text-amber-300/80"> · Sin clasificar</span>
+                    </p>
+                    <Ticker value={clock(elapsed)} className="mt-2 text-accent text-lg" />
+                  </>
+                ) : (
+                  <p className="text-ink-3">{absentLabel[activity?.state ?? 'active']}</p>
+                )}
+              </m.div>
+            </AnimatePresence>
+          </m.section>
+
+          <m.p variants={section} className="mt-3 text-center text-ink-3 text-xs">
+            Hoy{' '}
+            <span className="font-medium text-ink tabular-nums">
+              {hoursMinutes(demo.todaySeconds)}
+            </span>
+            {demo.unclassifiedBlocks > 0 && (
+              <span className="text-amber-300/80"> · {demo.unclassifiedBlocks} sin clasificar</span>
             )}
-          </m.div>
-        </AnimatePresence>
-      </m.section>
+          </m.p>
 
-      <m.p variants={section} className="mt-3 text-center text-ink-3 text-xs">
-        Hoy{' '}
-        <span className="font-medium text-ink tabular-nums">{hoursMinutes(demo.todaySeconds)}</span>
-        {demo.unclassifiedBlocks > 0 && (
-          <span className="text-amber-300/80"> · {demo.unclassifiedBlocks} sin clasificar</span>
-        )}
-      </m.p>
+          {/* Reunión, Llamada y Visita de autoridad llegan en D2.7. */}
+          <m.fieldset
+            variants={section}
+            aria-label="Actividades fuera de la computadora"
+            className="m-0 mt-3 grid grid-cols-3 gap-2 border-0 p-0"
+            onMouseEnter={() => setListening(true)}
+            onMouseLeave={() => setListening(false)}
+          >
+            <ActionButton icon={Users} label="Reunión" />
+            <ActionButton icon={Phone} label="Llamada" />
+            <ActionButton icon={Landmark} label="Visita de autoridad" />
+          </m.fieldset>
 
-      {/* Reunión, Llamada y Visita de autoridad llegan en D2.7. */}
-      <m.fieldset
-        variants={section}
-        aria-label="Actividades fuera de la computadora"
-        className="m-0 mt-3 grid grid-cols-3 gap-2 border-0 p-0"
-        onMouseEnter={() => setListening(true)}
-        onMouseLeave={() => setListening(false)}
-      >
-        <ActionButton icon={Users} label="Reunión" />
-        <ActionButton icon={Phone} label="Llamada" />
-        <ActionButton icon={Landmark} label="Visita de autoridad" />
-      </m.fieldset>
-
-      {/* Actividad manual (D2.9) y el enlace a la web (D2.8), pendientes. */}
-      <m.footer
-        variants={section}
-        className="mt-3 flex justify-between border-white/6 border-t pt-3 text-xs"
-      >
-        <LinkButton icon={Plus} label="Actividad manual" />
-        <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter />
-      </m.footer>
+          {/* Actividad manual (D2.9) y el enlace a la web (D2.8), pendientes. */}
+          <m.footer
+            variants={section}
+            className="mt-3 flex justify-between border-white/6 border-t pt-3 text-xs"
+          >
+            <LinkButton icon={Plus} label="Actividad manual" />
+            <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter />
+          </m.footer>
+        </>
+      )}
     </m.main>
   );
 }
