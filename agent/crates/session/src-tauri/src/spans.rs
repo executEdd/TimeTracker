@@ -11,6 +11,43 @@ pub const MIN_SPAN: TimeDelta = TimeDelta::seconds(3);
 /// cierra en la última muestra vista: el tiempo que no se observó no se cuenta.
 pub const MAX_GAP: TimeDelta = TimeDelta::seconds(10);
 
+/// Si dos muestras son la misma actividad. Compara el título sin lo que cambia solo: el
+/// indicador animado de una terminal ("◐ npm run…" → "◑ npm run…"), los contadores de
+/// mensajes ("(3) WhatsApp") y las marcas de cambios sin guardar ("*", "●").
+pub fn same_activity(a: &WindowInfo, b: &WindowInfo) -> bool {
+    a.process_name == b.process_name
+        && a.file_path == b.file_path
+        && a.url == b.url
+        && title_key(a.window_title.as_deref()) == title_key(b.window_title.as_deref())
+}
+
+/// Lo mismo para muestras que pueden faltar (`None` = sin ventana).
+pub fn same_sample(a: Option<&WindowInfo>, b: Option<&WindowInfo>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => same_activity(a, b),
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+/// Título sin el contador inicial ("(3) ", "[12] ", "(99+) ") ni símbolos iniciales.
+fn title_key(title: Option<&str>) -> &str {
+    let mut title = title.unwrap_or_default().trim();
+    for (open, close) in [('(', ')'), ('[', ']')] {
+        if let Some(rest) = title.strip_prefix(open)
+            && let Some((count, after)) = rest.split_once(close)
+            && !count.is_empty()
+            && count
+                .trim_end_matches('+')
+                .chars()
+                .all(|c| c.is_ascii_digit())
+        {
+            title = after.trim_start();
+        }
+    }
+    title.trim_start_matches(|c: char| !c.is_alphanumeric())
+}
+
 /// Arma tramos a partir de muestras periódicas de la ventana activa.
 #[derive(Debug, Default)]
 pub struct SpanBuilder {
@@ -37,7 +74,9 @@ impl SpanBuilder {
     ) -> Option<ActivityEvent> {
         if let Some(open) = &mut self.open
             && now - open.last_seen <= MAX_GAP
-            && sample.as_ref() == Some(&open.window)
+            && sample
+                .as_ref()
+                .is_some_and(|s| same_activity(s, &open.window))
         {
             open.last_seen = now;
             return None;
@@ -150,6 +189,62 @@ mod tests {
         // El equipo se suspendió 10 min: el tramo termina en la última muestra, no al despertar.
         let event = spans.push(excel, at(610)).expect("cerró antes del hueco");
         assert_eq!(event.ended_at, at(10));
+    }
+
+    #[test]
+    fn el_indicador_animado_de_una_terminal_no_corta_el_tramo() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("warp.exe", "◐ Clonar repositorio TimeTracker"), at(0));
+        assert!(
+            spans
+                .push(win("warp.exe", "✳ Clonar repositorio TimeTracker"), at(2))
+                .is_none()
+        );
+        assert!(
+            spans
+                .push(win("warp.exe", "◑ Clonar repositorio TimeTracker"), at(4))
+                .is_none()
+        );
+        let event = spans.flush(at(6)).unwrap();
+        assert_eq!(event.ended_at - event.started_at, TimeDelta::seconds(6));
+    }
+
+    #[test]
+    fn los_contadores_y_marcas_no_cortan_el_tramo() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("WhatsApp.Root.exe", "WhatsApp"), at(0));
+        assert!(
+            spans
+                .push(win("WhatsApp.Root.exe", "(3) WhatsApp"), at(2))
+                .is_none()
+        );
+        assert!(
+            spans
+                .push(win("WhatsApp.Root.exe", "[99+] WhatsApp"), at(4))
+                .is_none()
+        );
+        spans.push(win("EXCEL.EXE", "Prenomina_BS.xlsx - Excel"), at(6));
+        assert!(
+            spans
+                .push(win("EXCEL.EXE", "*Prenomina_BS.xlsx - Excel"), at(8))
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn un_titulo_realmente_distinto_si_corta_el_tramo() {
+        let mut spans = SpanBuilder::new();
+        spans.push(win("chrome.exe", "SAT - Declaraciones"), at(0));
+        assert!(
+            spans
+                .push(win("chrome.exe", "IDSE - IMSS"), at(6))
+                .is_some()
+        );
+        // Un número entre paréntesis dentro del nombre no es un contador.
+        assert!(!same_sample(
+            win("EXCEL.EXE", "Prenomina (1).xlsx").as_ref(),
+            win("EXCEL.EXE", "Prenomina (2).xlsx").as_ref()
+        ));
     }
 
     #[test]
