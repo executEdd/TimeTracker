@@ -2,6 +2,7 @@
 // Barra apilada de 2 colores (validados para daltonismo) con leyenda, separación de 2 px y los
 // números también en columnas.
 import type { ReworkRow } from '../../api/provisional';
+import GlassTable from '../GlassTable';
 import { Empty } from './charts';
 
 const CAUSES = [
@@ -25,24 +26,24 @@ export default function ReworkTab({ rows }: { rows: ReworkRow[] }) {
           </span>
         ))}
       </div>
-      <table className="w-full text-sm">
+      <GlassTable>
         <thead>
-          <tr className="border-b text-left text-xs uppercase text-gray-500">
-            <th className="py-2">Cliente</th>
-            <th className="py-2 text-right">Cliente</th>
-            <th className="py-2 text-right">Despacho</th>
-            <th className="py-2 text-right">Total</th>
-            <th className="w-2/5 py-2 pl-6" />
+          <tr>
+            <th>Cliente</th>
+            <th className="text-right">Cliente</th>
+            <th className="text-right">Despacho</th>
+            <th className="text-right">Total</th>
+            <th className="w-2/5" />
           </tr>
         </thead>
         <tbody>
           {sorted.map((r) => (
-            <tr key={r.client_id} className="border-b">
-              <td className="py-2 font-medium">{r.client_name}</td>
-              <td className="py-2 text-right tabular-nums">{r.client_caused}</td>
-              <td className="py-2 text-right tabular-nums">{r.firm_caused}</td>
-              <td className="py-2 text-right font-medium tabular-nums">{total(r)}</td>
-              <td className="py-2 pl-6">
+            <tr key={r.client_id}>
+              <td className="font-medium">{r.client_name}</td>
+              <td className="text-right tabular-nums">{r.client_caused}</td>
+              <td className="text-right tabular-nums">{r.firm_caused}</td>
+              <td className="text-right font-medium tabular-nums">{total(r)}</td>
+              <td>
                 <div className="flex h-4 gap-0.5" style={{ width: `${(total(r) / max) * 100}%` }}>
                   {CAUSES.filter((c) => r[c.key] > 0).map((c, i, shown) => (
                     <span
@@ -57,7 +58,7 @@ export default function ReworkTab({ rows }: { rows: ReworkRow[] }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </GlassTable>
     </div>
   );
 }

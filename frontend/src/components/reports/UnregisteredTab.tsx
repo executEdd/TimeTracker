@@ -1,6 +1,7 @@
 // Tiempo no registrado: por contador y día, lo registrado frente a la jornada.
 import type { UnregisteredRow } from '../../api/provisional';
 import { formatHM } from '../../lib/time';
+import GlassTable from '../GlassTable';
 import { BAR_COLOR, Empty } from './charts';
 
 // Más de una hora sin registrar se marca con ⚠ y la palabra.
@@ -21,14 +22,14 @@ export default function UnregisteredTab({ rows }: { rows: UnregisteredRow[] }) {
   );
 
   return (
-    <table className="w-full text-sm">
+    <GlassTable>
       <thead>
-        <tr className="border-b text-left text-xs uppercase text-gray-500">
-          <th className="py-2">Contador</th>
-          <th className="py-2">Día</th>
-          <th className="py-2 text-right">Registrado</th>
-          <th className="py-2 text-right">Sin registrar</th>
-          <th className="w-1/3 py-2 pl-6">De la jornada</th>
+        <tr>
+          <th>Contador</th>
+          <th>Día</th>
+          <th className="text-right">Registrado</th>
+          <th className="text-right">Sin registrar</th>
+          <th className="w-1/3">De la jornada</th>
         </tr>
       </thead>
       <tbody>
@@ -37,19 +38,17 @@ export default function UnregisteredTab({ rows }: { rows: UnregisteredRow[] }) {
           const share = Math.min(100, (r.registered_seconds / r.workday_seconds) * 100);
           const alert = missing > ALERT_SECONDS;
           return (
-            <tr key={`${r.user_id}-${r.date}`} className="border-b">
-              <td className="py-2">{r.user_name}</td>
-              <td className="py-2 first-letter:uppercase">{dayLabel(r.date)}</td>
-              <td className="py-2 text-right font-mono tabular-nums">
+            <tr key={`${r.user_id}-${r.date}`}>
+              <td>{r.user_name}</td>
+              <td className="first-letter:uppercase">{dayLabel(r.date)}</td>
+              <td className="text-right font-mono tabular-nums">
                 {formatHM(r.registered_seconds)}
               </td>
-              <td
-                className={`py-2 text-right font-mono tabular-nums ${alert ? 'text-amber-800' : ''}`}
-              >
+              <td className={`text-right font-mono tabular-nums ${alert ? 'text-amber-800' : ''}`}>
                 {alert && <span title="Más de una hora sin registrar">⚠ </span>}
                 {formatHM(missing)}
               </td>
-              <td className="py-2 pl-6">
+              <td>
                 <div
                   className="h-2 w-full rounded-full bg-gray-200"
                   title={`${Math.round(share)} % de ${formatHM(r.workday_seconds)} h`}
@@ -64,6 +63,6 @@ export default function UnregisteredTab({ rows }: { rows: UnregisteredRow[] }) {
           );
         })}
       </tbody>
-    </table>
+    </GlassTable>
   );
 }

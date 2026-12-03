@@ -3,6 +3,8 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from
 import { api } from '../../api/client';
 import type { NewUserInput, UserRow } from '../../api/provisional';
 import { getSession, type Role } from '../../auth/session';
+import GlassTable from '../GlassTable';
+import { PILL } from '../glass';
 
 export const ROLE_LABELS: Record<Role, string> = {
   OPERATOR: 'Operador',
@@ -56,28 +58,28 @@ export default function UsersSection() {
       {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {!users && !error && <p className="text-sm text-gray-500">Cargando…</p>}
       {users && (
-        <table className="w-full text-sm">
+        <GlassTable>
           <thead>
-            <tr className="border-b text-left text-xs uppercase text-gray-500">
-              <th className="py-2">Nombre</th>
-              <th className="py-2">Correo</th>
-              <th className="py-2">Rol</th>
-              <th className="py-2">Activo</th>
-              <th className="py-2 text-right">Costo por hora</th>
+            <tr>
+              <th>Nombre</th>
+              <th>Correo</th>
+              <th>Rol</th>
+              <th>Activo</th>
+              <th className="text-right">Costo por hora</th>
             </tr>
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.id} className={`border-b ${u.active ? '' : 'text-gray-400'}`}>
-                <td className="py-2 font-medium">{u.name}</td>
-                <td className="py-2">{u.email}</td>
-                <td className="py-2">
+              <tr key={u.id} className={u.active ? undefined : 'text-gray-400'}>
+                <td className="font-medium">{u.name}</td>
+                <td>{u.email}</td>
+                <td>
                   <select
                     aria-label={`Rol de ${u.name}`}
                     value={u.role}
                     disabled={u.id === myId}
                     onChange={(e) => patch(u.id, { role: e.target.value as Role })}
-                    className="rounded border bg-white px-2 py-1 disabled:opacity-60"
+                    className={`${PILL} disabled:opacity-60`}
                   >
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
@@ -86,7 +88,7 @@ export default function UsersSection() {
                     ))}
                   </select>
                 </td>
-                <td className="py-2">
+                <td>
                   <input
                     type="checkbox"
                     aria-label={`${u.name} activo`}
@@ -95,7 +97,7 @@ export default function UsersSection() {
                     onChange={(e) => patch(u.id, { active: e.target.checked })}
                   />
                 </td>
-                <td className="py-2 text-right">
+                <td className="text-right">
                   <CostInput
                     user={u}
                     onSave={(hourly_cost) =>
@@ -111,7 +113,7 @@ export default function UsersSection() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       )}
 
       <form onSubmit={create} className="flex flex-wrap items-end gap-2 text-sm">
@@ -184,7 +186,7 @@ function CostInput({ user, onSave }: { user: UserRow; onSave: (cost: number) => 
           const cost = Number(value);
           if (value && cost !== user.hourly_cost) onSave(cost);
         }}
-        className="w-24 rounded border px-2 py-1 text-right tabular-nums"
+        className={`w-24 text-right tabular-nums ${PILL}`}
       />
     </label>
   );

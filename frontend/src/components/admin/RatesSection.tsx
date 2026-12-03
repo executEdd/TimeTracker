@@ -1,7 +1,10 @@
 // Tarifas por cliente con vigencia. Las de un mismo cliente no se traslapan (lo valida el backend).
+import { Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { Client, ClientRate, NewRateInput } from '../../api/provisional';
+import BubbleButton from '../BubbleButton';
+import GlassTable from '../GlassTable';
 import { formatMoney } from '../reports/charts';
 import { Field, messageOf } from './UsersSection';
 
@@ -65,41 +68,40 @@ export default function RatesSection() {
       {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {!rates && !error && <p className="text-sm text-gray-500">Cargando…</p>}
       {rates && (
-        <table className="w-full text-sm">
+        <GlassTable>
           <thead>
-            <tr className="border-b text-left text-xs uppercase text-gray-500">
-              <th className="py-2">Cliente</th>
-              <th className="py-2 text-right">Tarifa por hora</th>
-              <th className="py-2 pl-6">Vigencia</th>
-              <th className="py-2" />
+            <tr>
+              <th>Cliente</th>
+              <th className="text-right">Tarifa por hora</th>
+              <th>Vigencia</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {sorted.map((r) => (
-              <tr key={r.id} className={`border-b ${r.valid_to ? 'text-gray-500' : ''}`}>
-                <td className="py-2 font-medium">{r.client_name}</td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(r.hourly_rate)}</td>
-                <td className="py-2 pl-6">
+              <tr key={r.id} className={r.valid_to ? 'text-gray-500' : undefined}>
+                <td className="font-medium">{r.client_name}</td>
+                <td className="text-right tabular-nums">{formatMoney(r.hourly_rate)}</td>
+                <td>
                   {dateLabel(r.valid_from)} – {r.valid_to ? dateLabel(r.valid_to) : 'sin fin'}
                   {!r.valid_to && (
-                    <span className="ml-2 rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-800">
+                    <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">
                       Vigente
                     </span>
                   )}
                 </td>
-                <td className="py-2 text-right">
-                  <button
-                    type="button"
+                <td className="text-right">
+                  <BubbleButton
+                    icon={Trash2}
+                    label={`Eliminar la tarifa de ${r.client_name}`}
                     onClick={() => remove(r)}
-                    className="text-xs text-red-700 hover:underline"
-                  >
-                    Eliminar
-                  </button>
+                    danger
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       )}
 
       <form onSubmit={create} className="flex flex-wrap items-end gap-2 text-sm">

@@ -1,11 +1,14 @@
 // Catálogo: clientes y actividades (el catálogo de actividades del despacho) con las reglas que usa la clasificación automática (spec §3).
+import { Pencil } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/provisional';
 import { messageOf } from '../components/admin/UsersSection';
+import BubbleButton from '../components/BubbleButton';
 import { Chips } from '../components/catalog/ChipsInput';
 import ClientDialog from '../components/catalog/ClientDialog';
 import ProcessDialog from '../components/catalog/ProcessDialog';
+import GlassTable from '../components/GlassTable';
 
 type Tab = 'clients' | 'processes';
 type Editing = { tab: 'clients'; item: Client | null } | { tab: 'processes'; item: Process | null };
@@ -96,90 +99,98 @@ export default function Catalog() {
       </div>
 
       {tab === 'clients' && clients && (
-        <table className="w-full text-sm">
+        <GlassTable>
           <thead>
-            <tr className="border-b text-left text-xs uppercase text-gray-500">
-              <th className="py-2">Cliente</th>
-              <th className="py-2">RFC</th>
-              <th className="py-2">Tipo</th>
-              {users && <th className="py-2">Responsable</th>}
-              <th className="py-2">Alias</th>
-              <th className="py-2">Carpetas</th>
-              <th className="py-2">Empresas Aspel</th>
-              <th className="py-2" />
+            <tr>
+              <th>Cliente</th>
+              <th>RFC</th>
+              <th>Tipo</th>
+              {users && <th>Responsable</th>}
+              <th>Alias</th>
+              <th>Carpetas</th>
+              <th>Empresas Aspel</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {clients.map((c) => (
-              <tr key={c.id} className={`border-b align-top ${c.active ? '' : 'text-gray-400'}`}>
-                <td className="py-2 font-medium">
+              <tr key={c.id} className={`align-top ${c.active ? '' : 'text-gray-400'}`}>
+                <td className="font-medium">
                   {c.name}
                   {!c.active && <span className="ml-1 text-xs">(inactivo)</span>}
                 </td>
-                <td className="py-2 font-mono text-xs">{c.rfc}</td>
-                <td className="py-2">{c.type === 'MORAL' ? 'Moral' : 'Física'}</td>
-                {users && <td className="py-2">{userName(c.responsible_user_id)}</td>}
-                <td className="py-2">
+                <td className="font-mono text-xs">{c.rfc}</td>
+                <td>{c.type === 'MORAL' ? 'Moral' : 'Física'}</td>
+                {users && <td>{userName(c.responsible_user_id)}</td>}
+                <td>
                   <Chips values={c.aliases} />
                 </td>
-                <td className="py-2">
+                <td>
                   <Chips values={c.folder_paths} />
                 </td>
-                <td className="py-2">
+                <td>
                   <Chips values={c.aspel_companies} />
                 </td>
-                <td className="py-2 text-right">
-                  <EditButton onClick={() => open({ tab: 'clients', item: c })} />
+                <td className="text-right">
+                  <BubbleButton
+                    icon={Pencil}
+                    label={`Editar ${c.name}`}
+                    onClick={() => open({ tab: 'clients', item: c })}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       )}
 
       {tab === 'processes' && processes && (
-        <table className="w-full text-sm">
+        <GlassTable>
           <thead>
-            <tr className="border-b text-left text-xs uppercase text-gray-500">
-              <th className="py-2">Actividad</th>
-              <th className="py-2">Ejecutables</th>
-              <th className="py-2">Palabras clave</th>
-              <th className="py-2">URLs</th>
-              <th className="py-2" />
+            <tr>
+              <th>Actividad</th>
+              <th>Ejecutables</th>
+              <th>Palabras clave</th>
+              <th>URLs</th>
+              <th />
             </tr>
           </thead>
           <tbody>
             {processes.map((p) => (
-              <tr key={p.id} className={`border-b align-top ${p.active ? '' : 'text-gray-400'}`}>
-                <td className="py-2 font-medium">
+              <tr key={p.id} className={`align-top ${p.active ? '' : 'text-gray-400'}`}>
+                <td className="font-medium">
                   <span
                     className="mr-2 inline-block h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: p.color }}
                   />
                   {p.name}
                   {p.is_external && (
-                    <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">
+                    <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">
                       Fuera de la PC
                     </span>
                   )}
                   {!p.active && <span className="ml-1 text-xs">(inactivo)</span>}
                 </td>
-                <td className="py-2">
+                <td>
                   <Chips values={p.executables} />
                 </td>
-                <td className="py-2">
+                <td>
                   <Chips values={p.keywords} />
                 </td>
-                <td className="py-2">
+                <td>
                   <Chips values={p.url_patterns} />
                 </td>
-                <td className="py-2 text-right">
-                  <EditButton onClick={() => open({ tab: 'processes', item: p })} />
+                <td className="text-right">
+                  <BubbleButton
+                    icon={Pencil}
+                    label={`Editar ${p.name}`}
+                    onClick={() => open({ tab: 'processes', item: p })}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </GlassTable>
       )}
 
       {editing?.tab === 'clients' && (
@@ -200,13 +211,5 @@ export default function Catalog() {
         />
       )}
     </div>
-  );
-}
-
-function EditButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="text-xs text-gray-600 hover:underline">
-      Editar
-    </button>
   );
 }

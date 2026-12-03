@@ -36,7 +36,7 @@ export default function ChipsInput({ label, values, onChange, placeholder }: Pro
       </label>
       <div className="flex flex-wrap items-center gap-1 rounded border px-2 py-1">
         {values.map((v) => (
-          <span key={v} className="flex items-center gap-1 rounded bg-gray-100 px-2 py-0.5">
+          <span key={v} className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5">
             <span className="font-mono text-xs">{v}</span>
             <button
               type="button"
@@ -68,7 +68,7 @@ export function Chips({ values }: { values: string[] }) {
   return (
     <span className="flex flex-wrap gap-1">
       {values.map((v) => (
-        <span key={v} className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs">
+        <span key={v} className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-xs">
           {v}
         </span>
       ))}

@@ -6,11 +6,8 @@ import { NavLink, Outlet, useNavigate } from 'react-router';
 import { canSee, clearSession, getSession } from './auth/session';
 import { ROLE_LABELS } from './components/admin/UsersSection';
 import GlassBackdrop from './components/GlassBackdrop';
+import { GLASS } from './components/glass';
 import { pages } from './pages';
-
-// Vidrio: desenfoque del fondo, un filo claro arriba y sombra suave. El blanco translúcido va aparte.
-const GLASS =
-  'border border-white/70 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl';
 
 // Lo que solo se ve con el menú abierto: aparece con un fundido, sin mover las burbujas.
 const LABEL =

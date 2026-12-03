@@ -6,6 +6,8 @@ import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../api/p
 import { effectiveSeconds } from '../lib/blocks';
 import { formatHM } from '../lib/time';
 import ClientSelect from './ClientSelect';
+import GlassTable from './GlassTable';
+import { PILL } from './glass';
 import TimeEditor from './TimeEditor';
 
 interface Props {
@@ -50,10 +52,10 @@ export default function BlockTable(props: Props) {
   const allSelected = editable.length > 0 && editable.every((b) => selected.has(b.id));
 
   return (
-    <table className="w-full border-collapse text-sm">
+    <GlassTable>
       <thead>
-        <tr className="border-b text-left text-xs uppercase text-gray-500">
-          <th className="w-8 py-2">
+        <tr>
+          <th className="w-8">
             <input
               type="checkbox"
               aria-label="Seleccionar todos"
@@ -61,12 +63,12 @@ export default function BlockTable(props: Props) {
               onChange={onToggleAll}
             />
           </th>
-          <th className="py-2">Cliente</th>
-          <th className="py-2">Actividad</th>
-          <th className="py-2">Trazabilidad</th>
-          <th className="py-2">Tiempo</th>
-          <th className="py-2">Origen</th>
-          <th className="py-2">Reproceso</th>
+          <th>Cliente</th>
+          <th>Actividad</th>
+          <th>Trazabilidad</th>
+          <th>Tiempo</th>
+          <th>Origen</th>
+          <th>Reproceso</th>
         </tr>
       </thead>
       <tbody>
@@ -74,7 +76,7 @@ export default function BlockTable(props: Props) {
           <BlockRow key={block.id} block={block} {...props} />
         ))}
       </tbody>
-    </table>
+    </GlassTable>
   );
 }
 
@@ -111,8 +113,8 @@ function BlockRow({
 
   return (
     <Fragment>
-      <tr className={`border-b align-top ${locked ? 'opacity-50' : ''}`}>
-        <td className="py-2">
+      <tr className={`align-top ${locked ? 'opacity-50' : ''}`}>
+        <td>
           <input
             type="checkbox"
             aria-label="Seleccionar bloque"
@@ -121,15 +123,16 @@ function BlockRow({
             onChange={() => onToggle(block.id)}
           />
         </td>
-        <td className="w-48 py-2 pr-3">
+        <td className="w-48">
           <ClientSelect
+            pill
             clients={clients}
             value={block.client_id}
             disabled={locked}
             onChange={(client_id) => onPatch(block.id, { client_id })}
           />
         </td>
-        <td className="w-52 py-2 pr-3">
+        <td className="w-52">
           <div className="flex items-center gap-2">
             <span
               className="size-2.5 shrink-0 rounded-full"
@@ -141,7 +144,7 @@ function BlockRow({
               disabled={locked}
               onChange={(e) => onPatch(block.id, { process_id: e.target.value })}
               title={block.process_name}
-              className="w-full min-w-60 rounded border bg-white px-2 py-1 text-sm"
+              className={`w-full min-w-60 ${PILL}`}
             >
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -151,7 +154,7 @@ function BlockRow({
             </select>
           </div>
         </td>
-        <td className="py-2 pr-3">
+        <td>
           <button
             type="button"
             onClick={toggleTrace}
@@ -159,14 +162,14 @@ function BlockRow({
             className="flex flex-wrap items-center gap-1"
           >
             {block.tools.map((t) => (
-              <span key={t} className={`rounded px-1.5 py-0.5 text-xs ${toolOf(t).style}`}>
+              <span key={t} className={`rounded-full px-2 py-0.5 text-xs ${toolOf(t).style}`}>
                 {toolOf(t).label}
               </span>
             ))}
             <span className="text-xs text-gray-400">{expanded ? '▴' : '▾'}</span>
           </button>
         </td>
-        <td className="py-2 pr-3">
+        <td>
           {editingTime ? (
             <TimeEditor
               seconds={seconds}
@@ -193,12 +196,12 @@ function BlockRow({
             </button>
           )}
         </td>
-        <td className="py-2 pr-3">
-          <span className={`rounded px-2 py-0.5 text-xs ${ORIGIN_STYLES[block.origin]}`}>
+        <td>
+          <span className={`rounded-full px-2 py-0.5 text-xs ${ORIGIN_STYLES[block.origin]}`}>
             {ORIGIN_LABELS[block.origin]}
           </span>
         </td>
-        <td className="py-2">
+        <td>
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -218,8 +221,10 @@ function BlockRow({
                     rework_cause: e.target.value as 'CLIENT' | 'FIRM',
                   })
                 }
-                className={`rounded border px-1 py-0.5 text-xs ${
-                  block.rework_cause ? 'bg-white' : 'border-amber-400 bg-amber-50'
+                className={`h-7 rounded-full border px-2 text-xs ${
+                  block.rework_cause
+                    ? 'border-[#171717]/10 bg-white/80'
+                    : 'border-amber-400 bg-amber-50'
                 }`}
               >
                 <option value="" disabled>
@@ -233,9 +238,9 @@ function BlockRow({
         </td>
       </tr>
       {expanded && (
-        <tr className="border-b bg-gray-50">
+        <tr className="bg-white/40">
           <td />
-          <td colSpan={6} className="py-2">
+          <td colSpan={6}>
             <TraceList events={events} />
           </td>
         </tr>

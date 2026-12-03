@@ -2,6 +2,8 @@
 // deja pérdida. Se ordena del peor margen al mejor; la pérdida va con ▼ y la palabra, no solo rojo.
 import type { ProfitabilityRow } from '../../api/provisional';
 import { formatHM } from '../../lib/time';
+import GlassTable from '../GlassTable';
+import { GLASS } from '../glass';
 import { Empty, formatMoney } from './charts';
 
 export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] }) {
@@ -27,15 +29,15 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
         <Tile label="Margen" value={formatMoney(margin)} negative={margin < 0} />
       </div>
 
-      <table className="w-full text-sm">
+      <GlassTable>
         <thead>
-          <tr className="border-b text-left text-xs uppercase text-gray-500">
-            <th className="py-2">Cliente</th>
-            <th className="py-2 text-right">Horas</th>
-            <th className="py-2 text-right">Costo</th>
-            <th className="py-2 text-right">Ingreso</th>
-            <th className="py-2 text-right">Margen</th>
-            <th className="w-1/4 py-2 pl-6">Ganancia o pérdida</th>
+          <tr>
+            <th>Cliente</th>
+            <th className="text-right">Horas</th>
+            <th className="text-right">Costo</th>
+            <th className="text-right">Ingreso</th>
+            <th className="text-right">Margen</th>
+            <th className="w-1/4">Ganancia o pérdida</th>
           </tr>
         </thead>
         <tbody>
@@ -43,13 +45,13 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
             const loss = r.margin < 0;
             const width = `${(Math.abs(r.margin) / maxAbs) * 50}%`;
             return (
-              <tr key={r.client_id} className={`border-b ${loss ? 'bg-red-50' : ''}`}>
-                <td className="py-2 font-medium">{r.client_name}</td>
-                <td className="py-2 text-right font-mono tabular-nums">{formatHM(r.seconds)}</td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(r.cost)}</td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(r.revenue)}</td>
+              <tr key={r.client_id} className={loss ? '[&>td]:bg-red-50/70' : undefined}>
+                <td className="font-medium">{r.client_name}</td>
+                <td className="text-right font-mono tabular-nums">{formatHM(r.seconds)}</td>
+                <td className="text-right tabular-nums">{formatMoney(r.cost)}</td>
+                <td className="text-right tabular-nums">{formatMoney(r.revenue)}</td>
                 <td
-                  className={`py-2 text-right font-medium tabular-nums ${
+                  className={`text-right font-medium tabular-nums ${
                     loss ? 'text-red-700' : 'text-green-800'
                   }`}
                 >
@@ -58,7 +60,7 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
                     {loss ? 'Pérdida' : 'Ganancia'} · {r.margin_pct} %
                   </span>
                 </td>
-                <td className="py-2 pl-6">
+                <td>
                   <div
                     className="relative h-4"
                     title={`${r.client_name}: ${loss ? 'pérdida' : 'ganancia'} de ${formatMoney(Math.abs(r.margin))}`}
@@ -78,7 +80,7 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
             );
           })}
         </tbody>
-      </table>
+      </GlassTable>
       <p className="text-xs text-gray-500">
         Costo = horas × costo por hora del contador. Ingreso = horas × tarifa del cliente. Solo
         bloques confirmados.
@@ -89,7 +91,7 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
 
 function Tile({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
   return (
-    <div className="rounded border px-4 py-3">
+    <div className={`rounded-[16px] bg-white/55 px-4 py-3 ${GLASS}`}>
       <div className="text-xs text-gray-500">{label}</div>
       <div
         className={`text-2xl font-semibold tabular-nums ${negative ? 'text-red-700' : 'text-gray-900'}`}
