@@ -17,7 +17,7 @@ import TopActivitiesTab from '../components/reports/TopActivitiesTab';
 import UnregisteredTab from '../components/reports/UnregisteredTab';
 import Alert from '../components/ui/Alert';
 import { Input } from '../components/ui/controls';
-import { Loading } from '../components/ui/EmptyState';
+import { Reveal } from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
 import Tabs from '../components/ui/Tabs';
@@ -138,8 +138,9 @@ export default function Reports() {
       )}
 
       {error && <Alert>{error}</Alert>}
-      {!error && !report && <Loading />}
-      {report && <ReportView report={report} />}
+      <Reveal loading={!error && !report} message="Estoy sacando las cuentas">
+        {report && <ReportView report={report} />}
+      </Reveal>
     </div>
   );
 }

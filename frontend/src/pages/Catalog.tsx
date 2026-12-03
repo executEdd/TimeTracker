@@ -10,7 +10,7 @@ import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import { cx } from '../components/ui/cx';
 import DataTable from '../components/ui/DataTable';
-import { Loading } from '../components/ui/EmptyState';
+import { Reveal } from '../components/ui/EmptyState';
 import IconButton from '../components/ui/IconButton';
 import PageHeader from '../components/ui/PageHeader';
 import Tabs from '../components/ui/Tabs';
@@ -85,102 +85,107 @@ export default function Catalog() {
 
       <Tabs items={TABS} value={tab} onChange={setTab} />
 
-      {(tab === 'clients' ? clients : processes) === null && <Loading />}
-
-      {tab === 'clients' && clients && (
-        <DataTable>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th>RFC</th>
-              <th>Tipo</th>
-              {users && <th>Responsable</th>}
-              <th>Alias</th>
-              <th>Carpetas</th>
-              <th>Empresas Aspel</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {clients.map((c) => (
-              <tr key={c.id} className={cx(!c.active && 'text-ink-3')}>
-                <td className="font-medium">
-                  {c.name}
-                  {!c.active && (
-                    <span className="ml-2 font-normal text-ink-3 text-xs">Inactivo</span>
-                  )}
-                </td>
-                <td className="font-mono text-ink-2 text-xs">{c.rfc}</td>
-                <td className="text-ink-2">{c.type === 'MORAL' ? 'Moral' : 'Física'}</td>
-                {users && <td className="text-ink-2">{userName(c.responsible_user_id)}</td>}
-                <td>
-                  <Chips values={c.aliases} />
-                </td>
-                <td>
-                  <Chips values={c.folder_paths} />
-                </td>
-                <td>
-                  <Chips values={c.aspel_companies} />
-                </td>
-                <td className="text-right">
-                  <IconButton
-                    icon={Pencil}
-                    label={`Editar ${c.name}`}
-                    onClick={() => open({ tab: 'clients', item: c })}
-                  />
-                </td>
+      <Reveal
+        loading={(tab === 'clients' ? clients : processes) === null}
+        message={tab === 'clients' ? 'Buscando a los clientes' : 'Buscando las actividades'}
+      >
+        {tab === 'clients' && clients && (
+          <DataTable>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th>RFC</th>
+                <th>Tipo</th>
+                {users && <th>Responsable</th>}
+                <th>Alias</th>
+                <th>Carpetas</th>
+                <th>Empresas Aspel</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      )}
-
-      {tab === 'processes' && processes && (
-        <DataTable>
-          <thead>
-            <tr>
-              <th>Actividad</th>
-              <th>Ejecutables</th>
-              <th>Palabras clave</th>
-              <th>URLs</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {processes.map((p) => (
-              <tr key={p.id} className={cx(!p.active && 'text-ink-3')}>
-                <td className="font-medium">
-                  <span className="flex items-center gap-2">
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: p.color }}
+            </thead>
+            <tbody>
+              {clients.map((c) => (
+                <tr key={c.id} className={cx(!c.active && 'text-ink-3')}>
+                  <td className="font-medium">
+                    {c.name}
+                    {!c.active && (
+                      <span className="ml-2 font-normal text-ink-3 text-xs">Inactivo</span>
+                    )}
+                  </td>
+                  <td className="font-mono text-ink-2 text-xs">{c.rfc}</td>
+                  <td className="text-ink-2">{c.type === 'MORAL' ? 'Moral' : 'Física'}</td>
+                  {users && <td className="text-ink-2">{userName(c.responsible_user_id)}</td>}
+                  <td>
+                    <Chips values={c.aliases} />
+                  </td>
+                  <td>
+                    <Chips values={c.folder_paths} />
+                  </td>
+                  <td>
+                    <Chips values={c.aspel_companies} />
+                  </td>
+                  <td className="text-right">
+                    <IconButton
+                      icon={Pencil}
+                      label={`Editar ${c.name}`}
+                      onClick={() => open({ tab: 'clients', item: c })}
                     />
-                    {p.name}
-                    {p.is_external && <Badge>Fuera de la PC</Badge>}
-                    {!p.active && <span className="font-normal text-ink-3 text-xs">Inactivo</span>}
-                  </span>
-                </td>
-                <td>
-                  <Chips values={p.executables} />
-                </td>
-                <td>
-                  <Chips values={p.keywords} />
-                </td>
-                <td>
-                  <Chips values={p.url_patterns} />
-                </td>
-                <td className="text-right">
-                  <IconButton
-                    icon={Pencil}
-                    label={`Editar ${p.name}`}
-                    onClick={() => open({ tab: 'processes', item: p })}
-                  />
-                </td>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+
+        {tab === 'processes' && processes && (
+          <DataTable>
+            <thead>
+              <tr>
+                <th>Actividad</th>
+                <th>Ejecutables</th>
+                <th>Palabras clave</th>
+                <th>URLs</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      )}
+            </thead>
+            <tbody>
+              {processes.map((p) => (
+                <tr key={p.id} className={cx(!p.active && 'text-ink-3')}>
+                  <td className="font-medium">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: p.color }}
+                      />
+                      {p.name}
+                      {p.is_external && <Badge>Fuera de la PC</Badge>}
+                      {!p.active && (
+                        <span className="font-normal text-ink-3 text-xs">Inactivo</span>
+                      )}
+                    </span>
+                  </td>
+                  <td>
+                    <Chips values={p.executables} />
+                  </td>
+                  <td>
+                    <Chips values={p.keywords} />
+                  </td>
+                  <td>
+                    <Chips values={p.url_patterns} />
+                  </td>
+                  <td className="text-right">
+                    <IconButton
+                      icon={Pencil}
+                      label={`Editar ${p.name}`}
+                      onClick={() => open({ tab: 'processes', item: p })}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+      </Reveal>
 
       {editing?.tab === 'clients' && (
         <ClientDialog

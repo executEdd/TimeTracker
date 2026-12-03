@@ -12,7 +12,7 @@ import Card from '../ui/Card';
 import { Checkbox, Field, Input, Select } from '../ui/controls';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
-import { Loading } from '../ui/EmptyState';
+import { Reveal } from '../ui/EmptyState';
 
 const EMPTY: NewUserInput = { name: '', email: '', role: 'OPERATOR', password: '' };
 
@@ -55,64 +55,65 @@ export default function UsersSection() {
           <Alert>{error}</Alert>
         </div>
       )}
-      {!users && !error && <Loading />}
-      {users && (
-        <DataTable bare>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Correo</th>
-              <th>Rol</th>
-              <th>Activo</th>
-              <th className="text-right">Costo por hora</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className={cx(!u.active && 'text-ink-3')}>
-                <td className="font-medium">{u.name}</td>
-                <td className="text-ink-2">{u.email}</td>
-                <td>
-                  <Select
-                    aria-label={`Rol de ${u.name}`}
-                    value={u.role}
-                    disabled={u.id === myId}
-                    onChange={(e) => patch(u.id, { role: e.target.value as Role })}
-                    className="h-8"
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {ROLE_LABELS[r]}
-                      </option>
-                    ))}
-                  </Select>
-                </td>
-                <td>
-                  <Checkbox
-                    aria-label={`${u.name} activo`}
-                    checked={u.active}
-                    disabled={u.id === myId}
-                    onChange={(e) => patch(u.id, { active: e.target.checked })}
-                  />
-                </td>
-                <td className="text-right">
-                  <CostInput
-                    user={u}
-                    onSave={(hourly_cost) =>
-                      run(
-                        api.PUT('/users/{id}/cost', {
-                          params: { path: { id: u.id } },
-                          body: { hourly_cost },
-                        }),
-                      )
-                    }
-                  />
-                </td>
+      <Reveal loading={!users && !error} message="Buscando al equipo">
+        {users && (
+          <DataTable bare>
+            <thead>
+              <tr>
+                <th>Nombre</th>
+                <th>Correo</th>
+                <th>Rol</th>
+                <th>Activo</th>
+                <th className="text-right">Costo por hora</th>
               </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      )}
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id} className={cx(!u.active && 'text-ink-3')}>
+                  <td className="font-medium">{u.name}</td>
+                  <td className="text-ink-2">{u.email}</td>
+                  <td>
+                    <Select
+                      aria-label={`Rol de ${u.name}`}
+                      value={u.role}
+                      disabled={u.id === myId}
+                      onChange={(e) => patch(u.id, { role: e.target.value as Role })}
+                      className="h-8"
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {ROLE_LABELS[r]}
+                        </option>
+                      ))}
+                    </Select>
+                  </td>
+                  <td>
+                    <Checkbox
+                      aria-label={`${u.name} activo`}
+                      checked={u.active}
+                      disabled={u.id === myId}
+                      onChange={(e) => patch(u.id, { active: e.target.checked })}
+                    />
+                  </td>
+                  <td className="text-right">
+                    <CostInput
+                      user={u}
+                      onSave={(hourly_cost) =>
+                        run(
+                          api.PUT('/users/{id}/cost', {
+                            params: { path: { id: u.id } },
+                            body: { hourly_cost },
+                          }),
+                        )
+                      }
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+      </Reveal>
 
       <form
         onSubmit={create}

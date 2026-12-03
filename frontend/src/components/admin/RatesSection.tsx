@@ -11,7 +11,7 @@ import Card from '../ui/Card';
 import { Field, Input, Select } from '../ui/controls';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
-import { Loading } from '../ui/EmptyState';
+import { Reveal } from '../ui/EmptyState';
 import IconButton from '../ui/IconButton';
 import useConfirm from '../ui/useConfirm';
 
@@ -78,46 +78,47 @@ export default function RatesSection() {
           <Alert>{error}</Alert>
         </div>
       )}
-      {!rates && !error && <Loading />}
-      {rates && (
-        <DataTable bare>
-          <thead>
-            <tr>
-              <th>Cliente</th>
-              <th className="text-right">Tarifa por hora</th>
-              <th>Vigencia</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r) => (
-              <tr key={r.id} className={cx(r.valid_to && 'text-ink-3')}>
-                <td className="font-medium">{r.client_name}</td>
-                <td className="text-right tabular-nums">{formatMoney(r.hourly_rate)}</td>
-                <td className={r.valid_to ? undefined : 'text-ink-2'}>
-                  <span className="inline-flex items-center gap-3">
-                    {dateLabel(r.valid_from)} – {r.valid_to ? dateLabel(r.valid_to) : 'sin fin'}
-                    {!r.valid_to && (
-                      <span className="inline-flex items-center gap-1.5 text-positive text-xs">
-                        <span className="size-1.5 rounded-full bg-positive" />
-                        Vigente
-                      </span>
-                    )}
-                  </span>
-                </td>
-                <td className="text-right">
-                  <IconButton
-                    icon={Trash2}
-                    label={`Eliminar la tarifa de ${r.client_name}`}
-                    onClick={() => remove(r)}
-                    danger
-                  />
-                </td>
+      <Reveal loading={!rates && !error} message="Buscando las tarifas">
+        {rates && (
+          <DataTable bare>
+            <thead>
+              <tr>
+                <th>Cliente</th>
+                <th className="text-right">Tarifa por hora</th>
+                <th>Vigencia</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </DataTable>
-      )}
+            </thead>
+            <tbody>
+              {sorted.map((r) => (
+                <tr key={r.id} className={cx(r.valid_to && 'text-ink-3')}>
+                  <td className="font-medium">{r.client_name}</td>
+                  <td className="text-right tabular-nums">{formatMoney(r.hourly_rate)}</td>
+                  <td className={r.valid_to ? undefined : 'text-ink-2'}>
+                    <span className="inline-flex items-center gap-3">
+                      {dateLabel(r.valid_from)} – {r.valid_to ? dateLabel(r.valid_to) : 'sin fin'}
+                      {!r.valid_to && (
+                        <span className="inline-flex items-center gap-1.5 text-positive text-xs">
+                          <span className="size-1.5 rounded-full bg-positive" />
+                          Vigente
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  <td className="text-right">
+                    <IconButton
+                      icon={Trash2}
+                      label={`Eliminar la tarifa de ${r.client_name}`}
+                      onClick={() => remove(r)}
+                      danger
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        )}
+      </Reveal>
 
       <form
         onSubmit={create}

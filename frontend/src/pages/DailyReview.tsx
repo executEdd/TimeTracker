@@ -10,7 +10,7 @@ import ManualActivityDialog from '../components/review/ManualActivityDialog';
 import SelectionBar from '../components/review/SelectionBar';
 import SplitDialog from '../components/review/SplitDialog';
 import Alert from '../components/ui/Alert';
-import EmptyState, { Loading } from '../components/ui/EmptyState';
+import EmptyState, { Reveal } from '../components/ui/EmptyState';
 import useConfirm from '../components/ui/useConfirm';
 import { daySummary } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
@@ -144,24 +144,25 @@ export default function DailyReview() {
 
       {error && <Alert>{error}</Alert>}
 
-      {blocks === null ? (
-        <Loading />
-      ) : blocks.length === 0 ? (
-        <EmptyState
-          title="No hay actividad registrada este día"
-          hint="Cuando el agente registre actividad, aparecerá aquí para revisarla."
-        />
-      ) : (
-        <BlockTable
-          blocks={blocks}
-          clients={clients}
-          processes={processes}
-          selected={selected}
-          onToggle={toggle}
-          onToggleAll={toggleAll}
-          onPatch={patchBlock}
-        />
-      )}
+      <Reveal loading={blocks === null} message="Estoy juntando tu actividad del día">
+        {blocks &&
+          (blocks.length === 0 ? (
+            <EmptyState
+              title="No hay actividad registrada este día"
+              hint="Cuando el agente registre actividad, aparecerá aquí para revisarla."
+            />
+          ) : (
+            <BlockTable
+              blocks={blocks}
+              clients={clients}
+              processes={processes}
+              selected={selected}
+              onToggle={toggle}
+              onToggleAll={toggleAll}
+              onPatch={patchBlock}
+            />
+          ))}
+      </Reveal>
 
       {dialog === 'split' && toSplit && (
         <SplitDialog
