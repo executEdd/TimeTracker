@@ -4,7 +4,13 @@
 import type { Middleware } from 'openapi-fetch';
 import type { Session, SessionUser } from '../auth/session';
 import { todayInMexico } from '../lib/time';
-import type { ActivityEvent, BlockPatch } from './provisional';
+import type {
+  ActivityEvent,
+  BlockPatch,
+  ConfirmInput,
+  ManualBlockInput,
+  SplitInput,
+} from './provisional';
 
 export interface MockClient {
   id: string;
@@ -121,28 +127,31 @@ const blockSeeds: BlockSeed[] = [
   },
 ];
 
+// Un bloque pendiente con los nombres y el color que salen del catálogo.
+function makeBlock(id: string, date: string, { client, process, ...fields }: BlockSeed): MockBlock {
+  const proc = mockProcesses.find((p) => p.id === process) as MockProcess;
+  return {
+    id,
+    user_id: 'u-contador1',
+    date,
+    client_id: client,
+    client_name: mockClients.find((c) => c.id === client)?.name ?? null,
+    process_id: proc.id,
+    process_name: proc.name,
+    process_color: proc.color,
+    adjusted_seconds: null,
+    adjust_reason: null,
+    origin: 'AUTO',
+    status: 'PENDING',
+    notes: null,
+    is_rework: false,
+    rework_cause: null,
+    ...fields,
+  };
+}
+
 export function mockBlocks(date: string): MockBlock[] {
-  return blockSeeds.map(({ client, process, ...seed }, i) => {
-    const proc = mockProcesses.find((p) => p.id === process) as MockProcess;
-    return {
-      id: `b-${date}-${i + 1}`,
-      user_id: 'u-contador1',
-      date,
-      client_id: client,
-      client_name: mockClients.find((c) => c.id === client)?.name ?? null,
-      process_id: proc.id,
-      process_name: proc.name,
-      process_color: proc.color,
-      adjusted_seconds: null,
-      adjust_reason: null,
-      origin: 'AUTO',
-      status: 'PENDING',
-      notes: null,
-      is_rework: false,
-      rework_cause: null,
-      ...seed,
-    };
-  });
+  return blockSeeds.map((seed, i) => makeBlock(`b-${date}-${i + 1}`, date, seed));
 }
 
 // Inicia sesión en la simulación con el correo completo o solo el usuario (`contador1`).
@@ -162,16 +171,30 @@ function blocksOf(date: string): MockBlock[] {
 // El id lleva el día: `b-2026-12-03-1`.
 const findBlock = (id: string) => blocksOf(id.slice(2, 12)).find((b) => b.id === id);
 
-// Aplica un PATCH como lo haría el backend. Devuelve el bloque o el error con su estado HTTP.
-export function patchMockBlock(
-  id: string,
-  patch: BlockPatch,
-): { block: MockBlock } | { status: number; message: string } {
+// Lo que respondería el backend: los datos, o el error con su estado HTTP.
+export type MockResult<T> = { data: T } | { status: number; message: string };
+
+const fail = (status: number, message: string) => ({ status, message });
+
+const nextId = (date: string) =>
+  `b-${date}-${Math.max(0, ...blocksOf(date).map((b) => Number(b.id.split('-').at(-1)))) + 1}`;
+
+// El bloque, si existe y sigue pendiente; si no, el error.
+function pendingBlock(id: string): MockBlock | { status: number; message: string } {
   const block = findBlock(id);
-  if (!block) return { status: 404, message: 'No existe el bloque' };
-  if (block.status !== 'PENDING') return { status: 409, message: 'El bloque ya está confirmado' };
+  if (!block) return fail(404, 'No existe el bloque');
+  if (block.status !== 'PENDING') return fail(409, 'El bloque ya no está pendiente');
+  return block;
+}
+
+const effective = (b: MockBlock) => b.adjusted_seconds ?? b.measured_seconds;
+
+// Aplica un PATCH como lo haría el backend.
+export function patchMockBlock(id: string, patch: BlockPatch): MockResult<MockBlock> {
+  const block = pendingBlock(id);
+  if ('message' in block) return block;
   if (patch.adjusted_seconds !== undefined && !patch.adjust_reason?.trim()) {
-    return { status: 400, message: 'Ajustar el tiempo exige un motivo' };
+    return fail(400, 'Ajustar el tiempo exige un motivo');
   }
 
   Object.assign(block, patch);
@@ -184,7 +207,93 @@ export function patchMockBlock(
   }
   if (patch.adjusted_seconds !== undefined && block.origin === 'AUTO') block.origin = 'ADJUSTED';
   if (patch.is_rework === false) block.rework_cause = null;
-  return { block };
+  return { data: block };
+}
+
+// Confirma unos bloques o todos los pendientes del día. Un "Sin clasificar" no se confirma.
+export function confirmMockBlocks(input: ConfirmInput): MockResult<MockBlock[]> {
+  const targets =
+    'date' in input
+      ? blocksOf(input.date).filter((b) => b.status === 'PENDING')
+      : input.ids.map((id) => findBlock(id)).filter((b) => b?.status === 'PENDING');
+  const blocks = targets as MockBlock[];
+  if (blocks.some((b) => b.client_id === null)) {
+    return fail(400, 'Asigna un cliente a los bloques "Sin clasificar" antes de confirmar');
+  }
+  for (const b of blocks) b.status = 'CONFIRMED';
+  return { data: blocks };
+}
+
+// Une 2 o más bloques pendientes del mismo día en el primero: suma los tiempos y las herramientas.
+export function mergeMockBlocks(ids: string[]): MockResult<MockBlock> {
+  if (ids.length < 2) return fail(400, 'Para unir se necesitan 2 bloques o más');
+  const blocks: MockBlock[] = [];
+  for (const id of ids) {
+    const block = pendingBlock(id);
+    if ('message' in block) return block;
+    blocks.push(block);
+  }
+  const [first, ...rest] = blocks;
+  if (rest.some((b) => b.date !== first.date)) return fail(400, 'Los bloques son de otro día');
+
+  const adjusted = blocks.some((b) => b.adjusted_seconds !== null);
+  const measured = blocks.reduce((sum, b) => sum + b.measured_seconds, 0);
+  const total = blocks.reduce((sum, b) => sum + effective(b), 0);
+  first.measured_seconds = measured;
+  first.adjusted_seconds = adjusted ? total : null;
+  first.adjust_reason = adjusted ? 'Unión de bloques con tiempo ajustado' : null;
+  if (adjusted && first.origin === 'AUTO') first.origin = 'ADJUSTED';
+  first.tools = [...new Set(blocks.flatMap((b) => b.tools))];
+  store.set(
+    first.date,
+    blocksOf(first.date).filter((b) => !rest.includes(b)),
+  );
+  return { data: first };
+}
+
+// Separa `seconds` del bloque en uno nuevo con otro cliente y proceso. El total no cambia.
+export function splitMockBlock(id: string, input: SplitInput): MockResult<MockBlock[]> {
+  const block = pendingBlock(id);
+  if ('message' in block) return block;
+  if (input.seconds <= 0 || input.seconds >= effective(block)) {
+    return fail(400, 'La parte nueva debe durar menos que el bloque');
+  }
+
+  if (block.adjusted_seconds !== null) block.adjusted_seconds -= input.seconds;
+  else block.measured_seconds -= input.seconds;
+  const part = makeBlock(nextId(block.date), block.date, {
+    client: input.client_id,
+    process: input.process_id,
+    measured_seconds: input.seconds,
+    tools: block.tools,
+    origin: block.origin,
+  });
+  blocksOf(block.date).push(part);
+  return { data: [block, part] };
+}
+
+export function discardMockBlock(id: string): MockResult<MockBlock> {
+  const block = pendingBlock(id);
+  if ('message' in block) return block;
+  block.status = 'DISCARDED';
+  return { data: block };
+}
+
+export function createManualMockBlock(input: ManualBlockInput): MockResult<MockBlock> {
+  if (input.seconds <= 0) return fail(400, 'La duración debe ser mayor a cero');
+  if (!mockClients.some((c) => c.id === input.client_id)) return fail(400, 'Falta el cliente');
+  if (!mockProcesses.some((p) => p.id === input.process_id)) return fail(400, 'Falta el proceso');
+
+  const block = makeBlock(nextId(input.date), input.date, {
+    client: input.client_id,
+    process: input.process_id,
+    measured_seconds: input.seconds,
+    tools: [],
+    origin: 'MANUAL',
+    notes: input.notes?.trim() || null,
+  });
+  blocksOf(input.date).push(block);
+  return { data: block };
 }
 
 // Ventanas de ejemplo por herramienta, para la trazabilidad de un bloque.
@@ -235,6 +344,9 @@ export function mockBlockEvents(block: MockBlock): ActivityEvent[] {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+const reply = <T>(result: MockResult<T>) =>
+  'data' in result ? json(result.data) : json({ message: result.message }, result.status);
+
 // Responde en lugar del backend. Lo que no está simulado responde 404.
 export const mockMiddleware: Middleware = {
   async onRequest({ request, schemaPath, params }) {
@@ -256,12 +368,18 @@ export const mockMiddleware: Middleware = {
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
       case 'GET /blocks':
         return json(blocksOf(query.get('date') ?? todayInMexico()));
-      case 'PATCH /blocks/{id}': {
-        const result = patchMockBlock(id, (await request.json()) as BlockPatch);
-        return 'block' in result
-          ? json(result.block)
-          : json({ message: result.message }, result.status);
-      }
+      case 'PATCH /blocks/{id}':
+        return reply(patchMockBlock(id, await request.json()));
+      case 'POST /blocks':
+        return reply(createManualMockBlock(await request.json()));
+      case 'POST /blocks/confirm':
+        return reply(confirmMockBlocks(await request.json()));
+      case 'POST /blocks/merge':
+        return reply(mergeMockBlocks((await request.json()).ids));
+      case 'POST /blocks/{id}/split':
+        return reply(splitMockBlock(id, await request.json()));
+      case 'POST /blocks/{id}/discard':
+        return reply(discardMockBlock(id));
       case 'GET /blocks/{id}/events': {
         const block = findBlock(id);
         return block ? json(mockBlockEvents(block)) : json({ message: 'No existe' }, 404);

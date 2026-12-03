@@ -20,6 +20,24 @@ export interface BlockPatch {
   notes?: string | null;
 }
 
+// Actividad manual: POST /blocks.
+export interface ManualBlockInput {
+  client_id: string;
+  process_id: string;
+  date: string;
+  seconds: number;
+  notes?: string;
+}
+
+// Confirmar unos bloques ({ids}) o todo el día ({date}): POST /blocks/confirm.
+export type ConfirmInput = { ids: string[] } | { date: string };
+
+// Parte nueva al dividir un bloque: POST /blocks/{id}/split.
+export interface SplitInput {
+  seconds: number;
+  client_id: string;
+  process_id: string;
+}
 interface Json<T> {
   headers: { [name: string]: unknown };
   content: { 'application/json': T };
@@ -54,8 +72,21 @@ interface PathItem {
 }
 
 export interface provisionalPaths {
-  '/blocks': Omit<PathItem, 'get'> & {
+  '/blocks': Omit<PathItem, 'get' | 'post'> & {
     get: Operation<{ date: string }, never, Block[]>;
+    post: OperationWithBody<never, never, ManualBlockInput, Block>;
+  };
+  '/blocks/confirm': Omit<PathItem, 'post'> & {
+    post: OperationWithBody<never, never, ConfirmInput, Block[]>;
+  };
+  '/blocks/merge': Omit<PathItem, 'post'> & {
+    post: OperationWithBody<never, never, { ids: string[] }, Block>;
+  };
+  '/blocks/{id}/split': Omit<PathItem, 'post'> & {
+    post: OperationWithBody<never, { id: string }, SplitInput, Block[]>;
+  };
+  '/blocks/{id}/discard': Omit<PathItem, 'post'> & {
+    post: Operation<never, { id: string }, Block>;
   };
   '/blocks/{id}': Omit<PathItem, 'patch'> & {
     patch: OperationWithBody<never, { id: string }, BlockPatch, Block>;

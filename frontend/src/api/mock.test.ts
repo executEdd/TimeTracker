@@ -53,7 +53,7 @@ describe('simulación de la API', () => {
   it('reasignar un "Sin clasificar" pone el nombre del cliente', () => {
     const block = mockBlocks('2026-12-10').find((b) => b.client_id === null) as MockBlock;
     const result = patchMockBlock(block.id, { client_id: 'c-planeta' });
-    expect('block' in result && result.block.client_name).toBe('Planeta');
+    expect('data' in result && result.data.client_name).toBe('Planeta');
   });
 
   it('ajustar el tiempo exige motivo y deja el origen como Ajustado', () => {
@@ -61,7 +61,7 @@ describe('simulación de la API', () => {
     expect(patchMockBlock(id, { adjusted_seconds: 600 })).toMatchObject({ status: 400 });
 
     const result = patchMockBlock(id, { adjusted_seconds: 600, adjust_reason: 'Olvidé pausar' });
-    expect('block' in result && result.block).toMatchObject({
+    expect('data' in result && result.data).toMatchObject({
       adjusted_seconds: 600,
       origin: 'ADJUSTED',
     });
@@ -76,7 +76,7 @@ describe('simulación de la API', () => {
     const id = 'b-2026-12-13-2';
     patchMockBlock(id, { is_rework: true, rework_cause: 'FIRM' });
     const result = patchMockBlock(id, { is_rework: false });
-    expect('block' in result && result.block.rework_cause).toBeNull();
+    expect('data' in result && result.data.rework_cause).toBeNull();
   });
 
   it('la trazabilidad reparte el tiempo medido entre las herramientas', () => {
