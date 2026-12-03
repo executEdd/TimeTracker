@@ -18,6 +18,7 @@ import {
 import { ExternalRunning, ExternalStart, externalLabel, useExternal } from './ExternalActivity';
 import IdleQuestion from './IdleQuestion';
 import LoginForm from './LoginForm';
+import { ManualForm } from './ManualActivity';
 
 // En el navegador (sin Tauri) se muestran datos de ejemplo para revisar el diseño.
 const previewToday: TodaySummary = { total_seconds: 5 * 3600 + 12 * 60, unclassified_blocks: 3 };
@@ -245,6 +246,8 @@ export default function TrayMenu() {
   // Botones rápidos (D2.7): la actividad en curso y el botón que se está empezando.
   const [external, setExternal] = useExternal();
   const [startingKind, setStartingKind] = useState<ExternalKind | null>(null);
+  // Formulario de actividad manual (D2.9).
+  const [manualOpen, setManualOpen] = useState(false);
   const externalElapsed = useElapsed(external?.started_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
 
@@ -315,7 +318,7 @@ export default function TrayMenu() {
       ? introState
       : signingIn
         ? 'think'
-        : signedOut || (idleAsk && !away) || startingKind
+        : signedOut || (idleAsk && !away) || startingKind || manualOpen
           ? 'listen'
           : external
             ? 'idle'
@@ -437,7 +440,8 @@ export default function TrayMenu() {
             onClick={() => aura.current?.play('happy', 2000)}
             className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
           >
-            <aura-cristal ref={aura} state={state} size="144px" follow="" />
+            {/* Más chica con el formulario manual abierto, para que quepan sus campos. */}
+            <aura-cristal ref={aura} state={state} size={manualOpen ? '88px' : '144px'} follow="" />
           </button>
         </m.div>
       </div>
@@ -470,6 +474,16 @@ export default function TrayMenu() {
             clock={clock(externalElapsed)}
             onFinished={() => {
               setExternal(null);
+              aura.current?.play('happy', 2000);
+            }}
+          />
+        </m.div>
+      ) : manualOpen ? (
+        <m.div variants={section}>
+          <ManualForm
+            onCancel={() => setManualOpen(false)}
+            onSaved={() => {
+              setManualOpen(false);
               aura.current?.play('happy', 2000);
             }}
           />
@@ -582,7 +596,7 @@ export default function TrayMenu() {
             variants={section}
             className="mt-3 flex justify-between border-white/6 border-t pt-3 text-xs"
           >
-            <LinkButton icon={Plus} label="Actividad manual" />
+            <LinkButton icon={Plus} label="Actividad manual" onClick={() => setManualOpen(true)} />
             <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter />
           </m.footer>
         </>

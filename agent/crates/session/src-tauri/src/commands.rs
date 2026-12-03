@@ -9,6 +9,7 @@ use crate::auth::{self, Auth, SessionChanged, SessionUser};
 use crate::catalog::{self, Catalog};
 use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, ExternalState};
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
+use crate::manual::{self, ManualActivity};
 use crate::panel::{self, Detected, TodaySummary};
 use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
@@ -30,7 +31,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             start_external,
             finish_external,
             classify_now,
-            today_summary
+            today_summary,
+            save_manual
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
@@ -158,6 +160,13 @@ async fn classify_now(app: AppHandle) -> Result<Option<Detected>, String> {
 #[specta::specta]
 async fn today_summary(app: AppHandle) -> Result<TodaySummary, String> {
     panel::today(&app).await
+}
+
+/// Guarda una actividad manual (`POST /blocks`). Necesita conexión.
+#[tauri::command]
+#[specta::specta]
+async fn save_manual(app: AppHandle, activity: ManualActivity) -> Result<(), String> {
+    manual::save(&app, activity).await
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

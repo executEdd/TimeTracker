@@ -27,7 +27,7 @@ enum ApiError {
 }
 
 /// Llama al backend con el token de la sesión. Con 401 cierra la sesión para pedir login.
-async fn call<T: DeserializeOwned>(
+pub(crate) async fn call<T: DeserializeOwned>(
     app: &AppHandle,
     request: impl FnOnce(&reqwest::Client, &str) -> reqwest::RequestBuilder,
 ) -> Result<T, String> {
