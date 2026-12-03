@@ -3,10 +3,15 @@
   MSI per-machine del agente TimeTracker (Scope="perMachine" equivale a ALLUSERS=1).
   Instala el servicio (SYSTEM) y la app de sesión. Sintaxis WiX v4 o posterior.
 
-  Compilar:
-    wix build installer.wxs -arch x64 -d BinDir=..\..\target\release -o TimeTracker.msi
+  Compilar (desde la raíz del repo, en Windows):
+    pnpm build:agent
+    wix build agent\packaging\windows\installer.wxs -arch x64 -d BinDir=agent\target\release -o TimeTracker.msi
 
-  Pendiente: runtime de WebView2, icono, firma Authenticode.
+  Los binarios deben salir de `pnpm build:agent`. Si la app de sesión se compila con cargo a mano,
+  queda en modo desarrollo y carga http://localhost:1420 en vez de la UI empaquetada.
+
+  Pendiente: runtime de WebView2, icono, firma Authenticode y elegir versión de WiX
+  (la v7 exige aceptar el EULA de la Open Source Maintenance Fee con `-acceptEula wix7`).
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="TimeTracker Agent"

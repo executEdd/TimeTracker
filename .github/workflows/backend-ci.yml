@@ -2,9 +2,9 @@ name: backend-ci
 
 on:
   push:
-    paths: ["backend/**", "shared/**", "pnpm-lock.yaml", ".github/workflows/backend-ci.yml"]
+    paths: ["backend/**", "shared/**", "pnpm-lock.yaml", ".node-version", ".github/workflows/backend-ci.yml"]
   pull_request:
-    paths: ["backend/**", "shared/**", "pnpm-lock.yaml", ".github/workflows/backend-ci.yml"]
+    paths: ["backend/**", "shared/**", "pnpm-lock.yaml", ".node-version", ".github/workflows/backend-ci.yml"]
 
 jobs:
   test:
@@ -29,11 +29,11 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm prisma generate

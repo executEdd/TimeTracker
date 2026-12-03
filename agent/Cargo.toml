@@ -12,9 +12,13 @@ timetracker-common = { path = "crates/common" }
 
 # Windows
 windows-service = "0.8.1"
+# Tauri trae su propia versión de `windows` (0.62). Conviven sin problema, pero sus tipos
+# no se mezclan: un HWND de Tauri (p. ej. `WebviewWindow::hwnd()`) se pasa a esta versión
+# con `HWND(hwnd.0)`.
 windows = "0.101.0"
 
-# App por sesión
+# App por sesión. tauri y los paquetes npm @tauri-apps/api y @tauri-apps/cli deben tener
+# la misma versión mayor.menor: se actualizan juntos.
 tauri = "2.13.0"
 tauri-build = "2.8.0"
 tauri-specta = "=2.0.0-rc.29"
@@ -36,3 +40,8 @@ chrono = { version = "0.4.45", features = ["serde"] }
 thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[workspace.lints.cargo]
+# Varias dependencias se declararon por adelantado para módulos que aún son esqueletos
+# (storage/, sync/, el servicio). Quitar esta excepción cuando estén implementados.
+unused_dependencies = "allow"

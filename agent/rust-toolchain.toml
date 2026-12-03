@@ -1,0 +1,6 @@
+# Versión de Rust del agente. La usan rustup en local y la CI.
+# Para actualizar: cambia el número, corre `cargo clippy --workspace --all-targets` y corrige lo nuevo.
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

@@ -1,0 +1,11 @@
+{
+  "event_id": "0b6f3c1e-8a2d-4f5b-9c7e-1d2a3b4c5d6e",
+  "kind": "window",
+  "started_at": "2026-12-02T15:00:00Z",
+  "ended_at": "2026-12-02T15:05:00Z",
+  "window": {
+    "process_name": "EXCEL.EXE",
+    "window_title": "Balance.xlsx - Excel",
+    "file_path": "C:\\Clientes\\ACME\\Balance.xlsx"
+  }
+}

@@ -18,10 +18,17 @@ pub struct ActivityEvent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
-    Window { window: WindowInfo },
+    Window {
+        window: WindowInfo,
+    },
     Idle,
-    External { external_type: ExternalType },
-    Manual { note: Option<String> },
+    External {
+        external_type: ExternalType,
+    },
+    Manual {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,29 +58,113 @@ pub enum ExternalType {
 mod tests {
     use super::*;
 
-    #[test]
-    fn serializa_segun_el_contrato() {
-        let event = ActivityEvent {
-            event_id: Uuid::nil(),
-            started_at: "2026-12-02T15:00:00Z".parse().unwrap(),
-            ended_at: "2026-12-02T15:05:00Z".parse().unwrap(),
-            kind: EventKind::Window {
-                window: WindowInfo {
-                    process_name: "EXCEL.EXE".into(),
-                    window_title: Some("Balance.xlsx - Excel".into()),
-                    file_path: None,
-                    url: None,
-                    tab_title: None,
-                },
-            },
+    /// Lee un ejemplo de `shared/fixtures/events/`. El backend valida esos mismos archivos
+    /// contra `shared/events.schema.json`; si Rust y el esquema se separan, falla una de las dos pruebas.
+    macro_rules! fixture {
+        ($name:literal) => {
+            include_str!(concat!(
+                "../../../../shared/fixtures/events/",
+                $name,
+                ".json"
+            ))
         };
+    }
 
-        let json = serde_json::to_value(&event).unwrap();
-        assert_eq!(json["kind"], "window");
-        assert_eq!(json["started_at"], "2026-12-02T15:00:00Z");
-        assert_eq!(json["window"]["process_name"], "EXCEL.EXE");
+    fn event(id: &str, started_at: &str, ended_at: &str, kind: EventKind) -> ActivityEvent {
+        ActivityEvent {
+            event_id: id.parse().unwrap(),
+            started_at: started_at.parse().unwrap(),
+            ended_at: ended_at.parse().unwrap(),
+            kind,
+        }
+    }
 
-        let back: ActivityEvent = serde_json::from_value(json).unwrap();
-        assert_eq!(back, event);
+    #[test]
+    fn coincide_con_los_ejemplos_del_contrato() {
+        let cases = [
+            (
+                fixture!("window"),
+                event(
+                    "0b6f3c1e-8a2d-4f5b-9c7e-1d2a3b4c5d6e",
+                    "2026-12-02T15:00:00Z",
+                    "2026-12-02T15:05:00Z",
+                    EventKind::Window {
+                        window: WindowInfo {
+                            process_name: "EXCEL.EXE".into(),
+                            window_title: Some("Balance.xlsx - Excel".into()),
+                            file_path: Some(r"C:\Clientes\ACME\Balance.xlsx".into()),
+                            url: None,
+                            tab_title: None,
+                        },
+                    },
+                ),
+            ),
+            (
+                fixture!("window-navegador"),
+                event(
+                    "5a1e9d2c-7b3f-4e6a-8d0c-2f4b6a8c0e1d",
+                    "2026-12-02T15:05:00Z",
+                    "2026-12-02T15:12:30Z",
+                    EventKind::Window {
+                        window: WindowInfo {
+                            process_name: "msedge.exe".into(),
+                            window_title: Some("Portal SAT - Microsoft Edge".into()),
+                            file_path: None,
+                            url: Some("https://www.sat.gob.mx/portal/public/tramites".into()),
+                            tab_title: Some("Portal SAT".into()),
+                        },
+                    },
+                ),
+            ),
+            (
+                fixture!("idle"),
+                event(
+                    "9c2d4e6f-1a3b-4c5d-8e7f-0a1b2c3d4e5f",
+                    "2026-12-02T15:12:30Z",
+                    "2026-12-02T15:20:00Z",
+                    EventKind::Idle,
+                ),
+            ),
+            (
+                fixture!("external"),
+                event(
+                    "3e5f7a9b-2c4d-4e6f-8a0b-1c3d5e7f9a2b",
+                    "2026-12-02T16:00:00Z",
+                    "2026-12-02T16:45:00Z",
+                    EventKind::External {
+                        external_type: ExternalType::Meeting,
+                    },
+                ),
+            ),
+            (
+                fixture!("manual"),
+                event(
+                    "7d9e1f3a-4b5c-4d6e-9f0a-2b3c4d5e6f7a",
+                    "2026-12-02T17:00:00Z",
+                    "2026-12-02T17:30:00Z",
+                    EventKind::Manual {
+                        note: Some("Revisión de pólizas en papel".into()),
+                    },
+                ),
+            ),
+            (
+                fixture!("manual-sin-nota"),
+                event(
+                    "2f4a6b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c",
+                    "2026-12-02T17:30:00Z",
+                    "2026-12-02T17:40:00Z",
+                    EventKind::Manual { note: None },
+                ),
+            ),
+        ];
+
+        for (fixture, event) in cases {
+            let expected: serde_json::Value = serde_json::from_str(fixture).unwrap();
+            assert_eq!(serde_json::to_value(&event).unwrap(), expected);
+            assert_eq!(
+                serde_json::from_value::<ActivityEvent>(expected).unwrap(),
+                event
+            );
+        }
     }
 }

@@ -1,0 +1,5 @@
+# Finales de línea LF en todos los sistemas, también en Windows: Biome y rustfmt
+# esperan LF y así la CI de Windows ve los mismos archivos que Linux.
+* text=auto eol=lf
+*.png binary
+*.ico binary

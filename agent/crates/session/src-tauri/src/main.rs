@@ -19,12 +19,7 @@ fn main() {
 
     // En desarrollo, regenera los tipos de TypeScript de los comandos.
     #[cfg(debug_assertions)]
-    specta
-        .export(
-            specta_typescript::Typescript::default(),
-            "../ui/src/bindings.ts",
-        )
-        .expect("no se pudieron exportar los tipos de TypeScript");
+    commands::export_bindings(&specta);
 
     tauri::Builder::default()
         .invoke_handler(specta.invoke_handler())

@@ -2,34 +2,32 @@ name: agent-ci
 
 on:
   push:
-    paths: ["agent/**", "shared/**", ".github/workflows/agent-ci.yml"]
+    paths: ["agent/**", "shared/**", "pnpm-lock.yaml", ".node-version", ".github/workflows/agent-ci.yml"]
   pull_request:
-    paths: ["agent/**", "shared/**", ".github/workflows/agent-ci.yml"]
+    paths: ["agent/**", "shared/**", "pnpm-lock.yaml", ".node-version", ".github/workflows/agent-ci.yml"]
 
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: agent
     steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+      - uses: actions/checkout@v7
+      - name: Rust (versión de agent/rust-toolchain.toml)
+        run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: agent
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter session-ui build
-      - name: cargo fmt
-        working-directory: agent
-        run: cargo fmt --all --check
-      - name: cargo clippy
-        working-directory: agent
-        run: cargo clippy --workspace --all-targets -- -D warnings
-      - name: cargo test
-        working-directory: agent
-        run: cargo test --workspace
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - name: ui/src/bindings.ts está al día con los comandos de Tauri
+        run: git diff --exit-code crates/session/ui/src/bindings.ts

@@ -27,8 +27,14 @@
     "note": { "type": "string" }
   },
   "allOf": [
-    { "if": { "properties": { "kind": { "const": "window" } } }, "then": { "required": ["window"] } },
-    { "if": { "properties": { "kind": { "const": "external" } } }, "then": { "required": ["external_type"] } }
+    {
+      "if": { "properties": { "kind": { "const": "window" } } },
+      "then": { "required": ["window"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "external" } } },
+      "then": { "required": ["external_type"] }
+    }
   ],
   "$defs": {
     "utcDateTime": {
@@ -41,10 +47,19 @@
       "type": "object",
       "required": ["process_name"],
       "properties": {
-        "process_name": { "type": "string", "description": "Ejecutable de la ventana activa, p. ej. EXCEL.EXE" },
+        "process_name": {
+          "type": "string",
+          "description": "Ejecutable de la ventana activa, p. ej. EXCEL.EXE"
+        },
         "window_title": { "type": "string" },
-        "file_path": { "type": "string", "description": "Ruta del archivo abierto, si se pudo obtener." },
-        "url": { "type": "string", "description": "URL de la pestaña activa, solo en navegadores." },
+        "file_path": {
+          "type": "string",
+          "description": "Ruta del archivo abierto, si se pudo obtener."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL de la pestaña activa, solo en navegadores."
+        },
         "tab_title": { "type": "string" }
       }
     }

@@ -1,0 +1,12 @@
+{
+  "event_id": "5a1e9d2c-7b3f-4e6a-8d0c-2f4b6a8c0e1d",
+  "kind": "window",
+  "started_at": "2026-12-02T15:05:00Z",
+  "ended_at": "2026-12-02T15:12:30Z",
+  "window": {
+    "process_name": "msedge.exe",
+    "window_title": "Portal SAT - Microsoft Edge",
+    "url": "https://www.sat.gob.mx/portal/public/tramites",
+    "tab_title": "Portal SAT"
+  }
+}
