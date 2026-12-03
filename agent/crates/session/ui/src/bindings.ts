@@ -10,14 +10,47 @@ export const commands = {
 	isPaused: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("is_paused", undefined, options),
 	/**  Pausa o reanuda la captura (botón Pausa del panel). */
 	setPaused: (paused: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_paused", { paused }, options),
+	/**
+	 *  Lo que el agente está registrando ahora (el panel lo pide al abrirse; después escucha
+	 *  el evento `ActivityNow`).
+	 */
+	currentActivity: (options?: InvokeOptions) => __TAURI_INVOKE<ActivityNow_Serialize | null>("current_activity", undefined, options),
 };
 
 /** Events */
 export const events = {
+	activityNow: makeEvent<ActivityNow_Serialize, ActivityNow_Deserialize>("activity-now"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
 };
 
 /* Types */
+/**  Lo que el agente está registrando ahora: el "Ahora" del panel. */
+export type ActivityNow = ActivityNow_Serialize | ActivityNow_Deserialize;
+
+/**  Lo que el agente está registrando ahora: el "Ahora" del panel. */
+export type ActivityNow_Deserialize = {
+	state: ActivityState,
+	process_name?: string | null,
+	window_title?: string | null,
+	tab_title?: string | null,
+	url?: string | null,
+	/**  Desde cuándo está en esta misma ventana, en milisegundos desde 1970 (UTC). */
+	since_ms: number | null,
+};
+
+/**  Lo que el agente está registrando ahora: el "Ahora" del panel. */
+export type ActivityNow_Serialize = {
+	state: ActivityState,
+	process_name: string | null,
+	window_title: string | null,
+	tab_title: string | null,
+	url: string | null,
+	/**  Desde cuándo está en esta misma ventana, en milisegundos desde 1970 (UTC). */
+	since_ms: number | null,
+};
+
+export type ActivityState = "active" | "idle" | "locked" | "paused";
+
 /**  Avisa a las ventanas que la captura se pausó o se reanudó. */
 export type PauseChanged = {
 	paused: boolean,

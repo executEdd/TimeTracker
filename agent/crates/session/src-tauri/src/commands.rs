@@ -4,12 +4,25 @@
 
 use tauri::{AppHandle, State};
 
+use crate::activity::{ActivityNow, CurrentActivity};
 use crate::tray::{self, PauseChanged, PauseState};
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
-        .commands(tauri_specta::collect_commands![is_paused, set_paused])
-        .events(tauri_specta::collect_events![PauseChanged])
+        .commands(tauri_specta::collect_commands![
+            is_paused,
+            set_paused,
+            current_activity
+        ])
+        .events(tauri_specta::collect_events![PauseChanged, ActivityNow])
+}
+
+/// Lo que el agente está registrando ahora (el panel lo pide al abrirse; después escucha
+/// el evento `ActivityNow`).
+#[tauri::command]
+#[specta::specta]
+fn current_activity(state: State<'_, CurrentActivity>) -> Option<ActivityNow> {
+    state.get()
 }
 
 /// Si la captura está en pausa.

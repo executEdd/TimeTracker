@@ -3,28 +3,57 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
-import { commands, events } from '../bindings';
+import { type ActivityNow, commands, events } from '../bindings';
 
-// Datos falsos hasta D2.3 ("Ahora" desde el ciclo principal) y D2.8 (preview y resumen del backend).
+// Datos falsos hasta D2.8 (resumen del día desde el backend).
 const demo = {
   todaySeconds: 5 * 3600 + 12 * 60,
   unclassifiedBlocks: 3,
 };
 
-// Simulación hasta D2.3, D2.5 y D2.8: la actividad cambia cada 20 s y se "sincroniza" cada 30 s,
-// para ver al personaje contar el cambio (talk), pensar (think) y alegrarse (happy).
-const demoActivities = [
-  { client: 'BS Ecológico', process: 'Nóminas', app: 'NOI.exe', detail: 'Empresa 04' },
-  { client: 'Planeta', process: 'Impuestos', app: 'chrome.exe', detail: 'sat.gob.mx' },
-  {
-    client: 'Renacido',
-    process: 'Facturación',
-    app: 'EXCEL.EXE',
-    detail: 'Facturas_Renacido.xlsx',
-  },
-];
-const ACTIVITY_EVERY_MS = 20_000;
+// Simulación hasta D2.5: se "sincroniza" cada 30 s para ver al personaje pensar y alegrarse.
 const SYNC_EVERY_MS = 30_000;
+
+// En el navegador (sin Tauri) no hay captura: se muestra un ejemplo para revisar el diseño.
+const previewActivity: ActivityNow = {
+  state: 'active',
+  process_name: 'EXCEL.EXE',
+  window_title: 'Prenomina_BS.xlsx - Excel',
+  tab_title: null,
+  url: null,
+  since_ms: Date.now() - (42 * 60 + 17) * 1000,
+};
+
+// Lo que el agente registra ahora: lo pide al abrirse y luego escucha los cambios.
+function useActivityNow() {
+  const [activity, setActivity] = useState<ActivityNow | null>(isTauri() ? null : previewActivity);
+  useEffect(() => {
+    if (!isTauri()) return;
+    commands.currentActivity().then(setActivity);
+    const unlisten = events.activityNow.listen((e) => setActivity(e.payload));
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+  return activity;
+}
+
+// Dominio de la URL, sin "www." (ej. "sat.gob.mx").
+function host(url?: string | null) {
+  if (!url) return null;
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+}
+
+const absentLabel: Record<ActivityNow['state'], string> = {
+  active: 'Esperando actividad…',
+  idle: 'Inactivo',
+  locked: 'Sesión bloqueada',
+  paused: 'Captura en pausa',
+};
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -71,10 +100,19 @@ const previewState = isTauri()
 export default function TrayMenu() {
   const [paused, togglePause] = usePaused();
   const [listening, setListening] = useState(false);
-  const [now, setNow] = useState({ index: 0, since: Date.now() - (42 * 60 + 17) * 1000 });
-  const activity = demoActivities[now.index];
-  const elapsed = useElapsed(now.since);
+  const activity = useActivityNow();
+  const elapsed = useElapsed(activity?.since_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
+
+  // Cuando cambia la ventana, el personaje "te cuenta" el cambio.
+  const windowKey = `${activity?.process_name}|${activity?.window_title}`;
+  const lastWindowKey = useRef(windowKey);
+  useEffect(() => {
+    if (lastWindowKey.current !== windowKey && activity?.process_name) {
+      aura.current?.play('talk', 1500);
+    }
+    lastWindowKey.current = windowKey;
+  }, [windowKey, activity?.process_name]);
 
   // Estado de fondo: grabando (los ojos siguen el cursor), en pausa (duerme) o atento a los
   // botones rápidos. Los momentos breves (saludar, alegrarse) van con `play`.
@@ -95,20 +133,15 @@ export default function TrayMenu() {
     };
   }, []);
 
-  // Simulación: cambia la actividad (te la cuenta) y sincroniza (piensa y se alegra).
+  // Simulación hasta D2.5: sincroniza (piensa y se alegra).
   useEffect(() => {
     if (paused) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    const activityTimer = setInterval(() => {
-      setNow((n) => ({ index: (n.index + 1) % demoActivities.length, since: Date.now() }));
-      aura.current?.play('talk', 1500);
-    }, ACTIVITY_EVERY_MS);
     const syncTimer = setInterval(() => {
       aura.current?.play('think', 1500);
       timers.push(setTimeout(() => aura.current?.play('happy', 1800), 1500));
     }, SYNC_EVERY_MS);
     return () => {
-      clearInterval(activityTimer);
       clearInterval(syncTimer);
       for (const t of timers) clearTimeout(t);
     };
@@ -160,18 +193,23 @@ export default function TrayMenu() {
       <section className="flex h-[92px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 text-center">
         {paused ? (
           <p className="text-[#F6F2EA]/50">Captura en pausa</p>
-        ) : (
+        ) : activity?.state === 'active' && activity.process_name ? (
           <>
-            <p className="font-medium">
-              {activity.client} · {activity.process}
+            {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
+            <p className="w-full truncate font-medium">
+              {activity.tab_title ?? activity.window_title}
             </p>
-            <p className="mt-0.5 text-[#F6F2EA]/50 text-xs">
-              {activity.app} · {activity.detail}
+            <p className="mt-0.5 w-full truncate text-[#F6F2EA]/50 text-xs">
+              {activity.process_name}
+              {host(activity.url) && ` · ${host(activity.url)}`}
+              <span className="text-amber-300/90"> · Sin clasificar</span>
             </p>
             <p className="mt-2 font-mono text-[#E2C88F] text-lg tabular-nums leading-none">
               {clock(elapsed)}
             </p>
           </>
+        ) : (
+          <p className="text-[#F6F2EA]/50">{absentLabel[activity?.state ?? 'active']}</p>
         )}
       </section>
 

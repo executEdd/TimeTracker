@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // La captura, los tramos y la inactividad viven en la biblioteca (`lib.rs`).
+mod activity;
 mod auth;
 mod commands;
 mod external;
@@ -29,6 +30,7 @@ fn main() {
         .setup(move |app| {
             specta.mount_events(app);
             tray::create(app.handle())?;
+            activity::start(app.handle())?;
             Ok(())
         })
         .build(tauri::generate_context!())

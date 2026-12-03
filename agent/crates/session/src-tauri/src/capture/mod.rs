@@ -41,6 +41,20 @@ pub fn sample() -> Option<WindowInfo> {
     }
 }
 
+/// Si la ventana en primer plano es del propio agente (por ejemplo, su panel abierto). Así el
+/// ciclo sigue contando lo que se estaba haciendo mientras se consulta el panel.
+pub fn own_window_focused() -> bool {
+    #[cfg(windows)]
+    {
+        window::foreground().is_some_and(|fg| fg.pid == std::process::id())
+    }
+
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
 /// Lee la URL solo cuando cambia la ventana o el título de la pestaña: consultar la barra de
 /// direcciones en cada muestra (cada 2 s) sería lento.
 #[cfg(windows)]
