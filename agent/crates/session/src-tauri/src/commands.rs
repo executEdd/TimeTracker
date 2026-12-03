@@ -6,6 +6,7 @@ use tauri::{AppHandle, State};
 
 use crate::activity::{ActivityNow, CurrentActivity};
 use crate::auth::{self, Auth, SessionChanged, SessionUser};
+use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -22,7 +23,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         .events(tauri_specta::collect_events![
             PauseChanged,
             ActivityNow,
-            SessionChanged
+            SessionChanged,
+            SyncChanged
         ])
 }
 

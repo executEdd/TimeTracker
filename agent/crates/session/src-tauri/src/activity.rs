@@ -11,13 +11,13 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
-use timetracker_common::config::AgentConfig;
 use timetracker_common::event::{ActivityEvent, WindowInfo};
 use timetracker_session_core::capture;
 use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
 
+use crate::auth::Auth;
 use crate::idle_prompt;
 use crate::tray::PauseState;
 
@@ -94,8 +94,8 @@ pub fn stop(app: &AppHandle) {
 }
 
 fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
-    // TODO(D2.4): leer el umbral de %LOCALAPPDATA%\TimeTracker\config.json.
-    let threshold = AgentConfig::default().idle_threshold();
+    // De config.json (`auth::init` lo carga antes de arrancar la captura).
+    let threshold = app.state::<Auth>().idle_threshold();
     let queue = open_queue(app);
     let mut spans = SpanBuilder::new();
     let mut window: Option<WindowInfo> = None;
@@ -175,7 +175,7 @@ fn save(queue: Option<&Queue>, event: &ActivityEvent) {
 
 /// `%LOCALAPPDATA%\TimeTracker\agent.db` (en Linux, `~/.local/share/TimeTracker/agent.db`).
 /// Si no se puede abrir, el agente sigue capturando y lo avisa en el log.
-fn open_queue(app: &AppHandle) -> Option<Queue> {
+pub(crate) fn open_queue(app: &AppHandle) -> Option<Queue> {
     let path = match app.path().local_data_dir() {
         Ok(dir) => dir.join("TimeTracker").join("agent.db"),
         Err(e) => {

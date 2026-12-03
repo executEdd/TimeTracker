@@ -30,6 +30,7 @@ export const events = {
 	activityNow: makeEvent<ActivityNow_Serialize, ActivityNow_Deserialize>("activity-now"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
 	sessionChanged: makeEvent<SessionChanged_Serialize, SessionChanged_Deserialize>("session-changed"),
+	syncChanged: makeEvent<SyncChanged, SyncChanged>("sync-changed"),
 };
 
 /* Types */
@@ -83,6 +84,23 @@ export type SessionUser = {
 	name: string,
 	email: string,
 };
+
+/**  Avisa a las ventanas cómo va el envío y cuántos eventos quedan en la cola. */
+export type SyncChanged = {
+	phase: SyncPhase,
+	pending: number,
+};
+
+/**  Qué está pasando con el envío, para el personaje del panel. */
+export type SyncPhase = 
+/**  Hay eventos y se están enviando. */
+"sending" | 
+/**  El backend los recibió. */
+"sent" | 
+/**  No llegaron; se reintenta más tarde. */
+"failed" | 
+/**  El backend rechazó la sesión (401): hay que volver a iniciarla. */
+"expired";
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
