@@ -74,14 +74,16 @@ const section = {
 };
 
 // Presentación al abrir el recuadro por primera vez: el personaje, grande y al centro, pasa
-// por algunos estados y luego sube a su lugar mientras aparece el resto.
+// por los estados que usa el agente (saludo, alerta, pensando, dormido y celebrando) y luego
+// sube a su lugar mientras aparece el resto.
 const INTRO: [AuraState, number][] = [
   ['hello', 0],
-  ['talk', 1200],
-  ['think', 2100],
-  ['happy', 3000],
+  ['alert', 1100],
+  ['think', 1900],
+  ['sleep', 2800],
+  ['happy', 3900],
 ];
-const INTRO_MS = 4000;
+const INTRO_MS = 4900;
 const INTRO_SCALE = 1.5;
 
 const pad = (n: number) => String(n).padStart(2, '0');
