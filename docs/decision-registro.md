@@ -37,3 +37,15 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** `rusqlite` con `bundled` en lugar de SQLCipher. El payload de cada evento se guarda como BLOB cifrado con DPAPI de usuario; `event_id`, fechas y estado de sincronización quedan en claro.
 **Motivo:** protege igual lo sensible (título, ruta, URL) frente a otros usuarios del servidor y quita la compilación de SQLCipher con OpenSSL en Windows. Un registro corrupto solo pierde ese evento.
 **Estado:** aceptada.
+
+## 007 · Plataforma propia en Supabase con login JWT · 2026-12-03
+
+**Decisión:** los datos viven en nuestro PostgreSQL de Supabase y el backend tiene su propio login: JWT firmado por Nest (`passport-jwt`, contraseñas con `bcryptjs`) y roles `OPERATOR`, `SUPERVISOR`, `ADMIN` y `SUPERUSER`. El agente usa el mismo JWT. No se usa Firebase ni se conecta al sistema del despacho; `platform-adapter` se queda con el mock.
+**Motivo:** no tenemos acceso al Firebase ni al sistema actual del despacho, y la rentabilidad, los reprocesos y los catálogos necesitan una base propia. Los roles y el modelo de tarifas y costos se copian de su sistema como referencia.
+**Estado:** aceptada.
+
+## 008 · Alcance del hackathon · 2026-12-03
+
+**Decisión:** entran la captura en RDS (solo Windows), la clasificación por reglas, la consolidación en bloques, la revisión diaria, el aviso de inactividad con botones rápidos y captura manual, los reprocesos y los reportes de rentabilidad. La IA solo sugiere cliente en los bloques "Sin clasificar" y recibe únicamente títulos y ejecutables. Quedan fuera macOS, el aprendizaje de correcciones, Google Calendar, Firebase y la conexión al sistema del despacho. El chatbot de Telegram va al final, si sobra tiempo.
+**Motivo:** 24 horas y 4 desarrolladores; se prioriza lo que el despacho pidió primero (rentabilidad por cliente) y lo que exige la privacidad.
+**Estado:** aceptada.
