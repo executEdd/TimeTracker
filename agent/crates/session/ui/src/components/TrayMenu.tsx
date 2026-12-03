@@ -1,16 +1,7 @@
 // Mini panel del ícono en la bandeja (ventana `tray`).
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import {
-  ArrowUpRight,
-  Landmark,
-  type LucideIcon,
-  Pause,
-  Phone,
-  Play,
-  Plus,
-  Users,
-} from 'lucide-react';
+import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
@@ -226,22 +217,7 @@ export default function TrayMenu() {
               : 'text-ink-2 hover:bg-raised-hover hover:text-ink'
           }`}
         >
-          <AnimatePresence initial={false}>
-            <m.span
-              key={paused ? 'play' : 'pause'}
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.85 }}
-              transition={fast}
-              className="[grid-area:1/1]"
-            >
-              {paused ? (
-                <Play size={16} strokeWidth={1.75} />
-              ) : (
-                <Pause size={16} strokeWidth={1.75} />
-              )}
-            </m.span>
-          </AnimatePresence>
+          <PlayPauseIcon paused={paused} />
         </m.button>
       </m.header>
 
@@ -359,6 +335,37 @@ function Ticker({ value, className = '' }: { value: string; className?: string }
         </span>
       ))}
     </span>
+  );
+}
+
+// Pausa y reproducir con los mismos dos trazos, para que uno se transforme en el otro: la
+// barra izquierda se dobla en la punta del triángulo y la derecha se vuelve su lado vertical.
+const PAUSE_STROKES = ['M9 6L9 12L9 18', 'M15 6L15 12L15 18'];
+const PLAY_STROKES = ['M8 5.5L18.5 12L8 18.5', 'M8 5.5L8 12L8 18.5'];
+
+/** Ícono de pausa (grabando) o reproducir (en pausa) que se transforma al cambiar. */
+function PlayPauseIcon({ paused }: { paused: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={18}
+      height={18}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {PAUSE_STROKES.map((pause, i) => (
+        <m.path
+          key={pause}
+          initial={false}
+          animate={{ d: paused ? PLAY_STROKES[i] : pause }}
+          transition={{ duration: 0.4, ease }}
+        />
+      ))}
+    </svg>
   );
 }
 
