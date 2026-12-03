@@ -29,7 +29,7 @@ type TabId = (typeof TABS)[number]['id'];
 
 const GROUPS: { id: HoursGroup; label: string }[] = [
   { id: 'client', label: 'Cliente' },
-  { id: 'process', label: 'Proceso' },
+  { id: 'process', label: 'Actividad' },
   { id: 'user', label: 'Contador' },
 ];
 

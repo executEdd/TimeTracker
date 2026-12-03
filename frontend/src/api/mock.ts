@@ -383,7 +383,7 @@ export function discardMockBlock(id: string): MockResult<MockBlock> {
 export function createManualMockBlock(input: ManualBlockInput): MockResult<MockBlock> {
   if (input.seconds <= 0) return fail(400, 'La duración debe ser mayor a cero');
   if (!mockClients.some((c) => c.id === input.client_id)) return fail(400, 'Falta el cliente');
-  if (!mockProcesses.some((p) => p.id === input.process_id)) return fail(400, 'Falta el proceso');
+  if (!mockProcesses.some((p) => p.id === input.process_id)) return fail(400, 'Falta la actividad');
 
   const block = makeBlock(nextId(input.date), input.date, {
     client: input.client_id,

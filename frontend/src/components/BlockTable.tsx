@@ -62,7 +62,7 @@ export default function BlockTable(props: Props) {
             />
           </th>
           <th className="py-2">Cliente</th>
-          <th className="py-2">Proceso</th>
+          <th className="py-2">Actividad</th>
           <th className="py-2">Trazabilidad</th>
           <th className="py-2">Tiempo</th>
           <th className="py-2">Origen</th>
@@ -136,7 +136,7 @@ function BlockRow({
               style={{ backgroundColor: block.process_color }}
             />
             <select
-              aria-label="Proceso"
+              aria-label="Actividad"
               value={block.process_id}
               disabled={locked}
               onChange={(e) => onPatch(block.id, { process_id: e.target.value })}

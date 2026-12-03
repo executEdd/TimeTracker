@@ -49,7 +49,7 @@ export default function SplitDialog({ block, clients, processes, onSubmit, onClo
           <ClientSelect clients={clients} value={clientId} onChange={setClientId} />
         </div>
         <label className="block space-y-1">
-          <span className="text-gray-700">Proceso</span>
+          <span className="text-gray-700">Actividad</span>
           <select
             value={processId}
             onChange={(e) => setProcessId(e.target.value)}

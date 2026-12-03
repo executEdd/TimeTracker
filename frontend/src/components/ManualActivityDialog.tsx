@@ -31,7 +31,7 @@ export default function ManualActivityDialog({
     e.preventDefault();
     const seconds = parseHM(time);
     if (!clientId) return setError('Elige el cliente');
-    if (!processId) return setError('Elige el proceso');
+    if (!processId) return setError('Elige la actividad');
     if (!date) return setError('Elige la fecha');
     if (seconds === null) return setError('Escribe la duración como H:MM, por ejemplo 3:00');
     onSubmit({ client_id: clientId, process_id: processId, date, seconds, notes });
@@ -45,14 +45,14 @@ export default function ManualActivityDialog({
           <ClientSelect clients={clients} value={clientId} onChange={setClientId} />
         </div>
         <label className="block space-y-1">
-          <span className="text-gray-700">Proceso</span>
+          <span className="text-gray-700">Actividad</span>
           <select
             value={processId}
             onChange={(e) => setProcessId(e.target.value)}
             className="w-full rounded border bg-white px-2 py-1"
           >
             <option value="" disabled>
-              Elige un proceso
+              Elige una actividad
             </option>
             {processes.map((p) => (
               <option key={p.id} value={p.id}>
