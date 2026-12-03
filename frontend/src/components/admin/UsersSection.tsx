@@ -1,24 +1,20 @@
 // Usuarios: alta, rol, activo y costo por hora. Uno no puede quitarse a sí mismo el rol ni el acceso.
-import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { NewUserInput, UserRow } from '../../api/provisional';
+import { ROLE_LABELS, ROLES } from '../../auth/roles';
 import { getSession, type Role } from '../../auth/session';
-import GlassTable from '../GlassTable';
-import { PILL, PILL_BUTTON } from '../glass';
+import { messageOf } from '../../lib/errors';
+import Alert from '../ui/Alert';
+import Button from '../ui/Button';
+import Card from '../ui/Card';
+import { Checkbox, Field, Input, Select } from '../ui/controls';
+import { cx } from '../ui/cx';
+import DataTable from '../ui/DataTable';
+import { Loading } from '../ui/EmptyState';
 
-export const ROLE_LABELS: Record<Role, string> = {
-  OPERATOR: 'Operador',
-  SUPERVISOR: 'Supervisor',
-  ADMIN: 'Administrador',
-  SUPERUSER: 'Superusuario',
-};
-
-const ROLES = Object.keys(ROLE_LABELS) as Role[];
 const EMPTY: NewUserInput = { name: '', email: '', role: 'OPERATOR', password: '' };
-
-// El mensaje del backend si lo trae; si no, uno genérico.
-export const messageOf = (error: unknown) =>
-  (error as { message?: string } | undefined)?.message ?? 'No se pudo guardar el cambio';
 
 export default function UsersSection() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
@@ -53,12 +49,15 @@ export default function UsersSection() {
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Usuarios</h2>
-      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {!users && !error && <p className="text-sm text-gray-500">Cargando…</p>}
+    <Card title="Usuarios">
+      {error && (
+        <div className="px-5 pt-4">
+          <Alert>{error}</Alert>
+        </div>
+      )}
+      {!users && !error && <Loading />}
       {users && (
-        <GlassTable>
+        <DataTable bare>
           <thead>
             <tr>
               <th>Nombre</th>
@@ -70,27 +69,26 @@ export default function UsersSection() {
           </thead>
           <tbody>
             {users.map((u) => (
-              <tr key={u.id} className={u.active ? undefined : 'text-gray-400'}>
+              <tr key={u.id} className={cx(!u.active && 'text-ink-3')}>
                 <td className="font-medium">{u.name}</td>
-                <td>{u.email}</td>
+                <td className="text-ink-2">{u.email}</td>
                 <td>
-                  <select
+                  <Select
                     aria-label={`Rol de ${u.name}`}
                     value={u.role}
                     disabled={u.id === myId}
                     onChange={(e) => patch(u.id, { role: e.target.value as Role })}
-                    className={`${PILL} disabled:opacity-60`}
+                    className="h-8"
                   >
                     {ROLES.map((r) => (
                       <option key={r} value={r}>
                         {ROLE_LABELS[r]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </td>
                 <td>
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     aria-label={`${u.name} activo`}
                     checked={u.active}
                     disabled={u.id === myId}
@@ -113,56 +111,55 @@ export default function UsersSection() {
               </tr>
             ))}
           </tbody>
-        </GlassTable>
+        </DataTable>
       )}
 
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2 text-sm">
+      <form
+        onSubmit={create}
+        className="grid grid-cols-[1fr_1.2fr_10rem_1fr_auto] items-end gap-3 border-line border-t p-5"
+      >
         <Field label="Nombre">
-          <input
+          <Input
             required
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            className={PILL}
           />
         </Field>
         <Field label="Correo">
-          <input
+          <Input
             type="email"
             required
             value={draft.email}
             onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-            className={PILL}
           />
         </Field>
         <Field label="Rol">
-          <select
+          <Select
             value={draft.role}
             onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}
-            className={PILL}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {ROLE_LABELS[r]}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Contraseña inicial">
-          <input
+          <Input
             type="password"
             required
             minLength={6}
             autoComplete="new-password"
             value={draft.password}
             onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-            className={PILL}
           />
         </Field>
-        <button type="submit" className={PILL_BUTTON}>
-          + Agregar usuario
-        </button>
+        <Button type="submit" variant="primary" icon={Plus}>
+          Agregar usuario
+        </Button>
       </form>
-    </section>
+    </Card>
   );
 }
 
@@ -172,9 +169,9 @@ function CostInput({ user, onSave }: { user: UserRow; onSave: (cost: number) => 
   useEffect(() => setValue(user.hourly_cost?.toString() ?? ''), [user.hourly_cost]);
 
   return (
-    <label className="inline-flex items-center gap-1">
-      <span className="text-gray-500">$</span>
-      <input
+    <span className="inline-flex items-center gap-2">
+      <span className="text-ink-3">$</span>
+      <Input
         type="number"
         min={1}
         step={1}
@@ -186,18 +183,8 @@ function CostInput({ user, onSave }: { user: UserRow; onSave: (cost: number) => 
           const cost = Number(value);
           if (value && cost !== user.hourly_cost) onSave(cost);
         }}
-        className={`w-24 text-right tabular-nums ${PILL}`}
+        className="h-8 w-28 text-right tabular-nums"
       />
-    </label>
-  );
-}
-
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: el campo llega en `children`.
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-gray-600">{label}</span>
-      {children}
-    </label>
+    </span>
   );
 }

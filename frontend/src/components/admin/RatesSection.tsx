@@ -1,13 +1,19 @@
 // Tarifas por cliente con vigencia. Las de un mismo cliente no se traslapan (lo valida el backend).
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type { Client, ClientRate, NewRateInput } from '../../api/provisional';
-import BubbleButton from '../BubbleButton';
-import GlassTable from '../GlassTable';
-import { PILL, PILL_BUTTON } from '../glass';
+import { messageOf } from '../../lib/errors';
 import { formatMoney } from '../reports/charts';
-import { Field, messageOf } from './UsersSection';
+import Alert from '../ui/Alert';
+import Button from '../ui/Button';
+import Card from '../ui/Card';
+import { Field, Input, Select } from '../ui/controls';
+import { cx } from '../ui/cx';
+import DataTable from '../ui/DataTable';
+import { Loading } from '../ui/EmptyState';
+import IconButton from '../ui/IconButton';
+import useConfirm from '../ui/useConfirm';
 
 const EMPTY: NewRateInput = { client_id: '', hourly_rate: 0, valid_from: '', valid_to: null };
 
@@ -24,6 +30,7 @@ export default function RatesSection() {
   const [clients, setClients] = useState<Client[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewRateInput>(EMPTY);
+  const [confirm, confirmDialog] = useConfirm();
 
   const load = useCallback(async () => {
     const { data, error } = await api.GET('/rates');
@@ -49,13 +56,14 @@ export default function RatesSection() {
     if (await run(api.POST('/rates', { body: draft }))) setDraft(EMPTY);
   }
 
-  function remove(rate: ClientRate) {
-    if (
-      window.confirm(
-        `¿Eliminar la tarifa de ${rate.client_name} desde ${dateLabel(rate.valid_from)}?`,
-      )
-    )
-      run(api.DELETE('/rates/{id}', { params: { path: { id: rate.id } } }));
+  async function remove(rate: ClientRate) {
+    const ok = await confirm({
+      title: 'Eliminar tarifa',
+      message: `Se elimina la tarifa de ${rate.client_name} desde ${dateLabel(rate.valid_from)}.`,
+      action: 'Eliminar',
+      danger: true,
+    });
+    if (ok) run(api.DELETE('/rates/{id}', { params: { path: { id: rate.id } } }));
   }
 
   const sorted = [...(rates ?? [])].sort(
@@ -64,12 +72,15 @@ export default function RatesSection() {
   );
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Tarifas por cliente</h2>
-      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {!rates && !error && <p className="text-sm text-gray-500">Cargando…</p>}
+    <Card title="Tarifas por cliente">
+      {error && (
+        <div className="px-5 pt-4">
+          <Alert>{error}</Alert>
+        </div>
+      )}
+      {!rates && !error && <Loading />}
       {rates && (
-        <GlassTable>
+        <DataTable bare>
           <thead>
             <tr>
               <th>Cliente</th>
@@ -80,19 +91,22 @@ export default function RatesSection() {
           </thead>
           <tbody>
             {sorted.map((r) => (
-              <tr key={r.id} className={r.valid_to ? 'text-gray-500' : undefined}>
+              <tr key={r.id} className={cx(r.valid_to && 'text-ink-3')}>
                 <td className="font-medium">{r.client_name}</td>
                 <td className="text-right tabular-nums">{formatMoney(r.hourly_rate)}</td>
-                <td>
-                  {dateLabel(r.valid_from)} – {r.valid_to ? dateLabel(r.valid_to) : 'sin fin'}
-                  {!r.valid_to && (
-                    <span className="ml-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-800">
-                      Vigente
-                    </span>
-                  )}
+                <td className={r.valid_to ? undefined : 'text-ink-2'}>
+                  <span className="inline-flex items-center gap-3">
+                    {dateLabel(r.valid_from)} – {r.valid_to ? dateLabel(r.valid_to) : 'sin fin'}
+                    {!r.valid_to && (
+                      <span className="inline-flex items-center gap-1.5 text-positive text-xs">
+                        <span className="size-1.5 rounded-full bg-positive" />
+                        Vigente
+                      </span>
+                    )}
+                  </span>
                 </td>
                 <td className="text-right">
-                  <BubbleButton
+                  <IconButton
                     icon={Trash2}
                     label={`Eliminar la tarifa de ${r.client_name}`}
                     onClick={() => remove(r)}
@@ -102,60 +116,61 @@ export default function RatesSection() {
               </tr>
             ))}
           </tbody>
-        </GlassTable>
+        </DataTable>
       )}
 
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2 text-sm">
+      <form
+        onSubmit={create}
+        className="grid grid-cols-[1.4fr_10rem_1fr_1fr_auto] items-end gap-3 border-line border-t p-5"
+      >
         <Field label="Cliente">
-          <select
+          <Select
             required
             value={draft.client_id}
             onChange={(e) => setDraft({ ...draft, client_id: e.target.value })}
-            className={PILL}
           >
-            <option value="">Elige…</option>
+            <option value="">Elige un cliente</option>
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
         <Field label="Tarifa por hora (MXN)">
-          <input
+          <Input
             type="number"
             required
             min={1}
             step={1}
             value={draft.hourly_rate || ''}
             onChange={(e) => setDraft({ ...draft, hourly_rate: Number(e.target.value) })}
-            className={`w-28 text-right ${PILL}`}
+            className="text-right tabular-nums"
           />
         </Field>
         <Field label="Desde">
-          <input
+          <Input
             type="date"
             required
             value={draft.valid_from}
             onChange={(e) => setDraft({ ...draft, valid_from: e.target.value })}
-            className={PILL}
           />
         </Field>
         <Field label="Hasta (opcional)">
-          <input
+          <Input
             type="date"
             value={draft.valid_to ?? ''}
             onChange={(e) => setDraft({ ...draft, valid_to: e.target.value || null })}
-            className={PILL}
           />
         </Field>
-        <button type="submit" className={PILL_BUTTON}>
-          + Agregar tarifa
-        </button>
+        <Button type="submit" variant="primary" icon={Plus}>
+          Agregar tarifa
+        </Button>
       </form>
-      <p className="text-xs text-gray-500">
+      <p className="px-5 pb-5 text-ink-3 text-xs">
         Si la nueva tarifa empieza después de la vigente, la vigente se cierra el día anterior.
       </p>
-    </section>
+      {confirmDialog}
+    </Card>
   );
 }
