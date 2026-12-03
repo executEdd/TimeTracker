@@ -5,7 +5,8 @@ import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'luc
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
-import { type ActivityNow, commands, events, type SessionUser } from '../bindings';
+import { type ActivityNow, commands, events, type IdleAsk, type SessionUser } from '../bindings';
+import IdleQuestion from './IdleQuestion';
 import LoginForm from './LoginForm';
 
 // Datos falsos hasta D2.8 (resumen del día desde el backend).
@@ -60,6 +61,25 @@ function useSession() {
     };
   }, []);
   return [user, setUser] as const;
+}
+
+// En el navegador, `?inactivo` muestra la pregunta por 25 minutos de ausencia.
+const previewIdle: IdleAsk | null = new URLSearchParams(location.search).has('inactivo')
+  ? { started_ms: Date.now() - 25 * 60_000, ended_ms: Date.now() }
+  : null;
+
+// Tiempo inactivo que falta responder (D2.6): lo pide al abrirse y luego escucha los cambios.
+function usePendingIdle() {
+  const [ask, setAsk] = useState<IdleAsk | null>(isTauri() ? null : previewIdle);
+  useEffect(() => {
+    if (!isTauri()) return;
+    commands.pendingIdle().then(setAsk);
+    const unlisten = events.idleAsked.listen((e) => setAsk(e.payload.ask ?? null));
+    return () => {
+      unlisten.then((stop) => stop());
+    };
+  }, []);
+  return [ask, setAsk] as const;
 }
 
 // Dominio de la URL, sin "www." (ej. "sat.gob.mx").
@@ -156,6 +176,7 @@ export default function TrayMenu() {
   const [user, setUser] = useSession();
   const signedOut = user === null;
   const [signingIn, setSigningIn] = useState(false);
+  const [idleAsk, setIdleAsk] = usePendingIdle();
   const activity = useActivityNow();
   const elapsed = useElapsed(activity?.since_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
@@ -180,7 +201,12 @@ export default function TrayMenu() {
   // Presentación (solo la primera vez que se abre, y sin ella si Windows pide reducir
   // movimiento): estados de INTRO con el personaje al centro y el resto oculto.
   const reduceMotion = useReducedMotion();
-  const [intro, setIntro] = useState(!reduceMotion);
+  const [introPending, setIntro] = useState(!reduceMotion);
+  // Si el panel se abre por primera vez estando inactivo (por ejemplo, desde el aviso "¿Sigues
+  // ahí?") o para preguntar por el tiempo inactivo, no hay presentación: Aura aparece directo
+  // en su lugar. Se calcula en el render (y no solo con un efecto) para que, si ya se sabe al
+  // abrir, el recuadro entre normal desde el primer cuadro.
+  const intro = introPending && !away && !idleAsk;
   const [introState, setIntroState] = useState<AuraState>('hello');
   const introRef = useRef(intro);
   introRef.current = intro;
@@ -193,11 +219,10 @@ export default function TrayMenu() {
     };
   }, []);
 
-  // Si el panel se abre por primera vez estando inactivo (por ejemplo, desde el aviso "¿Sigues
-  // ahí?"), no hay presentación: Aura aparece directo en su lugar, dormida.
+  // Una vez cancelada, la presentación no vuelve aunque se responda la pregunta.
   useEffect(() => {
-    if (away) setIntro(false);
-  }, [away]);
+    if (away || idleAsk) setIntro(false);
+  }, [away, idleAsk]);
 
   // Distancia del lugar del personaje al centro del recuadro, medida antes de pintar.
   const mainRef = useRef<HTMLElement>(null);
@@ -215,7 +240,7 @@ export default function TrayMenu() {
       ? introState
       : signingIn
         ? 'think'
-        : signedOut
+        : signedOut || (idleAsk && !away)
           ? 'listen'
           : paused || away
             ? 'sleep'
@@ -341,6 +366,17 @@ export default function TrayMenu() {
             onSignedIn={(signedIn) => {
               setUser(signedIn);
               aura.current?.play('hello', 2500);
+            }}
+          />
+        </m.div>
+      ) : idleAsk && !away ? (
+        <m.div variants={section}>
+          <IdleQuestion
+            key={idleAsk.started_ms}
+            ask={idleAsk}
+            onAnswered={() => {
+              setIdleAsk(null);
+              aura.current?.play('happy', 2000);
             }}
           />
         </m.div>

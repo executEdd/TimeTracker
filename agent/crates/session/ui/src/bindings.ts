@@ -23,11 +23,18 @@ export const commands = {
 	login: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<SessionUser>("login", { email, password }, options),
 	/**  Cierra la sesión y borra el token guardado. */
 	logout: (options?: InvokeOptions) => __TAURI_INVOKE<void>("logout", undefined, options),
+	/**  Clientes y procesos activos para los selectores. */
+	catalog: (options?: InvokeOptions) => __TAURI_INVOKE<Catalog>("catalog", undefined, options),
+	/**  El tiempo inactivo que falta responder, si hay. */
+	pendingIdle: (options?: InvokeOptions) => __TAURI_INVOKE<IdleAsk | null>("pending_idle", undefined, options),
+	/**  Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`. */
+	resolveIdle: (choice: IdleChoice, clientId: string | null, processId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_idle", { choice, clientId, processId }, options),
 };
 
 /** Events */
 export const events = {
 	activityNow: makeEvent<ActivityNow_Serialize, ActivityNow_Deserialize>("activity-now"),
+	idleAsked: makeEvent<IdleAsked_Serialize, IdleAsked_Deserialize>("idle-asked"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
 	sessionChanged: makeEvent<SessionChanged_Serialize, SessionChanged_Deserialize>("session-changed"),
 	syncChanged: makeEvent<SyncChanged, SyncChanged>("sync-changed"),
@@ -60,6 +67,45 @@ export type ActivityNow_Serialize = {
 };
 
 export type ActivityState = "active" | "idle" | "locked" | "paused";
+
+export type Catalog = {
+	clients: CatalogItem[],
+	processes: CatalogItem[],
+};
+
+/**  Un cliente o un proceso, como lo muestra un selector. */
+export type CatalogItem = {
+	id: string,
+	name: string,
+};
+
+/**  El tiempo inactivo por el que pregunta el panel, en milisegundos desde 1970 (UTC). */
+export type IdleAsk = {
+	started_ms: number | null,
+	ended_ms: number | null,
+};
+
+/**  Avisa a las ventanas que hay una pregunta nueva (`ask`) o que ya se respondió (`null`). */
+export type IdleAsked = IdleAsked_Serialize | IdleAsked_Deserialize;
+
+/**  Avisa a las ventanas que hay una pregunta nueva (`ask`) o que ya se respondió (`null`). */
+export type IdleAsked_Deserialize = {
+	ask?: IdleAsk | null,
+};
+
+/**  Avisa a las ventanas que hay una pregunta nueva (`ask`) o que ya se respondió (`null`). */
+export type IdleAsked_Serialize = {
+	ask: IdleAsk | null,
+};
+
+/**  Qué eligió el usuario en el panel. */
+export type IdleChoice = 
+/**  No cuenta. */
+"discard" | 
+/**  Suma a la actividad anterior. */
+"keep" | 
+/**  Va al cliente y proceso elegidos (llamada o reunión). */
+"reassign";
 
 /**  Avisa a las ventanas que la captura se pausó o se reanudó. */
 export type PauseChanged = {
