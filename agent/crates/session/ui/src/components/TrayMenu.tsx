@@ -2,8 +2,8 @@
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'lucide-react';
-import { AnimatePresence, m } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
 import { type ActivityNow, commands, events } from '../bindings';
 
@@ -73,6 +73,17 @@ const section = {
   show: { opacity: 1, y: 0, transition: base },
 };
 
+// Presentación al abrir el recuadro por primera vez: el personaje, grande y al centro, pasa
+// por algunos estados y luego sube a su lugar mientras aparece el resto.
+const INTRO: [AuraState, number][] = [
+  ['hello', 0],
+  ['talk', 1200],
+  ['think', 2100],
+  ['happy', 3000],
+];
+const INTRO_MS = 4000;
+const INTRO_SCALE = 1.5;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 function clock(seconds: number) {
@@ -127,7 +138,7 @@ export default function TrayMenu() {
   const windowKey = `${activity?.process_name}|${activity?.since_ms}`;
   const lastWindowKey = useRef(windowKey);
   useEffect(() => {
-    if (lastWindowKey.current !== windowKey && activity?.process_name) {
+    if (lastWindowKey.current !== windowKey && activity?.process_name && !introRef.current) {
       aura.current?.play('talk', 1500);
     }
     lastWindowKey.current = windowKey;
@@ -139,20 +150,47 @@ export default function TrayMenu() {
   // Estado de fondo: grabando (los ojos siguen el cursor), dormido en pausa o sin nadie
   // (al volver despierta solo), o atento a los botones rápidos. Los momentos breves
   // (saludar, alegrarse) van con `play`. `alert` llega con el aviso de inactividad (D2.6).
-  const state: AuraState =
-    previewState ?? (paused || away ? 'sleep' : listening ? 'listen' : 'idle');
+  // Presentación (solo la primera vez que se abre, y sin ella si Windows pide reducir
+  // movimiento): estados de INTRO con el personaje al centro y el resto oculto.
+  const reduceMotion = useReducedMotion();
+  const [intro, setIntro] = useState(!reduceMotion);
+  const [introState, setIntroState] = useState<AuraState>('hello');
+  const introRef = useRef(intro);
+  introRef.current = intro;
+  useEffect(() => {
+    if (!introRef.current) return;
+    const timers = INTRO.map(([s, at]) => setTimeout(() => setIntroState(s), at));
+    timers.push(setTimeout(() => setIntro(false), INTRO_MS));
+    return () => {
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
 
-  // Saluda cada vez que se abre el recuadro, salvo en pausa: ahí sigue dormido.
+  // Distancia del lugar del personaje al centro del recuadro, medida antes de pintar.
+  const mainRef = useRef<HTMLElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [lift, setLift] = useState(0);
+  useLayoutEffect(() => {
+    const main = mainRef.current?.getBoundingClientRect();
+    const slot = slotRef.current?.getBoundingClientRect();
+    if (main && slot) setLift(main.top + main.height / 2 - (slot.top + slot.height / 2));
+  }, []);
+
+  const state: AuraState =
+    previewState ?? (intro ? introState : paused || away ? 'sleep' : listening ? 'listen' : 'idle');
+
+  // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
+  // presentación (que ya empieza saludando).
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const [open, setOpen] = useState(true);
   useEffect(() => {
-    aura.current?.play('hello', 2500);
+    if (!introRef.current) aura.current?.play('hello', 2500);
     if (!isTauri()) return;
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
       // Al ocultarse queda listo para repetir la entrada la próxima vez que se abra.
       setOpen(focused);
-      if (focused && !pausedRef.current) aura.current?.play('hello', 2500);
+      if (focused && !pausedRef.current && !introRef.current) aura.current?.play('hello', 2500);
     });
     return () => {
       unlisten.then((stop) => stop());
@@ -184,9 +222,10 @@ export default function TrayMenu() {
 
   return (
     <m.main
+      ref={mainRef}
       variants={panel}
       initial="hidden"
-      animate={open ? 'show' : 'hidden'}
+      animate={open && !intro ? 'show' : 'hidden'}
       className="mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/8 bg-surface p-4 text-ink text-sm"
     >
       <m.header variants={section} className="flex h-8 items-center gap-2 text-xs">
@@ -224,17 +263,24 @@ export default function TrayMenu() {
         </m.button>
       </m.header>
 
-      <m.div variants={section} className="grid flex-1 place-items-center">
-        <button
-          onMouseDown={noFocusOnClick}
-          type="button"
-          aria-label="Agente de TimeTracker"
-          onClick={() => aura.current?.play('happy', 2000)}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+      {/* Durante la presentación está al centro y más grande; al terminar sube a su lugar. */}
+      <div ref={slotRef} className="relative z-10 grid flex-1 place-items-center">
+        <m.div
+          initial={false}
+          animate={intro ? { y: lift, scale: INTRO_SCALE } : { y: 0, scale: 1 }}
+          transition={intro ? { duration: 0 } : { duration: 0.8, ease }}
         >
-          <aura-cristal ref={aura} state={state} size="144px" follow="" />
-        </button>
-      </m.div>
+          <button
+            onMouseDown={noFocusOnClick}
+            type="button"
+            aria-label="Agente de TimeTracker"
+            onClick={() => aura.current?.play('happy', 2000)}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <aura-cristal ref={aura} state={state} size="144px" follow="" />
+          </button>
+        </m.div>
+      </div>
 
       <m.section
         variants={section}
