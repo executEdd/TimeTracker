@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import ExternalActivity from './components/ExternalActivity';
 import IdlePrompt from './components/IdlePrompt';
@@ -13,7 +14,10 @@ const views = {
 };
 
 export default function App() {
-  const label = getCurrentWindow().label as keyof typeof views;
+  // Fuera de Tauri (la UI sola en el navegador, para desarrollar) la vista sale de `?ventana=`.
+  const label = (
+    isTauri() ? getCurrentWindow().label : new URLSearchParams(location.search).get('ventana')
+  ) as keyof typeof views;
   const View = views[label] ?? TrayMenu;
   return <View />;
 }
