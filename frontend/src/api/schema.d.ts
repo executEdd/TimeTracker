@@ -90,7 +90,7 @@ export interface paths {
         };
         /**
          * Resumen del día del usuario del token (el "Hoy" del panel del agente)
-         * @description Total registrado en el día local (America/Mexico_City), sin el tiempo inactivo descartado, más las actividades manuales; y cuántos grupos quedan sin cliente.
+         * @description Suma de los bloques del día local (America/Mexico_City) que no están descartados (automáticos, ajustados y manuales), y cuántos de ellos siguen sin cliente.
          */
         get: operations["agentSummary"];
         put?: never;

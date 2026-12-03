@@ -17,6 +17,7 @@ import { AgentTokenGuard } from '../auth/agent-token.guard';
 import type { AuthUser } from '../auth/roles';
 import { ClassificationService } from '../classification/classification.service';
 import { PrismaService } from '../common/prisma.service';
+import { ConsolidationService } from '../consolidation/consolidation.service';
 import type { Prisma } from '../generated/prisma/client';
 
 type ActivityEvent = {
@@ -68,6 +69,7 @@ export class IngestController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly classification: ClassificationService,
+    private readonly consolidation: ConsolidationService,
   ) {}
 
   @Post('events')
@@ -122,7 +124,12 @@ export class IngestController {
       req.user.sub,
       events.map((e) => e.event_id),
     );
-    // TODO(B4): consolidar en bloques los días de este usuario que tocó el lote.
+    if (count > 0) {
+      await this.consolidation.consolidate(
+        req.user.sub,
+        this.consolidation.daysOf(events.map((e) => new Date(e.started_at))),
+      );
+    }
     return { accepted: count, duplicates: events.length - count };
   }
 }
