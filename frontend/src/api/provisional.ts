@@ -1,7 +1,7 @@
 // Rutas que la web ya usa pero que todavía no están en shared/api.openapi.yaml (T0.2 de Dev 3).
 // Mismo formato que genera openapi-typescript, para que `api` las acepte con tipos. Cuando lleguen
 // al contrato y a schema.d.ts, se borra su entrada aquí (y este archivo cuando quede vacío).
-import type { SessionUser } from '../auth/session';
+import type { Role, SessionUser } from '../auth/session';
 import type { MockBlock, MockClient, MockProcess } from './mock';
 import type { components } from './schema';
 
@@ -34,6 +34,38 @@ export interface ManualBlockInput {
 export interface Settings {
   idle_threshold_minutes: number;
   workday_hours: number;
+}
+
+// Usuarios con su costo por hora (solo Administrador y Superusuario): /users.
+export interface UserRow extends SessionUser {
+  active: boolean;
+  hourly_cost: number | null;
+}
+
+export interface NewUserInput {
+  name: string;
+  email: string;
+  role: Role;
+  password: string;
+}
+
+export type UserPatch = Partial<Pick<UserRow, 'name' | 'role' | 'active'>>;
+
+// Tarifa por hora de un cliente con vigencia (valid_to null = vigente): /rates.
+export interface ClientRate {
+  id: string;
+  client_id: string;
+  client_name: string;
+  hourly_rate: number;
+  valid_from: string;
+  valid_to: string | null;
+}
+
+export interface NewRateInput {
+  client_id: string;
+  hourly_rate: number;
+  valid_from: string;
+  valid_to?: string | null;
 }
 
 // Login: POST /auth/login.
@@ -176,6 +208,23 @@ export interface provisionalPaths {
   };
   '/reports/rework': Omit<PathItem, 'get'> & {
     get: Operation<ReportRange, never, ReworkRow[]>;
+  };
+  '/users': Omit<PathItem, 'get' | 'post'> & {
+    get: Operation<never, never, UserRow[]>;
+    post: OperationWithBody<never, never, NewUserInput, UserRow>;
+  };
+  '/users/{id}': Omit<PathItem, 'patch'> & {
+    patch: OperationWithBody<never, { id: string }, UserPatch, UserRow>;
+  };
+  '/users/{id}/cost': Omit<PathItem, 'put'> & {
+    put: OperationWithBody<never, { id: string }, { hourly_cost: number }, UserRow>;
+  };
+  '/rates': Omit<PathItem, 'get' | 'post'> & {
+    get: Operation<never, never, ClientRate[]>;
+    post: OperationWithBody<never, never, NewRateInput, ClientRate>;
+  };
+  '/rates/{id}': Omit<PathItem, 'delete'> & {
+    delete: Operation<never, { id: string }, ClientRate>;
   };
   '/settings': Omit<PathItem, 'get' | 'put'> & {
     get: Operation<never, never, Settings>;

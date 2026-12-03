@@ -2,6 +2,7 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import { clearSession, getSession } from '../auth/session';
 import { mockMiddleware } from './mock';
+import { mockAdminMiddleware } from './mock-admin';
 import { mockReportsMiddleware } from './mock-reports';
 import type { provisionalPaths } from './provisional';
 import type { paths } from './schema';
@@ -32,4 +33,6 @@ export const authMiddleware: Middleware = {
 api.use(authMiddleware);
 
 // Con VITE_MOCK=1 la API se simula con datos de ejemplo (src/api/mock.ts) y nada sale a la red.
-if (import.meta.env.VITE_MOCK === '1') api.use(mockReportsMiddleware, mockMiddleware);
+if (import.meta.env.VITE_MOCK === '1') {
+  api.use(mockAdminMiddleware, mockReportsMiddleware, mockMiddleware);
+}
