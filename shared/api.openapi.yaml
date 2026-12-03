@@ -32,6 +32,39 @@ paths:
         "401":
           description: Token del agente inválido
 
+  /catalog/clients:
+    get:
+      summary: Clientes activos, con las pistas para clasificar
+      description: Lo usan el agente (carpetas para la captura de rutas, selector de cliente) y la web.
+      operationId: listClients
+      responses:
+        "200":
+          description: Clientes ordenados por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+        "401":
+          description: Sin token válido
+
+  /catalog/processes:
+    get:
+      summary: Procesos (actividades del despacho) activos
+      operationId: listProcesses
+      responses:
+        "200":
+          description: Procesos ordenados por su número en el catálogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Process"
+        "401":
+          description: Sin token válido
+
 components:
   securitySchemes:
     bearerAuth:
@@ -54,6 +87,66 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActivityEvent"
+
+    Client:
+      type: object
+      required: [id, name, rfc, type, aliases, folder_paths, aspel_companies]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        rfc:
+          type: [string, "null"]
+        type:
+          type: string
+          enum: [FISICA, MORAL]
+        aliases:
+          type: array
+          items:
+            type: string
+        folder_paths:
+          type: array
+          description: Carpetas raíz del cliente, p. ej. Z:\Clientes\BS_ECOLOGICO
+          items:
+            type: string
+        aspel_companies:
+          type: array
+          description: Empresas de Aspel, p. ej. "Empresa 04"
+          items:
+            type: string
+
+    Process:
+      type: object
+      required: [id, code, name, color, executables, keywords, url_patterns, is_external]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: integer
+          description: Número de la actividad en el catálogo del despacho (1–14)
+        name:
+          type: string
+        color:
+          type: string
+          description: Color en hexadecimal, p. ej. "#2563eb"
+        executables:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        url_patterns:
+          type: array
+          items:
+            type: string
+        is_external:
+          type: boolean
+          description: Actividad fuera de la computadora (reunión, llamada)
 
     IngestResult:
       type: object

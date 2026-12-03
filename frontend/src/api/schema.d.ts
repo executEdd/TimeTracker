@@ -24,6 +24,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clientes activos, con las pistas para clasificar
+         * @description Lo usan el agente (carpetas para la captura de rutas, selector de cliente) y la web.
+         */
+        get: operations["listClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Procesos (actividades del despacho) activos */
+        get: operations["listProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -33,6 +70,33 @@ export interface components {
             /** Format: uuid */
             batch_id: string;
             events: components["schemas"]["events.schema"][];
+        };
+        Client: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            rfc: string | null;
+            /** @enum {string} */
+            type: "FISICA" | "MORAL";
+            aliases: string[];
+            /** @description Carpetas raíz del cliente, p. ej. Z:\Clientes\BS_ECOLOGICO */
+            folder_paths: string[];
+            /** @description Empresas de Aspel, p. ej. "Empresa 04" */
+            aspel_companies: string[];
+        };
+        Process: {
+            /** Format: uuid */
+            id: string;
+            /** @description Número de la actividad en el catálogo del despacho (1–14) */
+            code: number;
+            name: string;
+            /** @description Color en hexadecimal, p. ej. "#2563eb" */
+            color: string;
+            executables: string[];
+            keywords: string[];
+            url_patterns: string[];
+            /** @description Actividad fuera de la computadora (reunión, llamada) */
+            is_external: boolean;
         };
         IngestResult: {
             accepted: number;
@@ -74,6 +138,21 @@ export interface components {
              */
             external_type?: "call" | "meeting" | "authority" | "out_of_office";
             note?: string;
+            /**
+             * Format: uuid
+             * @description Cliente que eligió el usuario (manual, botón rápido o inactivo reasignado).
+             */
+            client_id?: string;
+            /**
+             * Format: uuid
+             * @description Proceso que eligió el usuario.
+             */
+            process_id?: string;
+            /**
+             * @description Qué decidió el usuario en el aviso de inactividad: no contar, sumar a lo anterior o reasignar.
+             * @enum {string}
+             */
+            idle_resolution?: "discard" | "keep" | "reassign";
             $defs: {
                 /**
                  * Format: date-time
@@ -91,7 +170,7 @@ export interface components {
                     tab_title?: string;
                 };
             };
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
     };
     responses: never;
     parameters: never;
@@ -124,6 +203,60 @@ export interface operations {
                 };
             };
             /** @description Token del agente inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clientes ordenados por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"][];
+                };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Procesos ordenados por su número en el catálogo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"][];
+                };
+            };
+            /** @description Sin token válido */
             401: {
                 headers: {
                     [name: string]: unknown;
