@@ -9,9 +9,9 @@ const html = renderToString(
 const rows = html.split('<tr').slice(2);
 
 describe('rentabilidad', () => {
-  it('el cliente con pérdida va primero, en rojo, con ▼ y la palabra "Pérdida"', () => {
+  it('el cliente con pérdida va primero, marcado, con ▼ y la palabra "Pérdida"', () => {
     expect(rows[0]).toContain('Planeta');
-    expect(rows[0]).toContain('bg-red-50');
+    expect(rows[0]).toContain('data-loss="true"');
     expect(rows[0]).toContain('▼');
     expect(rows[0]).toContain('Pérdida');
   });

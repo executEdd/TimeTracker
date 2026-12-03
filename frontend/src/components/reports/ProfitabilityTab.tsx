@@ -1,9 +1,10 @@
 // Rentabilidad por cliente: horas, costo, ingreso y margen. Lo primero de la demo: qué cliente
-// deja pérdida. Se ordena del peor margen al mejor; la pérdida va con ▼ y la palabra, no solo rojo.
+// deja pérdida. Se ordena del peor margen al mejor; la pérdida va con ▼ y la palabra, no solo color.
 import type { ProfitabilityRow } from '../../api/provisional';
 import { formatHM } from '../../lib/time';
-import GlassTable from '../GlassTable';
-import { GLASS } from '../glass';
+import { cx } from '../ui/cx';
+import DataTable from '../ui/DataTable';
+import Stat from '../ui/Stat';
 import { Empty, formatMoney } from './charts';
 
 export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] }) {
@@ -21,15 +22,19 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
   const maxAbs = Math.max(...rows.map((r) => Math.abs(r.margin)), 1);
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile label="Horas" value={formatHM(totals.seconds)} />
-        <Tile label="Ingreso" value={formatMoney(totals.revenue)} />
-        <Tile label="Costo" value={formatMoney(totals.cost)} />
-        <Tile label="Margen" value={formatMoney(margin)} negative={margin < 0} />
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Horas" value={formatHM(totals.seconds)} />
+        <Stat label="Ingreso" value={formatMoney(totals.revenue)} />
+        <Stat label="Costo" value={formatMoney(totals.cost)} />
+        <Stat
+          label="Margen"
+          value={formatMoney(margin)}
+          tone={margin < 0 ? 'negative' : 'positive'}
+        />
       </div>
 
-      <GlassTable>
+      <DataTable>
         <thead>
           <tr>
             <th>Cliente</th>
@@ -45,33 +50,33 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
             const loss = r.margin < 0;
             const width = `${(Math.abs(r.margin) / maxAbs) * 50}%`;
             return (
-              <tr key={r.client_id} className={loss ? '[&>td]:bg-red-50/70' : undefined}>
-                <td className="font-medium">{r.client_name}</td>
+              <tr key={r.client_id} data-loss={loss || undefined}>
+                <td className={cx('font-medium', loss && 'text-negative')}>{r.client_name}</td>
                 <td className="text-right font-mono tabular-nums">{formatHM(r.seconds)}</td>
-                <td className="text-right tabular-nums">{formatMoney(r.cost)}</td>
-                <td className="text-right tabular-nums">{formatMoney(r.revenue)}</td>
+                <td className="text-right text-ink-2 tabular-nums">{formatMoney(r.cost)}</td>
+                <td className="text-right text-ink-2 tabular-nums">{formatMoney(r.revenue)}</td>
                 <td
-                  className={`text-right font-medium tabular-nums ${
-                    loss ? 'text-red-700' : 'text-green-800'
-                  }`}
+                  className={cx(
+                    'text-right font-medium tabular-nums',
+                    loss ? 'text-negative' : 'text-positive',
+                  )}
                 >
                   {loss ? '▼' : '▲'} {formatMoney(r.margin)}
-                  <span className="block text-xs font-normal">
+                  <span className="block font-normal text-ink-3 text-xs">
                     {loss ? 'Pérdida' : 'Ganancia'} · {r.margin_pct} %
                   </span>
                 </td>
                 <td>
                   <div
-                    className="relative h-4"
+                    className="relative h-2"
                     title={`${r.client_name}: ${loss ? 'pérdida' : 'ganancia'} de ${formatMoney(Math.abs(r.margin))}`}
                   >
-                    <span className="absolute inset-y-0 left-1/2 w-px bg-gray-300" />
+                    <span className="absolute inset-y-[-4px] left-1/2 w-px bg-line-strong" />
                     <span
-                      className={`absolute inset-y-0 ${
-                        loss
-                          ? 'right-1/2 rounded-l bg-[#dc3c3d]'
-                          : 'left-1/2 rounded-r bg-[#0aac23]'
-                      }`}
+                      className={cx(
+                        'absolute inset-y-0 rounded-full',
+                        loss ? 'right-1/2 bg-negative/80' : 'left-1/2 bg-positive/70',
+                      )}
                       style={{ width }}
                     />
                   </div>
@@ -80,24 +85,11 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
             );
           })}
         </tbody>
-      </GlassTable>
-      <p className="text-xs text-gray-500">
+      </DataTable>
+      <p className="text-ink-3 text-xs">
         Costo = horas × costo por hora del contador. Ingreso = horas × tarifa del cliente. Solo
         bloques confirmados.
       </p>
-    </div>
-  );
-}
-
-function Tile({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
-  return (
-    <div className={`rounded-[16px] bg-white/55 px-4 py-3 ${GLASS}`}>
-      <div className="text-xs text-gray-500">{label}</div>
-      <div
-        className={`text-2xl font-semibold tabular-nums ${negative ? 'text-red-700' : 'text-gray-900'}`}
-      >
-        {value}
-      </div>
     </div>
   );
 }

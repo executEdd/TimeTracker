@@ -6,7 +6,7 @@ import { cx } from './cx';
 
 const TABLE = [
   'w-full border-collapse text-sm',
-  '[&_th]:h-10 [&_th]:px-4 [&_th]:text-left [&_th]:font-medium [&_th]:text-ink-3 [&_th]:text-xs',
+  '[&_th]:h-10 [&_th]:px-4 [&_th]:font-medium [&_th]:text-ink-3 [&_th]:text-xs [&_th:not(.text-right)]:text-left',
   '[&_td]:px-4 [&_td]:py-2.5',
   '[&_thead_tr]:border-line [&_thead_tr]:border-b',
   '[&_tbody_tr]:border-line [&_tbody_tr]:border-b [&_tbody_tr:last-child]:border-b-0',

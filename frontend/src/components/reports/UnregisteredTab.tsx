@@ -1,10 +1,12 @@
 // Tiempo no registrado: por contador y día, lo registrado frente a la jornada.
+import { TriangleAlert } from 'lucide-react';
 import type { UnregisteredRow } from '../../api/provisional';
 import { formatHM } from '../../lib/time';
-import GlassTable from '../GlassTable';
-import { BAR_COLOR, Empty } from './charts';
+import { cx } from '../ui/cx';
+import DataTable from '../ui/DataTable';
+import { Empty } from './charts';
 
-// Más de una hora sin registrar se marca con ⚠ y la palabra.
+// Más de una hora sin registrar se marca con un ícono de aviso.
 const ALERT_SECONDS = 3600;
 
 const dayLabel = (date: string) =>
@@ -22,7 +24,7 @@ export default function UnregisteredTab({ rows }: { rows: UnregisteredRow[] }) {
   );
 
   return (
-    <GlassTable>
+    <DataTable>
       <thead>
         <tr>
           <th>Contador</th>
@@ -40,29 +42,39 @@ export default function UnregisteredTab({ rows }: { rows: UnregisteredRow[] }) {
           return (
             <tr key={`${r.user_id}-${r.date}`}>
               <td>{r.user_name}</td>
-              <td className="first-letter:uppercase">{dayLabel(r.date)}</td>
+              <td className="text-ink-2 first-letter:uppercase">{dayLabel(r.date)}</td>
               <td className="text-right font-mono tabular-nums">
                 {formatHM(r.registered_seconds)}
               </td>
-              <td className={`text-right font-mono tabular-nums ${alert ? 'text-amber-800' : ''}`}>
-                {alert && <span title="Más de una hora sin registrar">⚠ </span>}
-                {formatHM(missing)}
+              <td
+                className={cx(
+                  'text-right font-mono tabular-nums',
+                  alert ? 'text-warn' : 'text-ink-2',
+                )}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {alert && (
+                    <TriangleAlert
+                      size={14}
+                      strokeWidth={1.75}
+                      aria-label="Más de una hora sin registrar"
+                    />
+                  )}
+                  {formatHM(missing)}
+                </span>
               </td>
               <td>
                 <div
-                  className="h-2 w-full rounded-full bg-gray-200"
+                  className="h-2 w-full overflow-hidden rounded-full bg-raised"
                   title={`${Math.round(share)} % de ${formatHM(r.workday_seconds)} h`}
                 >
-                  <div
-                    className="h-2 rounded-full"
-                    style={{ width: `${share}%`, backgroundColor: BAR_COLOR }}
-                  />
+                  <div className="h-full rounded-full bg-ink-3" style={{ width: `${share}%` }} />
                 </div>
               </td>
             </tr>
           );
         })}
       </tbody>
-    </GlassTable>
+    </DataTable>
   );
 }

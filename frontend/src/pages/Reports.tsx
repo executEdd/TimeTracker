@@ -15,6 +15,12 @@ import ProfitabilityTab from '../components/reports/ProfitabilityTab';
 import ReworkTab from '../components/reports/ReworkTab';
 import TopActivitiesTab from '../components/reports/TopActivitiesTab';
 import UnregisteredTab from '../components/reports/UnregisteredTab';
+import Alert from '../components/ui/Alert';
+import { Input } from '../components/ui/controls';
+import { Loading } from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import Segmented from '../components/ui/Segmented';
+import Tabs from '../components/ui/Tabs';
 import { todayInMexico } from '../lib/time';
 
 const TABS = [
@@ -98,71 +104,41 @@ export default function Reports() {
   }, [tab, from, to, groupBy]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-xl font-semibold">Reportes</h1>
-        <div className="flex items-center gap-2 text-sm">
-          <label className="flex items-center gap-1">
-            <span className="text-gray-600">Del</span>
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => e.target.value && setFrom(e.target.value)}
-              className="rounded border px-2 py-1"
-            />
-          </label>
-          <label className="flex items-center gap-1">
-            <span className="text-gray-600">al</span>
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => e.target.value && setTo(e.target.value)}
-              className="rounded border px-2 py-1"
-            />
-          </label>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader title="Reportes" description="Solo cuentan los bloques confirmados">
+        <span className="flex items-center gap-2 text-sm">
+          <span className="text-ink-3">Del</span>
+          <Input
+            type="date"
+            aria-label="Desde"
+            value={from}
+            onChange={(e) => e.target.value && setFrom(e.target.value)}
+            className="h-8"
+          />
+        </span>
+        <span className="flex items-center gap-2 text-sm">
+          <span className="text-ink-3">al</span>
+          <Input
+            type="date"
+            aria-label="Hasta"
+            value={to}
+            onChange={(e) => e.target.value && setTo(e.target.value)}
+            className="h-8"
+          />
+        </span>
+      </PageHeader>
 
-      <div role="tablist" className="flex gap-1 border-b">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-              tab === t.id
-                ? 'border-gray-900 font-semibold text-gray-900'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs items={TABS} value={tab} onChange={setTab} />
 
       {tab === 'hours' && (
-        <div className="flex gap-1 text-sm">
-          <span className="mr-1 self-center text-gray-600">Agrupar por</span>
-          {GROUPS.map((g) => (
-            <button
-              key={g.id}
-              type="button"
-              aria-pressed={groupBy === g.id}
-              onClick={() => setGroupBy(g.id)}
-              className={`rounded px-3 py-1 ${
-                groupBy === g.id ? 'bg-gray-900 text-white' : 'border bg-white text-gray-700'
-              }`}
-            >
-              {g.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-3 text-sm">
+          <span className="text-ink-2">Agrupar por</span>
+          <Segmented label="Agrupar por" items={GROUPS} value={groupBy} onChange={setGroupBy} />
         </div>
       )}
 
-      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {!error && !report && <p className="text-sm text-gray-500">Cargando…</p>}
+      {error && <Alert>{error}</Alert>}
+      {!error && !report && <Loading />}
       {report && <ReportView report={report} />}
     </div>
   );

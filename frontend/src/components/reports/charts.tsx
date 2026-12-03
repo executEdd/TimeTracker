@@ -1,10 +1,10 @@
 // Piezas comunes de los reportes: formato de dinero y barras horizontales.
-// Barras de un solo color (magnitud), delgadas, con el extremo redondeado y el valor escrito al
-// lado; el título de cada barra hace de tooltip.
+// Barras de un solo tono neutro, delgadas, con el valor escrito al lado; la mayor (lo que más
+// importa del reporte) va en dorado. El título de cada fila hace de tooltip.
+import { m } from 'motion/react';
 import { formatHM } from '../../lib/time';
-
-// Azul de la paleta de referencia (docs de visualización): un solo tono para magnitud.
-export const BAR_COLOR = '#257de0';
+import EmptyState from '../ui/EmptyState';
+import { base } from '../ui/motion';
 
 const money = new Intl.NumberFormat('es-MX', {
   style: 'currency',
@@ -29,35 +29,34 @@ export function BarList({ items }: { items: BarItem[] }) {
   const total = sorted.reduce((sum, i) => sum + i.seconds, 0);
 
   return (
-    <ul className="space-y-2">
-      {sorted.map((item) => {
+    <ul className="space-y-1 rounded-2xl border border-line bg-surface p-5">
+      {sorted.map((item, index) => {
         const share = total ? Math.round((item.seconds / total) * 100) : 0;
         return (
           <li
             key={item.id}
-            className="grid grid-cols-[12rem_1fr] items-center gap-3 text-sm"
+            className="grid h-8 grid-cols-[14rem_1fr_7rem] items-center gap-4 text-sm"
             title={`${item.label}: ${formatHM(item.seconds)} h (${share} %)`}
           >
-            <span className="flex items-center gap-2 truncate text-gray-800">
+            <span className="flex items-center gap-2 truncate text-ink-2">
               {item.dot && (
                 <span
-                  className="size-2.5 shrink-0 rounded-full"
+                  className="size-2 shrink-0 rounded-full"
                   style={{ backgroundColor: item.dot }}
                 />
               )}
-              {item.label}
+              <span className="truncate">{item.label}</span>
             </span>
-            <span className="flex items-center gap-2">
-              <span
-                className="h-4 rounded-r"
-                style={{
-                  width: `${Math.max(0.5, (item.seconds / max) * 85)}%`,
-                  backgroundColor: BAR_COLOR,
-                }}
+            <span className="h-2 overflow-hidden rounded-full bg-raised">
+              <m.span
+                className={`block h-full origin-left rounded-full ${index === 0 ? 'bg-accent' : 'bg-ink-3'}`}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: Math.max(0.005, item.seconds / max) }}
+                transition={{ ...base, duration: 0.6, delay: Math.min(index, 6) * 0.04 }}
               />
-              <span className="whitespace-nowrap font-mono text-xs tabular-nums text-gray-700">
-                {formatHM(item.seconds)} h · {share} %
-              </span>
+            </span>
+            <span className="text-right font-mono text-ink-2 text-xs tabular-nums">
+              {formatHM(item.seconds)} h · {share} %
             </span>
           </li>
         );
@@ -67,5 +66,5 @@ export function BarList({ items }: { items: BarItem[] }) {
 }
 
 export function Empty() {
-  return <p className="py-6 text-sm text-gray-500">Sin datos confirmados en este rango.</p>;
+  return <EmptyState title="Sin datos confirmados en este rango" />;
 }

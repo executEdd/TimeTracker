@@ -1,6 +1,7 @@
 // Actividad top: horas por proceso, de todo el despacho o de un contador (su especialidad).
 import { useState } from 'react';
 import type { TopActivityRow } from '../../api/provisional';
+import { Select } from '../ui/controls';
 import { BarList } from './charts';
 
 export default function TopActivitiesTab({ rows }: { rows: TopActivityRow[] }) {
@@ -18,12 +19,13 @@ export default function TopActivitiesTab({ rows }: { rows: TopActivityRow[] }) {
 
   return (
     <div className="space-y-4">
-      <label className="flex items-center gap-2 text-sm">
-        <span className="text-gray-600">Contador</span>
-        <select
+      <div className="flex items-center gap-3 text-sm">
+        <span className="text-ink-2">Contador</span>
+        <Select
+          aria-label="Contador"
           value={userId}
           onChange={(e) => setUserId(e.target.value)}
-          className="rounded border bg-white px-2 py-1"
+          className="h-8"
         >
           <option value="">Todos</option>
           {[...users].map(([id, name]) => (
@@ -31,8 +33,8 @@ export default function TopActivitiesTab({ rows }: { rows: TopActivityRow[] }) {
               {name}
             </option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </div>
       <BarList items={items} />
     </div>
   );
