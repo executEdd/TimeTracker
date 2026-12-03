@@ -18,6 +18,7 @@ use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
 
+use crate::idle_prompt;
 use crate::tray::PauseState;
 
 /// Cada cuánto se toma una muestra.
@@ -99,6 +100,7 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
     let mut spans = SpanBuilder::new();
     let mut window: Option<WindowInfo> = None;
     let mut since = Utc::now();
+    let mut last_state = ActivityState::Active;
 
     loop {
         let now = Utc::now();
@@ -112,6 +114,17 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
                 IdleState::Locked { .. } => ActivityState::Locked,
             }
         };
+
+        // Al quedar inactivo aparece el aviso "¿Sigues ahí?"; al volver (o al bloquear la
+        // sesión, donde nadie lo vería) se cierra.
+        if state != last_state {
+            if state == ActivityState::Idle {
+                idle_prompt::show(app);
+            } else if last_state == ActivityState::Idle {
+                idle_prompt::close(app);
+            }
+            last_state = state;
+        }
 
         let sample = match state {
             // Con el panel del agente o la interfaz de Windows al frente (iconos ocultos, barra de

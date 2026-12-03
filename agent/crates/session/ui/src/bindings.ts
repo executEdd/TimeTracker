@@ -15,6 +15,8 @@ export const commands = {
 	 *  el evento `ActivityNow`).
 	 */
 	currentActivity: (options?: InvokeOptions) => __TAURI_INVOKE<ActivityNow_Serialize | null>("current_activity", undefined, options),
+	/**  Abre el panel de la bandeja (al responder el aviso "¿Sigues ahí?"). */
+	openPanel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_panel", undefined, options),
 };
 
 /** Events */

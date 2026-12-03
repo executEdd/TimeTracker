@@ -8,6 +8,7 @@ mod activity;
 mod auth;
 mod commands;
 mod external;
+mod idle_prompt;
 mod sync;
 mod tray;
 
