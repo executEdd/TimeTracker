@@ -1,5 +1,6 @@
-//! Aviso de inactividad (ventana `idle`): una tarjeta abajo a la derecha, sobre la barra de
-//! tareas, con el personaje en alerta y "¿Sigues ahí?". Aparece al detectar inactividad y se
+//! Aviso de inactividad (ventana `idle`): abajo a la derecha, sobre la barra de tareas, Aura se
+//! asoma desde el borde de la pantalla en alerta y pregunta "¿Sigues ahí?" en una burbuja. La
+//! ventana es transparente: solo se ven Aura y la burbuja. Aparece al detectar inactividad y se
 //! cierra sola cuando el usuario vuelve. Cerrar (y no ocultar) la ventana hace que la UI vuelva
 //! a montarse y a deslizarse desde el borde la próxima vez.
 //!
@@ -8,10 +9,11 @@
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "idle";
-const WIDTH: f64 = 360.0;
-const HEIGHT: f64 = 88.0;
-/// Separación con el borde de la pantalla y la barra de tareas, en píxeles lógicos.
-const MARGIN: f64 = 16.0;
+const WIDTH: f64 = 300.0;
+const HEIGHT: f64 = 136.0;
+/// Separación con la barra de tareas, en píxeles lógicos. A la derecha no hay: Aura sale del
+/// mismo borde de la pantalla.
+const MARGIN_BOTTOM: f64 = 8.0;
 
 /// Muestra el aviso. Si ya está abierto, no hace nada.
 pub fn show(app: &AppHandle) {
@@ -51,7 +53,7 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
         // No le quita el foco a lo que el usuario tenga abierto.
         .focused(false)
         .visible(false);
-    // Fondo transparente: solo se ve la tarjeta redondeada (en Linux WebKitGTK lo pinta negro).
+    // Fondo transparente: solo se ven Aura y la burbuja (en Linux WebKitGTK lo pinta negro).
     #[cfg(windows)]
     let builder = builder.transparent(true);
     let window = builder.build()?;
@@ -59,9 +61,9 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
     if let Some(monitor) = window.primary_monitor()? {
         let scale = monitor.scale_factor();
         let area = monitor.work_area();
-        let x = f64::from(area.position.x) + f64::from(area.size.width) - (WIDTH + MARGIN) * scale;
-        let y =
-            f64::from(area.position.y) + f64::from(area.size.height) - (HEIGHT + MARGIN) * scale;
+        let x = f64::from(area.position.x) + f64::from(area.size.width) - WIDTH * scale;
+        let y = f64::from(area.position.y) + f64::from(area.size.height)
+            - (HEIGHT + MARGIN_BOTTOM) * scale;
         window.set_position(PhysicalPosition::new(x as i32, y as i32))?;
     }
     window.show()?;
