@@ -14,15 +14,18 @@
 - `storage/schema.sql` ya define `pending_events` con `payload BLOB` (decisión 006).
 - **Animaciones del agente:** `ui/src/aura/aura-cristal.js` es el personaje animado `<aura-cristal>` (componente web sin dependencias; abre `ui/src/aura/demo.html` en el navegador para ver todos sus estados y opciones). Cárgalo una vez con `import './aura/aura-cristal.js'` en `ui/src/main.tsx` y úsalo en las ventanas: `<aura-cristal state="idle" size="48px" no-shadow>`. Estados sugeridos:
 
-  | Momento del agente | Estado |
-  |---|---|
-  | Grabando normal | `idle` (con `follow`, los ojos siguen el cursor) |
-  | Login exitoso o al abrir el panel | `play('hello', 2500)` |
-  | Esperando `classification/preview` o sincronizando | `think` |
-  | Selector de cliente abierto (botones rápidos, manual) | `listen` |
-  | En pausa o inactivo | `sleep` |
-  | Aviso de inactividad, o sin conexión con muchos eventos pendientes | `alert` |
-  | Actividad guardada o sincronización exitosa | `play('happy', 2000)` |
+  | Momento del agente | Estado | Tarea |
+  |---|---|---|
+  | Grabando normal | `idle` con `follow` (los ojos siguen el cursor) | D2.1 |
+  | Al abrir el panel (salvo en pausa) o al iniciar sesión | `play('hello', 2500)` | D2.1 · D2.4 |
+  | Cambia la actividad detectada ("Ahora" con otro cliente) | `play('talk', 1500)`: te lo cuenta | D2.8 |
+  | Mouse sobre los botones rápidos; selector de cliente, login o actividad manual abiertos | `listen` | D2.1 · D2.4 · D2.7 · D2.9 |
+  | Esperando `classification/preview`, sincronizando o iniciando sesión | `think` | D2.4 · D2.5 · D2.8 |
+  | Reanudar, actividad guardada, sincronización exitosa | `play('happy', 2000)` | D2.1 · D2.5 · D2.7 · D2.9 |
+  | Aviso de inactividad; sin conexión con muchos pendientes; sesión vencida (401) | `alert` | D2.5 · D2.6 |
+  | En pausa, o inactivo o con la sesión bloqueada | `sleep` | D2.1 · D2.3 |
+
+  Entre estados, `aura-cristal.js` elige el movimiento: **despertar** al salir de `sleep` (se estira y abre los ojos de a poco), **dormirse** al entrar (los ojos caen despacio), **sobresalto** al entrar en `alert` y **calmarse** al salir, **agacharse** antes de `happy`, **levantar la mirada** antes de `think` e **inclinarse** antes de `listen`. Los demás cambios se funden con un parpadeo.
 
   Notas: la CSP de Tauri ya permite sus estilos (`style-src 'unsafe-inline'`); en un fondo claro usa `glass="solid"`; el archivo está excluido de Biome (no lo reformatees). Para TypeScript, declara el elemento en un `aura.d.ts` (`JSX.IntrinsicElements['aura-cristal']`).
 - **Listo cuando** de todas tus tareas incluye: `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test` y `pnpm lint` en verde.
