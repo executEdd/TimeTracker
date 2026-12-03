@@ -23,7 +23,13 @@ export function classifyClient(
   return null;
 }
 
-/** Proceso por ejecutable, luego por palabras clave y luego por URL. Empata el de menor número. */
+/**
+ * Proceso por ejecutable, luego por palabra clave y luego por URL.
+ * - Gana la palabra clave más larga: "polizas xml" (Contabilidad electrónica) antes que "xml"
+ *   (Facturación).
+ * - Gana el dominio más específico: idse.imss.gob.mx antes que imss.gob.mx.
+ * Con empate, el de menor número.
+ */
 export function classifyProcess(
   window: WindowInput,
   processes: ProcessHints[],
@@ -36,19 +42,29 @@ export function classifyProcess(
   const text = words(
     [window.window_title, window.tab_title, window.file_path].filter(Boolean).join(' '),
   );
-  const byKeyword = ordered.find((p) => p.keywords.some((k) => hasPhrase(text, k)));
+  const byKeyword = longest(ordered, (p) =>
+    p.keywords.filter((k) => hasPhrase(text, k)).map((k) => words(k).join(' ').length),
+  );
   if (byKeyword) return byKeyword;
 
   const host = hostOf(window.url);
   if (!host) return null;
-  return (
-    ordered.find((p) =>
-      p.urlPatterns.some((pattern) => {
-        const h = pattern.toLowerCase();
-        return host === h || host.endsWith(`.${h}`);
-      }),
-    ) ?? null
+  return longest(ordered, (p) =>
+    p.urlPatterns
+      .map((pattern) => pattern.toLowerCase())
+      .filter((h) => host === h || host.endsWith(`.${h}`))
+      .map((h) => h.length),
   );
+}
+
+/** El proceso con la coincidencia más larga; con empate, el primero (el de menor número). */
+function longest(ordered: ProcessHints[], lengths: (p: ProcessHints) => number[]) {
+  let best: { process: ProcessHints; length: number } | null = null;
+  for (const process of ordered) {
+    const length = Math.max(0, ...lengths(process));
+    if (length > 0 && (!best || length > best.length)) best = { process, length };
+  }
+  return best?.process ?? null;
 }
 
 function hostOf(url: string | null | undefined): string | null {

@@ -1,10 +1,19 @@
 // Regla 4: WhatsApp, Outlook o Gmail heredan el cliente del evento clasificado más cercano
-// dentro de ±5 min (spec §3). Solo aplica a eventos guardados: necesita a sus vecinos.
+// dentro de ±5 min (spec §3). Solo un bloque breve: un mensaje de más de 5 min no hereda.
+// Solo aplica a eventos guardados: necesita a sus vecinos.
 import type { WindowInput } from '../types';
 
 export const TEMPORAL_WINDOW_MS = 5 * 60_000;
 
-const COMMS_EXECUTABLES = new Set(['whatsapp.exe', 'outlook.exe', 'olk.exe']);
+// WhatsApp de escritorio se llama WhatsApp.Root.exe (lo capturó el agente en Windows 11).
+const COMMS_EXECUTABLES = new Set([
+  'whatsapp.exe',
+  'whatsapp.root.exe',
+  'outlook.exe',
+  'olk.exe',
+  'thunderbird.exe',
+  'telegram.exe',
+]);
 const COMMS_HOSTS = [
   'web.whatsapp.com',
   'mail.google.com',
@@ -36,18 +45,36 @@ function gap(a: Span, b: Span): number {
   );
 }
 
-/** El cliente del vecino clasificado más cercano a `event`, si está dentro de ±5 min. */
+/**
+ * El vecino clasificado más cercano a `event`, si está dentro de ±5 min y el mensaje es breve.
+ * Con la misma distancia gana el anterior (el mensaje suele ser el envío de lo que se terminó).
+ */
+export function nearestNeighbor<T extends Span & { clientId: string | null }>(
+  event: Span,
+  neighbors: T[],
+): T | null {
+  if (event.endedAt.getTime() - event.startedAt.getTime() > TEMPORAL_WINDOW_MS) return null;
+  let best: { neighbor: T; distance: number; before: boolean } | null = null;
+  for (const n of neighbors) {
+    if (!n.clientId) continue;
+    const distance = gap(event, n);
+    const before = n.endedAt.getTime() <= event.startedAt.getTime();
+    if (distance > TEMPORAL_WINDOW_MS) continue;
+    if (
+      !best ||
+      distance < best.distance ||
+      (distance === best.distance && before && !best.before)
+    ) {
+      best = { neighbor: n, distance, before };
+    }
+  }
+  return best?.neighbor ?? null;
+}
+
+/** El cliente del vecino clasificado más cercano a `event` (ver `nearestNeighbor`). */
 export function byTemporal<T extends Span & { clientId: string | null }>(
   event: Span,
   neighbors: T[],
 ): string | null {
-  let best: { clientId: string; distance: number } | null = null;
-  for (const n of neighbors) {
-    if (!n.clientId) continue;
-    const distance = gap(event, n);
-    if (distance <= TEMPORAL_WINDOW_MS && (!best || distance < best.distance)) {
-      best = { clientId: n.clientId, distance };
-    }
-  }
-  return best?.clientId ?? null;
+  return nearestNeighbor(event, neighbors)?.clientId ?? null;
 }
