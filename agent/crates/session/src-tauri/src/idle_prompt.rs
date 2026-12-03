@@ -8,8 +8,8 @@
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
 const LABEL: &str = "idle";
-const WIDTH: f64 = 340.0;
-const HEIGHT: f64 = 104.0;
+const WIDTH: f64 = 360.0;
+const HEIGHT: f64 = 88.0;
 /// Separación con el borde de la pantalla y la barra de tareas, en píxeles lógicos.
 const MARGIN: f64 = 16.0;
 
