@@ -38,6 +38,53 @@ export interface SplitInput {
   client_id: string;
   process_id: string;
 }
+// Reportes (spec §7, B8). Solo cuentan bloques confirmados; tiempos en segundos, dinero en MXN.
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
+export interface ProfitabilityRow {
+  client_id: string;
+  client_name: string;
+  seconds: number;
+  cost: number;
+  revenue: number;
+  margin: number;
+  margin_pct: number;
+}
+
+export type HoursGroup = 'client' | 'process' | 'user';
+
+export interface HoursRow {
+  id: string;
+  name: string;
+  seconds: number;
+}
+
+export interface TopActivityRow {
+  process_id: string;
+  process_name: string;
+  process_color: string;
+  seconds: number;
+  by_user: { user_id: string; user_name: string; seconds: number }[];
+}
+
+export interface UnregisteredRow {
+  user_id: string;
+  user_name: string;
+  date: string;
+  registered_seconds: number;
+  workday_seconds: number;
+}
+
+export interface ReworkRow {
+  client_id: string;
+  client_name: string;
+  client_caused: number;
+  firm_caused: number;
+}
+
 interface Json<T> {
   headers: { [name: string]: unknown };
   content: { 'application/json': T };
@@ -93,6 +140,21 @@ export interface provisionalPaths {
   };
   '/blocks/{id}/events': Omit<PathItem, 'get'> & {
     get: Operation<never, { id: string }, ActivityEvent[]>;
+  };
+  '/reports/profitability': Omit<PathItem, 'get'> & {
+    get: Operation<ReportRange, never, ProfitabilityRow[]>;
+  };
+  '/reports/hours': Omit<PathItem, 'get'> & {
+    get: Operation<ReportRange & { group_by: HoursGroup }, never, HoursRow[]>;
+  };
+  '/reports/top-activities': Omit<PathItem, 'get'> & {
+    get: Operation<ReportRange, never, TopActivityRow[]>;
+  };
+  '/reports/unregistered': Omit<PathItem, 'get'> & {
+    get: Operation<ReportRange, never, UnregisteredRow[]>;
+  };
+  '/reports/rework': Omit<PathItem, 'get'> & {
+    get: Operation<ReportRange, never, ReworkRow[]>;
   };
   '/catalog/clients': Omit<PathItem, 'get'> & {
     get: Operation<never, never, Client[]>;
