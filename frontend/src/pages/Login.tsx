@@ -1,9 +1,15 @@
 // Login (fuera del menú): correo y contraseña → POST /auth/login; el token queda en localStorage.
-import { type FormEvent, useState } from 'react';
+// Aura saluda al entrar, escucha mientras se escribe y se alarma si los datos no son correctos.
+import { m } from 'motion/react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { setSession } from '../auth/session';
-import GlassBackdrop from '../components/GlassBackdrop';
+import Aura, { type AuraCristalElement } from '../components/aura/Aura';
+import Alert from '../components/ui/Alert';
+import Button from '../components/ui/Button';
+import { Field, Input } from '../components/ui/controls';
+import { rise } from '../components/ui/motion';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -11,6 +17,12 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const aura = useRef<AuraCristalElement>(null);
+
+  useEffect(() => {
+    aura.current?.play('hello', 2500);
+  }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -20,6 +32,7 @@ export default function Login() {
     setPending(false);
     if (!data) {
       setError('Correo o contraseña incorrectos');
+      aura.current?.play('alert', 1800);
       return;
     }
     setSession({ token: data.access_token, user: data.user });
@@ -27,50 +40,59 @@ export default function Login() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center p-6 text-[#171717]">
-      <GlassBackdrop />
-      <form
+    <div className="flex min-h-screen items-center justify-center bg-page p-6 text-ink">
+      <m.form
+        {...rise}
         onSubmit={submit}
-        className="w-full max-w-sm space-y-4 rounded-[20px] border border-white/70 bg-white/60 p-8 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl"
+        onFocus={() => setTyping(true)}
+        onBlur={() => setTyping(false)}
+        className="w-full max-w-sm rounded-2xl border border-line bg-surface p-8"
       >
-        <h1 className="text-xl font-semibold">Iniciar sesión</h1>
-        <label className="block space-y-1 text-sm">
-          <span className="text-gray-600">Correo</span>
-          <input
-            type="email"
-            required
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-10 w-full rounded-[10px] border border-[#171717]/10 bg-white/80 px-3"
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Aura
+            ref={aura}
+            state={pending ? 'think' : typing ? 'listen' : 'idle'}
+            size={112}
+            follow
           />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span className="text-gray-600">Contraseña</span>
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="h-10 w-full rounded-[10px] border border-[#171717]/10 bg-white/80 px-3"
-          />
-        </label>
-        {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-10 w-full rounded-[10px] bg-[#171717] px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#262626] disabled:opacity-50"
-        >
-          {pending ? 'Entrando…' : 'Entrar'}
-        </button>
+          <h1 className="font-medium text-xl">Iniciar sesión</h1>
+          <p className="text-ink-3 text-sm">TimeTracker del despacho</p>
+        </div>
+
+        <div className="mt-8 space-y-4">
+          <Field label="Correo">
+            <Input
+              type="email"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-10"
+            />
+          </Field>
+          <Field label="Contraseña">
+            <Input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-10"
+            />
+          </Field>
+          {error && <Alert>{error}</Alert>}
+          <Button type="submit" variant="primary" disabled={pending} className="h-10 w-full">
+            {pending ? 'Entrando…' : 'Entrar'}
+          </Button>
+        </div>
+
         {import.meta.env.VITE_MOCK === '1' && (
-          <p className="text-xs text-gray-500">
+          <p className="mt-6 text-center text-ink-3 text-xs">
             Simulación: admin@despacho.test, contador1@despacho.test o contador2@despacho.test,
-            contraseña demo123.
+            contraseña demo123
           </p>
         )}
-      </form>
+      </m.form>
     </div>
   );
 }
