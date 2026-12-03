@@ -38,6 +38,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm prisma generate
       - run: pnpm prisma migrate deploy
+      - run: pnpm prisma db seed
       - run: pnpm build
       - run: pnpm test
       - run: pnpm test:e2e

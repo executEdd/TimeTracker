@@ -1,7 +1,7 @@
-// Siembra el catálogo de procesos (las 14 actividades del despacho).
-// Clientes, usuarios, tarifas y costos se agregan en la tarea B1.
+// Datos de demo: las 14 actividades del despacho, usuarios con su costo y clientes con su tarifa.
 import 'dotenv/config';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { hash } from 'bcryptjs';
 import { PrismaClient } from '../src/generated/prisma/client';
 
 const prisma = new PrismaClient({
@@ -120,12 +120,98 @@ const processes: ProcessSeed[] = [
   },
 ];
 
+// Costo por hora (MXN) de cada usuario. Contraseña de todos: demo123.
+const users = [
+  { email: 'admin@timetracker.test', name: 'Administrador', role: 'ADMIN', hourlyCost: 400 },
+  { email: 'contador1@timetracker.test', name: 'Contador 1', role: 'OPERATOR', hourlyCost: 250 },
+  { email: 'contador2@timetracker.test', name: 'Contador 2', role: 'OPERATOR', hourlyCost: 200 },
+] as const;
+
+// Tarifa por hora (MXN). Renacido cobra menos de lo que cuesta atenderlo: sale con pérdida.
+// Los id son fijos para que el seed se pueda correr varias veces.
+const clients = [
+  {
+    id: '00000000-0000-4000-8000-000000000001',
+    name: 'BS Ecológico',
+    type: 'MORAL',
+    aliases: ['BS'],
+    folderPaths: ['Z:\\Clientes\\BS_ECOLOGICO'],
+    aspelCompanies: ['Empresa 04'],
+    hourlyRate: 600,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000002',
+    name: 'Planeta',
+    type: 'MORAL',
+    aliases: ['PLANETA'],
+    folderPaths: ['Z:\\Clientes\\PLANETA'],
+    aspelCompanies: [],
+    hourlyRate: 450,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000003',
+    name: 'Renacido',
+    type: 'MORAL',
+    aliases: ['RENACIDO'],
+    folderPaths: ['Z:\\Clientes\\RENACIDO'],
+    aspelCompanies: [],
+    hourlyRate: 150,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000004',
+    name: 'Luis Fernández',
+    type: 'FISICA',
+    aliases: ['LUIS FERNANDEZ'],
+    folderPaths: ['Z:\\Clientes\\LUIS_FERNANDEZ'],
+    aspelCompanies: [],
+    hourlyRate: 350,
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000005',
+    name: 'Verónica Téllez',
+    type: 'FISICA',
+    aliases: ['VERONICA TELLEZ'],
+    folderPaths: ['Z:\\Clientes\\VERONICA_TELLEZ'],
+    aspelCompanies: [],
+    hourlyRate: 300,
+  },
+] as const;
+
 async function main(): Promise<void> {
   for (const { code, ...data } of processes) {
     await prisma.process.upsert({
       where: { code },
       update: data,
       create: { code, ...data },
+    });
+  }
+
+  const passwordHash = await hash('demo123', 10);
+  for (const { hourlyCost, ...data } of users) {
+    const user = await prisma.user.upsert({
+      where: { email: data.email },
+      update: { ...data, passwordHash },
+      create: { ...data, passwordHash },
+    });
+    await prisma.userCost.upsert({
+      where: { userId: user.id },
+      update: { hourlyCost },
+      create: { userId: user.id, hourlyCost },
+    });
+  }
+
+  for (const { hourlyRate, ...client } of clients) {
+    const data = {
+      ...client,
+      aliases: [...client.aliases],
+      folderPaths: [...client.folderPaths],
+      aspelCompanies: [...client.aspelCompanies],
+    };
+    await prisma.client.upsert({ where: { id: client.id }, update: data, create: data });
+    await prisma.clientRate.upsert({
+      where: { id: client.id },
+      update: { hourlyRate },
+      create: { id: client.id, clientId: client.id, hourlyRate, validFrom: new Date('2026-01-01') },
     });
   }
 }
