@@ -8,7 +8,6 @@ mod activity;
 mod auth;
 mod commands;
 mod external;
-mod storage;
 mod sync;
 mod tray;
 
@@ -35,14 +34,14 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect("no se pudo iniciar el agente")
-        .run(|_, event| {
+        .run(|app, event| match event {
             // El agente vive en la bandeja: cerrar su última ventana no lo termina.
             // Solo "Salir" (app.exit, con código) lo cierra.
-            if let tauri::RunEvent::ExitRequested {
+            tauri::RunEvent::ExitRequested {
                 code: None, api, ..
-            } = event
-            {
-                api.prevent_exit();
-            }
+            } => api.prevent_exit(),
+            // Al salir, la captura guarda el tramo abierto antes de terminar.
+            tauri::RunEvent::Exit => activity::stop(app),
+            _ => {}
         });
 }

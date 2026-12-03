@@ -114,10 +114,14 @@ export default function TrayMenu() {
     lastWindowKey.current = windowKey;
   }, [windowKey, activity?.process_name]);
 
-  // Estado de fondo: grabando (los ojos siguen el cursor), en pausa (duerme) o atento a los
-  // botones rápidos. Los momentos breves (saludar, alegrarse) van con `play`.
-  // `think` y `alert` llegan con la sincronización (D2.5) y el aviso de inactividad (D2.6).
-  const state: AuraState = previewState ?? (paused ? 'sleep' : listening ? 'listen' : 'idle');
+  // Sin nadie frente a la computadora (inactivo o sesión bloqueada) no se registra nada.
+  const away = activity?.state === 'idle' || activity?.state === 'locked';
+
+  // Estado de fondo: grabando (los ojos siguen el cursor), dormido en pausa o sin nadie
+  // (al volver despierta solo), o atento a los botones rápidos. Los momentos breves
+  // (saludar, alegrarse) van con `play`. `alert` llega con el aviso de inactividad (D2.6).
+  const state: AuraState =
+    previewState ?? (paused || away ? 'sleep' : listening ? 'listen' : 'idle');
 
   // Saluda cada vez que se abre el recuadro, salvo en pausa: ahí sigue dormido.
   const pausedRef = useRef(paused);
@@ -135,7 +139,7 @@ export default function TrayMenu() {
 
   // Simulación hasta D2.5: sincroniza (piensa y se alegra).
   useEffect(() => {
-    if (paused) return;
+    if (paused || away) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const syncTimer = setInterval(() => {
       aura.current?.play('think', 1500);
@@ -145,7 +149,7 @@ export default function TrayMenu() {
       clearInterval(syncTimer);
       for (const t of timers) clearTimeout(t);
     };
-  }, [paused]);
+  }, [paused, away]);
 
   // Al reanudar despierta (transición de aura-cristal) y se alegra.
   const wasPaused = useRef(paused);
@@ -158,8 +162,10 @@ export default function TrayMenu() {
     <main className="mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0F1B2D] p-4 text-[#F6F2EA] text-sm">
       <header className="flex h-7 items-center gap-2 text-xs">
         <span className="flex-1 font-medium text-[#F6F2EA]/70">TimeTracker</span>
-        {paused ? (
-          <span className="text-[#F6F2EA]/50">En pausa</span>
+        {paused || away ? (
+          <span className="text-[#F6F2EA]/50">
+            {paused ? 'En pausa' : absentLabel[activity?.state ?? 'idle']}
+          </span>
         ) : (
           <span className="flex items-center gap-1.5 text-[#E2C88F]">
             <span className="size-1.5 animate-pulse rounded-full bg-[#E2C88F]" />
