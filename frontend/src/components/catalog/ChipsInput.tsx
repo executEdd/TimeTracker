@@ -1,6 +1,8 @@
-// Lista editable de textos como chips: Enter o coma agrega, × quita. Lo escrito sin Enter se agrega
-// al salir del campo, para no perderlo al guardar.
+// Lista editable de textos como etiquetas: Enter o coma agrega, la X quita. Lo escrito sin Enter se
+// agrega al salir del campo, para no perderlo al guardar.
+import { X } from 'lucide-react';
 import { type KeyboardEvent, useId, useState } from 'react';
+import Badge from '../ui/Badge';
 
 interface Props {
   label: string;
@@ -30,21 +32,24 @@ export default function ChipsInput({ label, values, onChange, placeholder }: Pro
   }
 
   return (
-    <div className="space-y-1 text-sm">
-      <label htmlFor={id} className="text-xs text-gray-600">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-ink-2 text-xs">
         {label}
       </label>
-      <div className="flex flex-wrap items-center gap-1 rounded border px-2 py-1">
+      <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-lg border border-line bg-raised px-2 py-1 transition-colors focus-within:border-accent/60 hover:border-line-strong">
         {values.map((v) => (
-          <span key={v} className="flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5">
-            <span className="font-mono text-xs">{v}</span>
+          <span
+            key={v}
+            className="inline-flex h-6 items-center gap-1 rounded-md bg-raised-hover pr-1 pl-2 font-mono text-ink-2 text-xs"
+          >
+            {v}
             <button
               type="button"
               aria-label={`Quitar ${v}`}
               onClick={() => onChange(values.filter((x) => x !== v))}
-              className="text-gray-500 hover:text-gray-900"
+              className="grid size-4 place-items-center rounded text-ink-3 hover:text-ink"
             >
-              ×
+              <X size={12} strokeWidth={2} />
             </button>
           </span>
         ))}
@@ -55,22 +60,22 @@ export default function ChipsInput({ label, values, onChange, placeholder }: Pro
           onKeyDown={onKeyDown}
           onBlur={add}
           placeholder={values.length ? '' : placeholder}
-          className="min-w-24 flex-1 py-0.5 outline-none"
+          className="h-7 min-w-24 flex-1 bg-transparent px-1 text-ink text-sm outline-none placeholder:text-ink-3"
         />
       </div>
     </div>
   );
 }
 
-// Chips solo de lectura, para las tablas.
+// Etiquetas solo de lectura, para las tablas.
 export function Chips({ values }: { values: string[] }) {
-  if (values.length === 0) return <span className="text-gray-400">—</span>;
+  if (values.length === 0) return <span className="text-ink-3">—</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {values.map((v) => (
-        <span key={v} className="rounded-full bg-gray-100 px-2 py-0.5 font-mono text-xs">
+        <Badge key={v} mono>
           {v}
-        </span>
+        </Badge>
       ))}
     </span>
   );

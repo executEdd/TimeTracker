@@ -1,8 +1,10 @@
 // Alta o edición de una actividad con sus reglas (spec §3): ejecutables, palabras clave y URLs.
 import { type FormEvent, useState } from 'react';
 import type { Process, ProcessInput } from '../../api/provisional';
-import { Field } from '../admin/UsersSection';
-import Modal from '../Modal';
+import Alert from '../ui/Alert';
+import Button from '../ui/Button';
+import { Field, Input } from '../ui/controls';
+import Modal, { ModalActions } from '../ui/Modal';
 import ChipsInput from './ChipsInput';
 
 interface Props {
@@ -37,16 +39,11 @@ export default function ProcessDialog({ process, error, onSubmit, onClose }: Pro
 
   return (
     <Modal title={process ? `Editar ${process.name}` : 'Nueva actividad'} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3 text-sm">
+      <form onSubmit={submit} className="space-y-4">
         <div className="flex items-end gap-3">
           <div className="flex-1">
             <Field label="Nombre">
-              <input
-                required
-                value={form.name}
-                onChange={(e) => set({ name: e.target.value })}
-                className="rounded border px-2 py-1"
-              />
+              <Input required value={form.name} onChange={(e) => set({ name: e.target.value })} />
             </Field>
           </div>
           <Field label="Color">
@@ -54,7 +51,7 @@ export default function ProcessDialog({ process, error, onSubmit, onClose }: Pro
               type="color"
               value={form.color}
               onChange={(e) => set({ color: e.target.value })}
-              className="h-8 w-12 rounded border"
+              className="h-9 w-12 cursor-pointer rounded-lg border border-line bg-raised p-1"
             />
           </Field>
         </div>
@@ -76,31 +73,33 @@ export default function ProcessDialog({ process, error, onSubmit, onClose }: Pro
           onChange={(url_patterns) => set({ url_patterns })}
           placeholder="sat.gob.mx"
         />
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-ink-2 text-sm">
           <input
             type="checkbox"
+            className="size-4"
             checked={form.is_external}
             onChange={(e) => set({ is_external: e.target.checked })}
           />
           Actividad fuera de la computadora (llamada, reunión, visita)
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex items-center gap-2 text-ink-2 text-sm">
           <input
             type="checkbox"
+            className="size-4"
             checked={form.active}
             onChange={(e) => set({ active: e.target.checked })}
           />
           Activo
         </label>
-        {error && <p className="rounded bg-red-50 px-3 py-2 text-red-700">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded border px-3 py-1.5">
+        {error && <Alert>{error}</Alert>}
+        <ModalActions>
+          <Button variant="ghost" onClick={onClose}>
             Cancelar
-          </button>
-          <button type="submit" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+          </Button>
+          <Button type="submit" variant="primary">
             Guardar
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
       </form>
     </Modal>
   );
