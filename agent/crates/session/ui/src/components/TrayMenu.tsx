@@ -178,12 +178,7 @@ export default function TrayMenu() {
     };
   }, [paused, away]);
 
-  // Al reanudar despierta (transición de aura-cristal) y se alegra.
-  const wasPaused = useRef(paused);
-  useEffect(() => {
-    if (wasPaused.current && !paused) aura.current?.play('happy', 2000);
-    wasPaused.current = paused;
-  }, [paused]);
+  // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
 
   const status = paused ? 'En pausa' : away ? absentLabel[activity?.state ?? 'idle'] : 'Grabando';
   const nowKey = paused
@@ -201,21 +196,24 @@ export default function TrayMenu() {
     >
       <m.header variants={section} className="flex h-8 items-center gap-2 text-xs">
         <span className="flex-1 font-medium text-ink-2">TimeTracker</span>
-        <AnimatePresence mode="wait" initial={false}>
-          <m.span
-            key={status}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={fast}
-            className={`flex items-center gap-1.5 ${status === 'Grabando' ? 'text-accent' : 'text-ink-3'}`}
-          >
-            {status === 'Grabando' && (
-              <span className="size-1.5 animate-pulse rounded-full bg-accent" />
-            )}
-            {status}
-          </m.span>
-        </AnimatePresence>
+        {/* Lo nuevo y lo viejo ocupan la misma celda y se cruzan: nunca queda un hueco. */}
+        <span className="grid justify-items-end">
+          <AnimatePresence initial={false}>
+            <m.span
+              key={status}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={base}
+              className={`flex items-center gap-1.5 [grid-area:1/1] ${status === 'Grabando' ? 'text-accent' : 'text-ink-3'}`}
+            >
+              {status === 'Grabando' && (
+                <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+              )}
+              {status}
+            </m.span>
+          </AnimatePresence>
+        </span>
         <m.button
           type="button"
           onClick={togglePause}
@@ -228,13 +226,14 @@ export default function TrayMenu() {
               : 'text-ink-2 hover:bg-raised-hover hover:text-ink'
           }`}
         >
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence initial={false}>
             <m.span
               key={paused ? 'play' : 'pause'}
-              initial={{ opacity: 0, rotate: -90, scale: 0.8 }}
-              animate={{ opacity: 1, rotate: 0, scale: 1 }}
-              exit={{ opacity: 0, rotate: 90, scale: 0.8 }}
+              initial={{ opacity: 0, scale: 0.85 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.85 }}
               transition={fast}
+              className="[grid-area:1/1]"
             >
               {paused ? (
                 <Play size={16} strokeWidth={1.75} />
@@ -259,16 +258,16 @@ export default function TrayMenu() {
 
       <m.section
         variants={section}
-        className="flex h-24 flex-col items-center justify-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
+        className="grid h-24 place-items-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
       >
-        <AnimatePresence mode="wait" initial={false}>
+        <AnimatePresence initial={false}>
           <m.div
             key={nowKey}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={fast}
-            className="flex w-full flex-col items-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={base}
+            className="flex w-full flex-col items-center [grid-area:1/1]"
           >
             {paused ? (
               <p className="text-ink-3">Captura en pausa</p>
