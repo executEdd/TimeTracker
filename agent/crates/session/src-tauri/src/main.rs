@@ -8,7 +8,6 @@ mod activity;
 mod auth;
 mod commands;
 mod external;
-mod storage;
 mod sync;
 mod tray;
 
