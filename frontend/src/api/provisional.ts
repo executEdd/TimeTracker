@@ -1,6 +1,7 @@
 // Rutas que la web ya usa pero que todavía no están en shared/api.openapi.yaml (T0.2 de Dev 3).
 // Mismo formato que genera openapi-typescript, para que `api` las acepte con tipos. Cuando lleguen
 // al contrato y a schema.d.ts, se borra su entrada aquí (y este archivo cuando quede vacío).
+import type { SessionUser } from '../auth/session';
 import type { MockBlock, MockClient, MockProcess } from './mock';
 import type { components } from './schema';
 
@@ -27,6 +28,17 @@ export interface ManualBlockInput {
   date: string;
   seconds: number;
   notes?: string;
+}
+
+// Login: POST /auth/login.
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface LoginResult {
+  access_token: string;
+  user: SessionUser;
 }
 
 // Confirmar unos bloques ({ids}) o todo el día ({date}): POST /blocks/confirm.
@@ -119,6 +131,9 @@ interface PathItem {
 }
 
 export interface provisionalPaths {
+  '/auth/login': Omit<PathItem, 'post'> & {
+    post: OperationWithBody<never, never, LoginInput, LoginResult>;
+  };
   '/blocks': Omit<PathItem, 'get' | 'post'> & {
     get: Operation<{ date: string }, never, Block[]>;
     post: OperationWithBody<never, never, ManualBlockInput, Block>;

@@ -3,14 +3,14 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { mockLogin } from './api/mock';
-import { getSession, setSession } from './auth/session';
+import { setSession } from './auth/session';
 import { routes } from './routes';
 import './index.css';
 
-// En la simulación se entra directo: como VITE_MOCK_USER si está definido; si no, como admin.
-if (import.meta.env.VITE_MOCK === '1') {
-  const mockUser = import.meta.env.VITE_MOCK_USER;
-  const session = mockUser || !getSession() ? mockLogin(mockUser ?? 'admin') : null;
+// En la simulación, con VITE_MOCK_USER se entra directo como ese usuario; sin él, se pasa por /login.
+const mockUser = import.meta.env.VITE_MOCK === '1' ? import.meta.env.VITE_MOCK_USER : undefined;
+if (mockUser) {
+  const session = mockLogin(mockUser);
   if (session) setSession(session);
 }
 
