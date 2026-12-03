@@ -1,4 +1,4 @@
-// Catálogo: clientes y procesos con las reglas que usa la clasificación automática (spec §3).
+// Catálogo: clientes y actividades (el catálogo de actividades del despacho) con las reglas que usa la clasificación automática (spec §3).
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/provisional';
@@ -67,7 +67,7 @@ export default function Catalog() {
           onClick={() => open({ tab, item: null } as Editing)}
           className="rounded bg-gray-900 px-3 py-1.5 text-sm text-white"
         >
-          {tab === 'clients' ? '+ Nuevo cliente' : '+ Nuevo proceso'}
+          {tab === 'clients' ? '+ Nuevo cliente' : '+ Nueva actividad'}
         </button>
       </div>
 
@@ -75,7 +75,7 @@ export default function Catalog() {
         {(
           [
             ['clients', 'Clientes'],
-            ['processes', 'Procesos'],
+            ['processes', 'Actividades'],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -141,7 +141,7 @@ export default function Catalog() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-left text-xs uppercase text-gray-500">
-              <th className="py-2">Proceso</th>
+              <th className="py-2">Actividad</th>
               <th className="py-2">Ejecutables</th>
               <th className="py-2">Palabras clave</th>
               <th className="py-2">URLs</th>

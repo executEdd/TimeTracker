@@ -1,4 +1,4 @@
-// Alta o edición de un proceso con sus reglas (spec §3): ejecutables, palabras clave y URLs.
+// Alta o edición de una actividad con sus reglas (spec §3): ejecutables, palabras clave y URLs.
 import { type FormEvent, useState } from 'react';
 import type { Process, ProcessInput } from '../../api/provisional';
 import { Field } from '../admin/UsersSection';
@@ -36,7 +36,7 @@ export default function ProcessDialog({ process, error, onSubmit, onClose }: Pro
   }
 
   return (
-    <Modal title={process ? `Editar ${process.name}` : 'Nuevo proceso'} onClose={onClose}>
+    <Modal title={process ? `Editar ${process.name}` : 'Nueva actividad'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-3 text-sm">
         <div className="flex items-end gap-3">
           <div className="flex-1">
