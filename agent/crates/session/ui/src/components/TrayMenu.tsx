@@ -1,7 +1,9 @@
 // Mini panel del ícono en la bandeja (ventana `tray`).
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'lucide-react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
 import { type ActivityNow, commands, events } from '../bindings';
 
@@ -54,6 +56,35 @@ const absentLabel: Record<ActivityNow['state'], string> = {
   locked: 'Sesión bloqueada',
   paused: 'Captura en pausa',
 };
+
+// Un clic con el mouse no deja el botón enfocado: el contorno de foco (que WebKitGTK y a
+// veces WebView2 muestran también tras un clic) queda solo para quien navega con el teclado.
+const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
+
+// Una sola curva y dos duraciones para todo el recuadro.
+const ease = [0.22, 1, 0.36, 1] as const;
+const fast = { duration: 0.15, ease };
+const base = { duration: 0.28, ease };
+
+// Entrada al abrir el recuadro: las secciones suben 6 px y aparecen en cascada.
+const panel = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
+const section = {
+  hidden: { opacity: 0, y: 6 },
+  show: { opacity: 1, y: 0, transition: base },
+};
+
+// Presentación al abrir el recuadro por primera vez: el personaje, grande y al centro, pasa
+// por los estados que usa el agente (saludo, escuchando, pensando, dormido y celebrando) y luego
+// sube a su lugar mientras aparece el resto.
+const INTRO: [AuraState, number][] = [
+  ['hello', 0],
+  ['listen', 1100],
+  ['think', 1900],
+  ['sleep', 2800],
+  ['happy', 3900],
+];
+const INTRO_MS = 4900;
+const INTRO_SCALE = 1.5;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -109,7 +140,7 @@ export default function TrayMenu() {
   const windowKey = `${activity?.process_name}|${activity?.since_ms}`;
   const lastWindowKey = useRef(windowKey);
   useEffect(() => {
-    if (lastWindowKey.current !== windowKey && activity?.process_name) {
+    if (lastWindowKey.current !== windowKey && activity?.process_name && !introRef.current) {
       aura.current?.play('talk', 1500);
     }
     lastWindowKey.current = windowKey;
@@ -121,17 +152,53 @@ export default function TrayMenu() {
   // Estado de fondo: grabando (los ojos siguen el cursor), dormido en pausa o sin nadie
   // (al volver despierta solo), o atento a los botones rápidos. Los momentos breves
   // (saludar, alegrarse) van con `play`. `alert` llega con el aviso de inactividad (D2.6).
-  const state: AuraState =
-    previewState ?? (paused || away ? 'sleep' : listening ? 'listen' : 'idle');
+  // Presentación (solo la primera vez que se abre, y sin ella si Windows pide reducir
+  // movimiento): estados de INTRO con el personaje al centro y el resto oculto.
+  const reduceMotion = useReducedMotion();
+  const [intro, setIntro] = useState(!reduceMotion);
+  const [introState, setIntroState] = useState<AuraState>('hello');
+  const introRef = useRef(intro);
+  introRef.current = intro;
+  useEffect(() => {
+    if (!introRef.current) return;
+    const timers = INTRO.map(([s, at]) => setTimeout(() => setIntroState(s), at));
+    timers.push(setTimeout(() => setIntro(false), INTRO_MS));
+    return () => {
+      for (const t of timers) clearTimeout(t);
+    };
+  }, []);
 
-  // Saluda cada vez que se abre el recuadro, salvo en pausa: ahí sigue dormido.
+  // Si el panel se abre por primera vez estando inactivo (por ejemplo, desde el aviso "¿Sigues
+  // ahí?"), no hay presentación: Aura aparece directo en su lugar, dormida.
+  useEffect(() => {
+    if (away) setIntro(false);
+  }, [away]);
+
+  // Distancia del lugar del personaje al centro del recuadro, medida antes de pintar.
+  const mainRef = useRef<HTMLElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [lift, setLift] = useState(0);
+  useLayoutEffect(() => {
+    const main = mainRef.current?.getBoundingClientRect();
+    const slot = slotRef.current?.getBoundingClientRect();
+    if (main && slot) setLift(main.top + main.height / 2 - (slot.top + slot.height / 2));
+  }, []);
+
+  const state: AuraState =
+    previewState ?? (intro ? introState : paused || away ? 'sleep' : listening ? 'listen' : 'idle');
+
+  // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
+  // presentación (que ya empieza saludando).
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
+  const [open, setOpen] = useState(true);
   useEffect(() => {
-    aura.current?.play('hello', 2500);
+    if (!introRef.current) aura.current?.play('hello', 2500);
     if (!isTauri()) return;
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-      if (focused && !pausedRef.current) aura.current?.play('hello', 2500);
+      // Al ocultarse queda listo para repetir la entrada la próxima vez que se abra.
+      setOpen(focused);
+      if (focused && !pausedRef.current && !introRef.current) aura.current?.play('hello', 2500);
     });
     return () => {
       unlisten.then((stop) => stop());
@@ -152,117 +219,283 @@ export default function TrayMenu() {
     };
   }, [paused, away]);
 
-  // Al reanudar despierta (transición de aura-cristal) y se alegra.
-  const wasPaused = useRef(paused);
-  useEffect(() => {
-    if (wasPaused.current && !paused) aura.current?.play('happy', 2000);
-    wasPaused.current = paused;
-  }, [paused]);
+  // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
+
+  const status = paused ? 'En pausa' : away ? absentLabel[activity?.state ?? 'idle'] : 'Grabando';
+  const nowKey = paused
+    ? 'paused'
+    : activity?.state === 'active' && activity.process_name
+      ? `active|${activity.since_ms}`
+      : (activity?.state ?? 'active');
 
   return (
-    <main className="mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0F1B2D] p-4 text-[#F6F2EA] text-sm">
-      <header className="flex h-7 items-center gap-2 text-xs">
-        <span className="flex-1 font-medium text-[#F6F2EA]/70">TimeTracker</span>
-        {paused || away ? (
-          <span className="text-[#F6F2EA]/50">
-            {paused ? 'En pausa' : absentLabel[activity?.state ?? 'idle']}
-          </span>
-        ) : (
-          <span className="flex items-center gap-1.5 text-[#E2C88F]">
-            <span className="size-1.5 animate-pulse rounded-full bg-[#E2C88F]" />
-            Grabando
-          </span>
-        )}
-        <button
+    <m.main
+      ref={mainRef}
+      variants={panel}
+      initial="hidden"
+      animate={open && !intro ? 'show' : 'hidden'}
+      className="mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/8 bg-surface p-4 text-ink text-sm"
+    >
+      <m.header variants={section} className="flex h-8 items-center gap-2 text-xs">
+        <span className="flex-1 font-medium text-ink-2">TimeTracker</span>
+        {/* Lo nuevo y lo viejo ocupan la misma celda y se cruzan: nunca queda un hueco. */}
+        <span className="grid justify-items-end">
+          <AnimatePresence initial={false}>
+            <m.span
+              key={status}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={base}
+              className={`flex items-center gap-1.5 [grid-area:1/1] ${status === 'Grabando' ? 'text-accent' : 'text-ink-3'}`}
+            >
+              {status === 'Grabando' && (
+                <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+              )}
+              {status}
+            </m.span>
+          </AnimatePresence>
+        </span>
+        <m.button
+          onMouseDown={noFocusOnClick}
           type="button"
           onClick={togglePause}
-          className={`h-7 rounded-lg px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-[#E2C88F] ${
-            paused
-              ? 'bg-[#F6F2EA] font-medium text-[#0F1B2D] hover:bg-white'
-              : 'bg-white/[0.06] text-[#F6F2EA]/70 hover:bg-white/10 hover:text-[#F6F2EA]'
+          whileTap={{ scale: 0.92 }}
+          title={paused ? 'Reanudar la captura' : 'Pausar la captura'}
+          aria-label={paused ? 'Reanudar la captura' : 'Pausar la captura'}
+          className={`grid size-8 place-items-center rounded-lg transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${
+            paused ? 'text-ink' : 'text-ink-2'
           }`}
         >
-          {paused ? 'Reanudar' : 'Pausar'}
-        </button>
-      </header>
+          <PlayPauseIcon paused={paused} />
+        </m.button>
+      </m.header>
 
-      <div className="grid flex-1 place-items-center">
-        <button
-          type="button"
-          aria-label="Agente de TimeTracker"
-          onClick={() => aura.current?.play('happy', 2000)}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-[#E2C88F]"
+      {/* Durante la presentación está al centro y más grande; al terminar sube a su lugar. */}
+      <div ref={slotRef} className="relative z-10 grid flex-1 place-items-center">
+        <m.div
+          initial={false}
+          animate={intro ? { y: lift, scale: INTRO_SCALE } : { y: 0, scale: 1 }}
+          transition={intro ? { duration: 0 } : { duration: 0.8, ease }}
         >
-          <aura-cristal ref={aura} state={state} size="144px" follow="" />
-        </button>
+          <button
+            onMouseDown={noFocusOnClick}
+            type="button"
+            aria-label="Agente de TimeTracker"
+            onClick={() => aura.current?.play('happy', 2000)}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <aura-cristal ref={aura} state={state} size="144px" follow="" />
+          </button>
+        </m.div>
       </div>
 
-      <section className="flex h-[92px] flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 text-center">
-        {paused ? (
-          <p className="text-[#F6F2EA]/50">Captura en pausa</p>
-        ) : activity?.state === 'active' && activity.process_name ? (
-          <>
-            {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
-            <p className="w-full truncate font-medium">
-              {activity.tab_title ?? activity.window_title}
-            </p>
-            <p className="mt-0.5 w-full truncate text-[#F6F2EA]/50 text-xs">
-              {activity.process_name}
-              {host(activity.url) && ` · ${host(activity.url)}`}
-              <span className="text-amber-300/90"> · Sin clasificar</span>
-            </p>
-            <p className="mt-2 font-mono text-[#E2C88F] text-lg tabular-nums leading-none">
-              {clock(elapsed)}
-            </p>
-          </>
-        ) : (
-          <p className="text-[#F6F2EA]/50">{absentLabel[activity?.state ?? 'active']}</p>
-        )}
-      </section>
+      <m.section
+        variants={section}
+        className="grid h-24 place-items-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
+      >
+        <AnimatePresence initial={false}>
+          <m.div
+            key={nowKey}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={base}
+            className="flex w-full flex-col items-center [grid-area:1/1]"
+          >
+            {paused ? (
+              <p className="text-ink-3">Captura en pausa</p>
+            ) : activity?.state === 'active' && activity.process_name ? (
+              <>
+                {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
+                <p className="w-full truncate font-medium">
+                  {activity.tab_title ?? activity.window_title}
+                </p>
+                <p className="mt-1 w-full truncate text-ink-3 text-xs">
+                  {activity.process_name}
+                  {host(activity.url) && ` · ${host(activity.url)}`}
+                  <span className="text-amber-300/80"> · Sin clasificar</span>
+                </p>
+                <Ticker value={clock(elapsed)} className="mt-2 text-accent text-lg" />
+              </>
+            ) : (
+              <p className="text-ink-3">{absentLabel[activity?.state ?? 'active']}</p>
+            )}
+          </m.div>
+        </AnimatePresence>
+      </m.section>
 
-      <p className="mt-3 text-center text-[#F6F2EA]/50 text-xs">
+      <m.p variants={section} className="mt-3 text-center text-ink-3 text-xs">
         Hoy{' '}
-        <span className="font-medium text-[#F6F2EA] tabular-nums">
-          {hoursMinutes(demo.todaySeconds)}
-        </span>
+        <span className="font-medium text-ink tabular-nums">{hoursMinutes(demo.todaySeconds)}</span>
         {demo.unclassifiedBlocks > 0 && (
-          <span className="text-amber-300/90"> · {demo.unclassifiedBlocks} sin clasificar</span>
+          <span className="text-amber-300/80"> · {demo.unclassifiedBlocks} sin clasificar</span>
         )}
-      </p>
+      </m.p>
 
       {/* Reunión, Llamada y Visita de autoridad llegan en D2.7. */}
-      <fieldset
+      <m.fieldset
+        variants={section}
         aria-label="Actividades fuera de la computadora"
         className="m-0 mt-3 grid grid-cols-3 gap-2 border-0 p-0"
         onMouseEnter={() => setListening(true)}
         onMouseLeave={() => setListening(false)}
       >
-        <QuickButton>Reunión</QuickButton>
-        <QuickButton>Llamada</QuickButton>
-        <QuickButton>Visita de autoridad</QuickButton>
-      </fieldset>
+        <ActionButton icon={Users} label="Reunión" />
+        <ActionButton icon={Phone} label="Llamada" />
+        <ActionButton icon={Landmark} label="Visita de autoridad" />
+      </m.fieldset>
 
       {/* Actividad manual (D2.9) y el enlace a la web (D2.8), pendientes. */}
-      <footer className="mt-4 flex justify-between border-white/[0.06] border-t pt-3 text-xs">
-        <button type="button" className="text-[#F6F2EA]/70 transition-colors hover:text-[#F6F2EA]">
-          + Actividad manual
-        </button>
-        <button type="button" className="text-[#F6F2EA]/70 transition-colors hover:text-[#F6F2EA]">
-          Ver mi día en la web →
-        </button>
-      </footer>
-    </main>
+      <m.footer
+        variants={section}
+        className="mt-3 flex justify-between border-white/6 border-t pt-3 text-xs"
+      >
+        <LinkButton icon={Plus} label="Actividad manual" />
+        <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter />
+      </m.footer>
+    </m.main>
   );
 }
 
-function QuickButton({ children, onClick }: { children: string; onClick?: () => void }) {
+// Posiciones del reloj HH:MM:SS: cada una anima solo cuando cambia su dígito.
+const CLOCK_SLOTS = ['h1', 'h2', 'c1', 'm1', 'm2', 'c2', 's1', 's2'];
+
+/** Cronómetro: cada dígito que cambia sube con un fundido corto; el ancho no se mueve. */
+function Ticker({ value, className = '' }: { value: string; className?: string }) {
+  // Con 100 h o más el reloj tiene un dígito más: esa posición extra va al principio.
+  const extra = Math.max(0, value.length - CLOCK_SLOTS.length);
+  const slots = [...Array.from({ length: extra }, (_, n) => `x${n}`), ...CLOCK_SLOTS];
   return (
-    <button
+    <span
+      role="timer"
+      aria-label={value}
+      className={`inline-flex font-mono tabular-nums leading-none ${className}`}
+    >
+      {value.split('').map((ch, i) => (
+        <span
+          key={slots[i]}
+          aria-hidden
+          className="relative inline-block h-[1.15em] w-[1ch] overflow-hidden"
+        >
+          <AnimatePresence initial={false}>
+            <m.span
+              key={ch}
+              initial={{ y: '100%', opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: '-100%', opacity: 0 }}
+              transition={fast}
+              className="absolute inset-0 text-center"
+            >
+              {ch}
+            </m.span>
+          </AnimatePresence>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// Pausa y reproducir como en el botón del menú del Portfolio: cada línea es un trazo largo
+// del que solo se ve un tramo. Al cambiar, el tramo visible se desliza por el trazo, da un
+// pequeño bucle y termina en la otra forma:
+//   A: la barra izquierda baja, se enrosca abajo y sube como los dos lados del triángulo.
+//   B: la barra derecha sube, se curva por arriba y baja como el lado vertical del triángulo.
+const STROKE_A = 'M9 6 L9 18 C9 21 6 21.5 5.5 20 C5 18.8 6.5 18.5 8 18.5 L18.5 12 L8 5.5';
+const STROKE_B = 'M15 18 L15 6 C15 2.5 11 2 9.5 3 C8.6 3.6 8 4.5 8 5.5 L8 18.5';
+// Longitudes de los trazos y de cada tramo visible (unidades del viewBox). Si cambian los
+// trazos, volver a medir con `getTotalLength()`.
+const LENGTH_A = 45.83;
+const LENGTH_B = 35.61;
+const BAR = 12;
+const TRIANGLE_SIDES = 24.7;
+const TRIANGLE_EDGE = 13;
+
+/** Tramo visible de `length` al principio o al final de un trazo de `total`, de 0 a 1. */
+const atStart = (length: number, total: number) => ({ pathLength: length / total, pathOffset: 0 });
+const atEnd = (length: number, total: number) => ({
+  pathLength: length / total,
+  pathOffset: 1 - length / total,
+});
+
+// Ritmo parejo de ida y vuelta: el tramo viaja, no salta.
+const MORPH = { duration: 0.6, ease: [0.65, 0, 0.35, 1] } as const;
+
+/** Ícono de pausa (grabando) o reproducir (en pausa) que se transforma al cambiar. */
+function PlayPauseIcon({ paused }: { paused: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={18}
+      height={18}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="overflow-visible"
+      aria-hidden
+    >
+      <m.path
+        d={STROKE_A}
+        initial={false}
+        animate={paused ? atEnd(TRIANGLE_SIDES, LENGTH_A) : atStart(BAR, LENGTH_A)}
+        transition={MORPH}
+      />
+      <m.path
+        d={STROKE_B}
+        initial={false}
+        animate={paused ? atEnd(TRIANGLE_EDGE, LENGTH_B) : atStart(BAR, LENGTH_B)}
+        transition={MORPH}
+      />
+    </svg>
+  );
+}
+
+function ActionButton({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick?: () => void;
+}) {
+  return (
+    <m.button
+      onMouseDown={noFocusOnClick}
       type="button"
       onClick={onClick}
-      className="h-11 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 text-xs leading-tight transition-[background-color,transform] hover:bg-white/[0.09] focus-visible:outline-2 focus-visible:outline-[#E2C88F] active:scale-[0.98]"
+      whileTap={{ scale: 0.97 }}
+      className="flex h-16 flex-col items-center justify-start gap-1.5 rounded-xl border border-white/6 bg-raised px-2 pt-3 text-xs leading-tight transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent"
     >
-      {children}
+      <Icon size={16} strokeWidth={1.75} className="text-ink-2" />
+      {label}
+    </m.button>
+  );
+}
+
+function LinkButton({
+  icon: Icon,
+  label,
+  iconAfter = false,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  iconAfter?: boolean;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      onMouseDown={noFocusOnClick}
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-1 rounded-md text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+    >
+      {!iconAfter && <Icon size={14} strokeWidth={1.75} />}
+      {label}
+      {iconAfter && <Icon size={14} strokeWidth={1.75} />}
     </button>
   );
 }

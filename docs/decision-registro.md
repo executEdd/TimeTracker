@@ -37,3 +37,9 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** `rusqlite` con `bundled` en lugar de SQLCipher. El payload de cada evento se guarda como BLOB cifrado con DPAPI de usuario; `event_id`, fechas y estado de sincronización quedan en claro.
 **Motivo:** protege igual lo sensible (título, ruta, URL) frente a otros usuarios del servidor y quita la compilación de SQLCipher con OpenSSL en Windows. Un registro corrupto solo pierde ese evento.
 **Estado:** aceptada.
+
+## 009 · Motion y lucide-react en la UI del agente · 2026-12-03
+
+**Decisión:** la UI del agente (`agent/crates/session/ui`) usa `motion` 14.14.0 (antes Framer Motion, import `motion/react`) para las animaciones del panel y `lucide-react` 1.85.0 para los íconos. Motion se carga con `LazyMotion` + `domAnimation` y `MotionConfig reducedMotion="user"`. La 007 y la 008 quedan para Dev 3 (T0.4).
+**Motivo:** entradas, cambios de contenido (`AnimatePresence`), el cronómetro que sube dígito a dígito y la respuesta de los botones salen con poco código y respetando "reducir movimiento" de Windows; lucide da un solo set de íconos de línea. El paquete de la UI sube de ~77 KB a ~115 KB gzip, aceptable en una app de escritorio que lo carga localmente.
+**Estado:** aceptada.
