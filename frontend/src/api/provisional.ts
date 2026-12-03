@@ -30,6 +30,12 @@ export interface ManualBlockInput {
   notes?: string;
 }
 
+// Ajustes del despacho: GET y PUT /settings.
+export interface Settings {
+  idle_threshold_minutes: number;
+  workday_hours: number;
+}
+
 // Login: POST /auth/login.
 export interface LoginInput {
   email: string;
@@ -170,6 +176,10 @@ export interface provisionalPaths {
   };
   '/reports/rework': Omit<PathItem, 'get'> & {
     get: Operation<ReportRange, never, ReworkRow[]>;
+  };
+  '/settings': Omit<PathItem, 'get' | 'put'> & {
+    get: Operation<never, never, Settings>;
+    put: OperationWithBody<never, never, Settings, Settings>;
   };
   '/catalog/clients': Omit<PathItem, 'get'> & {
     get: Operation<never, never, Client[]>;

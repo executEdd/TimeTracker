@@ -9,6 +9,7 @@ import type {
   BlockPatch,
   ConfirmInput,
   ManualBlockInput,
+  Settings,
   SplitInput,
 } from './provisional';
 
@@ -341,6 +342,18 @@ export function mockBlockEvents(block: MockBlock): ActivityEvent[] {
   });
 }
 
+// Ajustes del despacho, en memoria. Los mismos límites que el agente (AgentConfig::idle_threshold).
+const settings: Settings = { idle_threshold_minutes: 5, workday_hours: 8 };
+
+export function updateMockSettings(input: Settings): MockResult<Settings> {
+  const { idle_threshold_minutes: idle, workday_hours: hours } = input;
+  if (!Number.isInteger(idle) || idle < 3 || idle > 10)
+    return fail(400, 'El umbral de inactividad va de 3 a 10 minutos');
+  if (!(hours >= 1 && hours <= 12)) return fail(400, 'La jornada va de 1 a 12 horas');
+  Object.assign(settings, { idle_threshold_minutes: idle, workday_hours: hours });
+  return { data: { ...settings } };
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -388,6 +401,10 @@ export const mockMiddleware: Middleware = {
         return json(mockClients);
       case 'GET /catalog/processes':
         return json(mockProcesses);
+      case 'GET /settings':
+        return json(settings);
+      case 'PUT /settings':
+        return reply(updateMockSettings(await request.json()));
       default:
         return json({ message: `Sin simulación para ${route}` }, 404);
     }
