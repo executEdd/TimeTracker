@@ -43,3 +43,9 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** la UI del agente (`agent/crates/session/ui`) usa `motion` 14.14.0 (antes Framer Motion, import `motion/react`) para las animaciones del panel y `lucide-react` 1.85.0 para los íconos. Motion se carga con `LazyMotion` + `domAnimation` y `MotionConfig reducedMotion="user"`. La 007 y la 008 quedan para Dev 3 (T0.4).
 **Motivo:** entradas, cambios de contenido (`AnimatePresence`), el cronómetro que sube dígito a dígito y la respuesta de los botones salen con poco código y respetando "reducir movimiento" de Windows; lucide da un solo set de íconos de línea. El paquete de la UI sube de ~77 KB a ~115 KB gzip, aceptable en una app de escritorio que lo carga localmente.
 **Estado:** aceptada.
+
+## 010 · La web en grafito oscuro, con Motion y Aura compartida · 2026-12-03
+
+**Decisión:** el frontend web usa los mismos tokens de color del panel del agente (grafito oscuro, un acento dorado, positivo, negativo y aviso), componentes propios en `frontend/src/components/ui/` en lugar del vidrio y las píldoras, y `motion` 14.14.0 como la UI del agente (decisión 009). Aura se toma de `agent/crates/session/ui/src/aura` con el alias `@aura` de Vite, sin copiarla; se registra en `main.tsx` y no en las pruebas (que renderizan en Node).
+**Motivo:** que la web y el agente se vean como un solo producto, quitar estilos repetidos y mezclados entre páginas, y reemplazar `window.confirm` por confirmaciones con el estilo de la app.
+**Estado:** aceptada.
