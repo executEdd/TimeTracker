@@ -80,6 +80,7 @@
 ### D2.6 · Aviso de inactividad (ventana `idle`, `IdlePrompt.tsx`, `idle/prompt.rs`) — 1.5 h · `feature/d2-6-aviso-inactividad`
 - Al volver de `Idle` o `Locked`: "Estuviste inactivo durante XX minutos. ¿Qué deseas hacer con este tiempo?" → **Descartar**, **Mantener en la actividad anterior**, **Reasignar a llamada o reunión** (selector de cliente y proceso).
 - Evento `kind: idle` con `idle_resolution` (+ `client_id` y `process_id` si se reasigna), según el contrato que Dev 3 cierra en T0.1.
+- **Regla del clic en el aviso "¿Sigues ahí?"** (ya existe la burbuja: `idle_prompt.rs` + `IdlePrompt.tsx`): al hacer clic en Aura o en la burbuja, Aura se esconde, se cierra la ventana `idle` **y se abre el panel de la bandeja** (comando Tauri `open_panel` → `tray::show_panel`, llamado al terminar la salida; ya implementado). El panel muestra a Aura **dormida** (`sleep`, porque el estado sigue en `idle` o `locked`) y la despierta sola cuando el ciclo de captura vuelve a `active`. Ahí mismo va la pregunta de este D2.6 sobre qué hacer con el tiempo inactivo.
 - ✅ Las 3 opciones llegan bien al backend.
 
 ### D2.7 · Botones rápidos (ventana `external`, `ExternalActivity.tsx`, `external.rs`) — 1.5 h · `feature/d2-7-botones-rapidos`
