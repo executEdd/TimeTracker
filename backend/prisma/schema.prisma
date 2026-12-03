@@ -1,5 +1,5 @@
 // Esquema de datos. La URL de conexión está en prisma.config.ts.
-// Los modelos (usuarios, clientes, actividades, eventos, bloques…) se agregan por etapas.
+// Columnas según docs/plan-hackathon.md (T0.3).
 
 generator client {
   provider     = "prisma-client"
@@ -9,4 +9,193 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  OPERATOR
+  SUPERVISOR
+  ADMIN
+  SUPERUSER
+}
+
+enum ClientType {
+  FISICA
+  MORAL
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum EventKind {
+  window
+  idle
+  external
+  manual
+}
+
+enum ExternalType {
+  call
+  meeting
+  authority
+  out_of_office
+}
+
+enum IdleResolution {
+  discard
+  keep
+  reassign
+}
+
+enum ClassifiedBy {
+  FOLDER
+  HEADER
+  ALIAS
+  TEMPORAL
+  USER
+  AI
+  NONE
+}
+
+enum BlockOrigin {
+  AUTO
+  ADJUSTED
+  MANUAL
+}
+
+enum BlockStatus {
+  PENDING
+  CONFIRMED
+  DISCARDED
+}
+
+enum ReworkCause {
+  CLIENT
+  FIRM
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(OPERATOR)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  cost               UserCost?
+  clientsResponsible Client[]
+  events             Event[]
+  blocks             Block[]
+}
+
+model UserCost {
+  userId     String  @id @db.Uuid
+  hourlyCost Decimal @db.Decimal(10, 2)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Client {
+  id                String       @id @default(uuid()) @db.Uuid
+  name              String
+  rfc               String?
+  type              ClientType
+  status            ClientStatus @default(ACTIVE)
+  responsibleUserId String?      @db.Uuid
+  aliases           String[]
+  folderPaths       String[]
+  aspelCompanies    String[]
+
+  responsibleUser User?        @relation(fields: [responsibleUserId], references: [id])
+  rates           ClientRate[]
+  events          Event[]
+  blocks          Block[]
+}
+
+model ClientRate {
+  id         String    @id @default(uuid()) @db.Uuid
+  clientId   String    @db.Uuid
+  hourlyRate Decimal   @db.Decimal(10, 2)
+  validFrom  DateTime  @db.Date
+  validTo    DateTime? @db.Date // null = vigente
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, validFrom])
+}
+
+model Process {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        Int      @unique // número en el catálogo del despacho (1–14)
+  name        String   @unique
+  color      String
+  executables String[]
+  keywords    String[]
+  urlPatterns String[]
+  isExternal  Boolean  @default(false)
+  active      Boolean  @default(true)
+
+  events Event[]
+  blocks Block[]
+}
+
+model Event {
+  id             String          @id @db.Uuid // = event_id del agente
+  userId         String          @db.Uuid
+  kind           EventKind
+  startedAt      DateTime
+  endedAt        DateTime
+  processName    String?
+  windowTitle    String?
+  filePath       String?
+  url            String?
+  tabTitle       String?
+  externalType   ExternalType?
+  idleResolution IdleResolution?
+  note           String?
+  clientId       String?         @db.Uuid
+  processId      String?         @db.Uuid
+  classifiedBy   ClassifiedBy    @default(NONE)
+  blockId        String?         @db.Uuid
+  receivedAt     DateTime        @default(now())
+
+  user    User     @relation(fields: [userId], references: [id])
+  client  Client?  @relation(fields: [clientId], references: [id])
+  process Process? @relation(fields: [processId], references: [id])
+  block   Block?   @relation(fields: [blockId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([blockId])
+}
+
+model Block {
+  id              String       @id @default(uuid()) @db.Uuid
+  userId          String       @db.Uuid
+  date            DateTime     @db.Date // día local America/Mexico_City
+  clientId        String?      @db.Uuid // null = "Sin clasificar"
+  processId       String?      @db.Uuid
+  measuredSeconds Int          @default(0)
+  adjustedSeconds Int?
+  adjustReason    String?
+  origin          BlockOrigin  @default(AUTO)
+  status          BlockStatus  @default(PENDING)
+  tools           String[]
+  notes           String?
+  isRework        Boolean      @default(false)
+  reworkCause     ReworkCause?
+  confirmedAt     DateTime?
+
+  user    User     @relation(fields: [userId], references: [id])
+  client  Client?  @relation(fields: [clientId], references: [id])
+  process Process? @relation(fields: [processId], references: [id])
+  events  Event[]
+
+  @@index([userId, date])
+}
+
+model Setting {
+  key   String @id
+  value String
 }
