@@ -95,11 +95,11 @@ export const mockClients: MockClient[] = [
     responsible_user_id: 'u-contador2',
     aspel_companies: ['Empresa 07'],
   }),
-  makeClient('c-luis', 'Luis Fernández', 'FELU800101D4', {
+  makeClient('c-luis', 'Luis Fernández', 'FELU800101AB4', {
     aliases: ['Luis F'],
     folder_paths: ['Z:\\Clientes\\LUIS_FERNANDEZ'],
   }),
-  makeClient('c-veronica', 'Verónica Téllez', 'TEVE850202E5', {
+  makeClient('c-veronica', 'Verónica Téllez', 'TEVE850202CD5', {
     responsible_user_id: 'u-contador2',
     aliases: ['Vero'],
     folder_paths: ['Z:\\Clientes\\VERONICA_TELLEZ'],
