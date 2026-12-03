@@ -1,13 +1,20 @@
-// Bandeja del día (spec §6): el contador revisa sus bloques, los corrige y marca reprocesos.
-import { useEffect, useState } from 'react';
+// Bandeja del día (spec §6): el contador revisa sus bloques, los corrige, marca reprocesos y
+// confirma. Nada llega a los reportes sin confirmarse.
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process } from '../api/provisional';
 import BlockTable from '../components/BlockTable';
+import ManualActivityDialog from '../components/ManualActivityDialog';
+import SplitDialog from '../components/SplitDialog';
 import { daySummary } from '../lib/blocks';
 import { formatHM, todayInMexico } from '../lib/time';
 
 // Jornada contra la que se compara el día. Pasará a venir de Ajustes (W8).
 const WORKDAY_SECONDS = 8 * 3600;
+
+// El mensaje del backend si lo trae; si no, uno genérico.
+const messageOf = (error: unknown, fallback: string) =>
+  (error as { message?: string } | undefined)?.message ?? fallback;
 
 export default function DailyReview() {
   const [date, setDate] = useState(todayInMexico);
@@ -16,20 +23,25 @@ export default function DailyReview() {
   const [processes, setProcesses] = useState<Process[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<'split' | 'manual' | null>(null);
 
   useEffect(() => {
     api.GET('/catalog/clients').then(({ data }) => setClients(data ?? []));
     api.GET('/catalog/processes').then(({ data }) => setProcesses(data ?? []));
   }, []);
 
+  const load = useCallback(async () => {
+    setSelected(new Set());
+    const { data, error } = await api.GET('/blocks', { params: { query: { date } } });
+    if (error) setError('No se pudieron cargar los bloques del día');
+    // Los descartados no se muestran ni cuentan.
+    setBlocks((data ?? []).filter((b) => b.status !== 'DISCARDED'));
+  }, [date]);
+
   useEffect(() => {
     setBlocks(null);
-    setSelected(new Set());
-    api.GET('/blocks', { params: { query: { date } } }).then(({ data, error }) => {
-      if (error) setError('No se pudieron cargar los bloques del día');
-      setBlocks(data ?? []);
-    });
-  }, [date]);
+    load();
+  }, [load]);
 
   async function patchBlock(id: string, patch: BlockPatch) {
     setError(null);
@@ -37,9 +49,44 @@ export default function DailyReview() {
       params: { path: { id } },
       body: patch,
     });
-    if (error || !data) return setError('No se pudo guardar el cambio');
+    if (error || !data) return setError(messageOf(error, 'No se pudo guardar el cambio'));
     setBlocks((current) => current?.map((b) => (b.id === id ? data : b)) ?? null);
   }
+
+  // Corre una acción de la bandeja; si sale bien, vuelve a cargar el día.
+  async function run(action: () => Promise<{ error?: unknown }>) {
+    setError(null);
+    setDialog(null);
+    const { error } = await action();
+    if (error) setError(messageOf(error, 'No se pudo completar la acción'));
+    await load();
+  }
+
+  const ids = [...selected];
+  const pending = (blocks ?? []).filter((b) => b.status === 'PENDING');
+  const toSplit = ids.length === 1 ? blocks?.find((b) => b.id === ids[0]) : undefined;
+
+  const confirmSelected = () => run(() => api.POST('/blocks/confirm', { body: { ids } }));
+
+  const confirmDay = () => {
+    if (!window.confirm('¿Confirmar todos los bloques pendientes del día? Ya no se podrán editar.'))
+      return;
+    run(() => api.POST('/blocks/confirm', { body: { date } }));
+  };
+
+  const merge = () => run(() => api.POST('/blocks/merge', { body: { ids } }));
+
+  const discard = () => {
+    const what = ids.length === 1 ? 'el bloque seleccionado' : `los ${ids.length} bloques`;
+    if (!window.confirm(`¿Descartar ${what}? Su tiempo no contará.`)) return;
+    run(async () => {
+      for (const id of ids) {
+        const { error } = await api.POST('/blocks/{id}/discard', { params: { path: { id } } });
+        if (error) return { error };
+      }
+      return {};
+    });
+  };
 
   function toggle(id: string) {
     setSelected((current) => {
@@ -50,10 +97,8 @@ export default function DailyReview() {
   }
 
   function toggleAll() {
-    const pending = (blocks ?? []).filter((b) => b.status === 'PENDING').map((b) => b.id);
-    setSelected((current) =>
-      pending.every((id) => current.has(id)) ? new Set() : new Set(pending),
-    );
+    const all = pending.map((b) => b.id);
+    setSelected((current) => (all.every((id) => current.has(id)) ? new Set() : new Set(all)));
   }
 
   const summary = daySummary(blocks ?? []);
@@ -92,6 +137,36 @@ export default function DailyReview() {
         </div>
       </div>
 
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded bg-gray-50 px-3 py-2 text-sm">
+        {ids.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-2 text-gray-600">
+              {ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}
+            </span>
+            <ActionButton onClick={confirmSelected}>Confirmar</ActionButton>
+            <ActionButton onClick={merge} disabled={ids.length < 2}>
+              Unir
+            </ActionButton>
+            <ActionButton onClick={() => setDialog('split')} disabled={!toSplit}>
+              Dividir
+            </ActionButton>
+            <ActionButton onClick={discard} danger>
+              Descartar
+            </ActionButton>
+          </div>
+        ) : (
+          <span className="text-gray-500">
+            Selecciona bloques para confirmarlos, unirlos o dividirlos.
+          </span>
+        )}
+        <div className="flex gap-2">
+          <ActionButton onClick={() => setDialog('manual')}>+ Actividad manual</ActionButton>
+          <ActionButton onClick={confirmDay} disabled={pending.length === 0} primary>
+            Confirmar todo el día
+          </ActionButton>
+        </div>
+      </div>
+
       {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
       {blocks === null ? (
@@ -109,6 +184,55 @@ export default function DailyReview() {
           onPatch={patchBlock}
         />
       )}
+
+      {dialog === 'split' && toSplit && (
+        <SplitDialog
+          block={toSplit}
+          clients={clients}
+          processes={processes}
+          onClose={() => setDialog(null)}
+          onSubmit={(body) =>
+            run(() =>
+              api.POST('/blocks/{id}/split', { params: { path: { id: toSplit.id } }, body }),
+            )
+          }
+        />
+      )}
+      {dialog === 'manual' && (
+        <ManualActivityDialog
+          date={date}
+          clients={clients}
+          processes={processes}
+          onClose={() => setDialog(null)}
+          onSubmit={(body) => run(() => api.POST('/blocks', { body }))}
+        />
+      )}
     </div>
+  );
+}
+
+interface ActionButtonProps {
+  onClick: () => void;
+  disabled?: boolean;
+  primary?: boolean;
+  danger?: boolean;
+  children: React.ReactNode;
+}
+
+function ActionButton({ onClick, disabled, primary, danger, children }: ActionButtonProps) {
+  const style = primary
+    ? 'bg-gray-900 text-white'
+    : danger
+      ? 'border border-red-300 bg-white text-red-700'
+      : 'border bg-white text-gray-800';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`rounded px-3 py-1 ${style} disabled:cursor-not-allowed disabled:opacity-40`}
+    >
+      {children}
+    </button>
   );
 }
