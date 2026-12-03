@@ -3,6 +3,8 @@
 // /catalog estén en shared/api.openapi.yaml, se cambian por los de schema.d.ts.
 import type { Middleware } from 'openapi-fetch';
 import type { Session, SessionUser } from '../auth/session';
+import { todayInMexico } from '../lib/time';
+import type { ActivityEvent, BlockPatch } from './provisional';
 
 export interface MockClient {
   id: string;
@@ -123,7 +125,7 @@ export function mockBlocks(date: string): MockBlock[] {
   return blockSeeds.map(({ client, process, ...seed }, i) => {
     const proc = mockProcesses.find((p) => p.id === process) as MockProcess;
     return {
-      id: `b-${i + 1}`,
+      id: `b-${date}-${i + 1}`,
       user_id: 'u-contador1',
       date,
       client_id: client,
@@ -149,15 +151,95 @@ export function mockLogin(login: string, password = MOCK_PASSWORD): Session | nu
   return user && password === MOCK_PASSWORD ? { token: `mock-${user.id}`, user } : null;
 }
 
+// Bloques por día, en memoria: los cambios duran hasta recargar la página.
+const store = new Map<string, MockBlock[]>();
+
+function blocksOf(date: string): MockBlock[] {
+  if (!store.has(date)) store.set(date, mockBlocks(date));
+  return store.get(date) as MockBlock[];
+}
+
+// El id lleva el día: `b-2026-12-03-1`.
+const findBlock = (id: string) => blocksOf(id.slice(2, 12)).find((b) => b.id === id);
+
+// Aplica un PATCH como lo haría el backend. Devuelve el bloque o el error con su estado HTTP.
+export function patchMockBlock(
+  id: string,
+  patch: BlockPatch,
+): { block: MockBlock } | { status: number; message: string } {
+  const block = findBlock(id);
+  if (!block) return { status: 404, message: 'No existe el bloque' };
+  if (block.status !== 'PENDING') return { status: 409, message: 'El bloque ya está confirmado' };
+  if (patch.adjusted_seconds !== undefined && !patch.adjust_reason?.trim()) {
+    return { status: 400, message: 'Ajustar el tiempo exige un motivo' };
+  }
+
+  Object.assign(block, patch);
+  if (patch.client_id !== undefined) {
+    block.client_name = mockClients.find((c) => c.id === patch.client_id)?.name ?? null;
+  }
+  if (patch.process_id !== undefined) {
+    const proc = mockProcesses.find((p) => p.id === patch.process_id);
+    if (proc) Object.assign(block, { process_name: proc.name, process_color: proc.color });
+  }
+  if (patch.adjusted_seconds !== undefined && block.origin === 'AUTO') block.origin = 'ADJUSTED';
+  if (patch.is_rework === false) block.rework_cause = null;
+  return { block };
+}
+
+// Ventanas de ejemplo por herramienta, para la trazabilidad de un bloque.
+const sampleWindows: Record<string, (client: string) => ActivityEvent['window']> = {
+  'EXCEL.EXE': (c) => ({
+    process_name: 'EXCEL.EXE',
+    window_title: `Prenomina_${c}.xlsx - Excel`,
+    file_path: `Z:\\Clientes\\${c}\\2026\\12_Diciembre\\Prenomina_${c}.xlsx`,
+  }),
+  'NOI.exe': (c) => ({
+    process_name: 'NOI.exe',
+    window_title: `Aspel NOI 11.0 - Empresa 04 - ${c}`,
+  }),
+  'COI.exe': (c) => ({
+    process_name: 'COI.exe',
+    window_title: `Aspel COI 10.0 - Empresa 04 - ${c}`,
+  }),
+  'chrome.exe': () => ({
+    process_name: 'chrome.exe',
+    window_title: 'Portal SAT - Google Chrome',
+    url: 'https://www.sat.gob.mx/portal/public/tramites',
+    tab_title: 'Portal SAT',
+  }),
+  'WhatsApp.exe': () => ({ process_name: 'WhatsApp.exe', window_title: 'WhatsApp' }),
+};
+
+// Reparte el tiempo medido del bloque entre sus herramientas, una tras otra.
+export function mockBlockEvents(block: MockBlock): ActivityEvent[] {
+  const index = Number(block.id.split('-').at(-1));
+  const slice = Math.floor(block.measured_seconds / block.tools.length);
+  const clientTag = (block.client_name ?? 'SIN_CLIENTE').toUpperCase().replaceAll(' ', '_');
+  let start = Date.parse(`${block.date}T14:00:00Z`) + index * 3600_000;
+
+  return block.tools.map((tool, i) => {
+    const window = sampleWindows[tool]?.(clientTag);
+    const event: ActivityEvent = {
+      event_id: `00000000-0000-4000-8000-${String(index * 10 + i).padStart(12, '0')}`,
+      kind: window ? 'window' : block.origin === 'MANUAL' ? 'manual' : 'external',
+      started_at: new Date(start).toISOString().replace('.000Z', 'Z'),
+      ended_at: new Date(start + slice * 1000).toISOString().replace('.000Z', 'Z'),
+      ...(window ? { window } : { note: tool }),
+    } as ActivityEvent;
+    start += slice * 1000;
+    return event;
+  });
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' });
-
 // Responde en lugar del backend. Lo que no está simulado responde 404.
 export const mockMiddleware: Middleware = {
-  async onRequest({ request, schemaPath }) {
+  async onRequest({ request, schemaPath, params }) {
     const route = `${request.method} ${schemaPath}`;
+    const id = String(params?.path?.id ?? '');
     const query = new URL(request.url, 'http://localhost').searchParams;
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
     const user = mockUsers.find((u) => `mock-${u.id}` === token);
@@ -173,7 +255,17 @@ export const mockMiddleware: Middleware = {
       case 'GET /me':
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
       case 'GET /blocks':
-        return json(mockBlocks(query.get('date') ?? today()));
+        return json(blocksOf(query.get('date') ?? todayInMexico()));
+      case 'PATCH /blocks/{id}': {
+        const result = patchMockBlock(id, (await request.json()) as BlockPatch);
+        return 'block' in result
+          ? json(result.block)
+          : json({ message: result.message }, result.status);
+      }
+      case 'GET /blocks/{id}/events': {
+        const block = findBlock(id);
+        return block ? json(mockBlockEvents(block)) : json({ message: 'No existe' }, 404);
+      }
       case 'GET /catalog/clients':
         return json(mockClients);
       case 'GET /catalog/processes':

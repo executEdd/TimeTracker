@@ -1,0 +1,72 @@
+// Rutas que la web ya usa pero que todavía no están en shared/api.openapi.yaml (T0.2 de Dev 3).
+// Mismo formato que genera openapi-typescript, para que `api` las acepte con tipos. Cuando lleguen
+// al contrato y a schema.d.ts, se borra su entrada aquí (y este archivo cuando quede vacío).
+import type { MockBlock, MockClient, MockProcess } from './mock';
+import type { components } from './schema';
+
+export type Block = MockBlock;
+export type Client = MockClient;
+export type Process = MockProcess;
+export type ActivityEvent = components['schemas']['ActivityEvent'];
+
+// Lo que la web puede cambiar de un bloque con PATCH /blocks/{id}.
+export interface BlockPatch {
+  client_id?: string;
+  process_id?: string;
+  adjusted_seconds?: number;
+  adjust_reason?: string;
+  is_rework?: boolean;
+  rework_cause?: 'CLIENT' | 'FIRM' | null;
+  notes?: string | null;
+}
+
+interface Json<T> {
+  headers: { [name: string]: unknown };
+  content: { 'application/json': T };
+}
+
+interface Operation<Query, Path, Response> {
+  requestBody?: never;
+  parameters: ([Query] extends [never] ? { query?: never } : { query: Query }) &
+    ([Path] extends [never] ? { path?: never } : { path: Path }) & {
+      header?: never;
+      cookie?: never;
+    };
+  responses: { 200: Json<Response> };
+}
+
+// Igual que Operation, pero con cuerpo JSON obligatorio.
+interface OperationWithBody<Query, Path, Body, Response>
+  extends Omit<Operation<Query, Path, Response>, 'requestBody'> {
+  requestBody: { content: { 'application/json': Body } };
+}
+
+interface PathItem {
+  parameters: { query?: never; header?: never; path?: never; cookie?: never };
+  get?: never;
+  put?: never;
+  post?: never;
+  delete?: never;
+  options?: never;
+  head?: never;
+  patch?: never;
+  trace?: never;
+}
+
+export interface provisionalPaths {
+  '/blocks': Omit<PathItem, 'get'> & {
+    get: Operation<{ date: string }, never, Block[]>;
+  };
+  '/blocks/{id}': Omit<PathItem, 'patch'> & {
+    patch: OperationWithBody<never, { id: string }, BlockPatch, Block>;
+  };
+  '/blocks/{id}/events': Omit<PathItem, 'get'> & {
+    get: Operation<never, { id: string }, ActivityEvent[]>;
+  };
+  '/catalog/clients': Omit<PathItem, 'get'> & {
+    get: Operation<never, never, Client[]>;
+  };
+  '/catalog/processes': Omit<PathItem, 'get'> & {
+    get: Operation<never, never, Process[]>;
+  };
+}

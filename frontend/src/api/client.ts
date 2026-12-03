@@ -2,13 +2,15 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import { clearSession, getSession } from '../auth/session';
 import { mockMiddleware } from './mock';
+import type { provisionalPaths } from './provisional';
 import type { paths } from './schema';
 
 export type { components, paths } from './schema';
 
 export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? '/api';
 
-export const api = createClient<paths>({ baseUrl: API_BASE_URL });
+// `provisionalPaths`: rutas que aún no están en el contrato (ver provisional.ts).
+export const api = createClient<paths & provisionalPaths>({ baseUrl: API_BASE_URL });
 
 // Agrega el token a cada llamada. Con un 401 la sesión ya no sirve: se borra y se va al login
 // (salvo en el propio login, donde un 401 solo significa contraseña incorrecta).
