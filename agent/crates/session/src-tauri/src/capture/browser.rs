@@ -57,6 +57,18 @@ fn without_more_tabs(tab: &str) -> &str {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn normalize_url(raw: &str) -> Option<String> {
     let raw = raw.trim();
+    // Un archivo local (PDF, XML) puede aparecer como ruta: "C:/Users/…/Recibos BS.pdf".
+    let bytes = raw.as_bytes();
+    if bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'/' | b'\\')
+    {
+        return Some(format!(
+            "file:///{}",
+            raw.replace('\\', "/").replace(' ', "%20")
+        ));
+    }
     if raw.is_empty() || raw.contains(char::is_whitespace) {
         return None;
     }
@@ -191,6 +203,18 @@ mod tests {
         assert_eq!(normalize_url("nomina bs ecologico"), None);
         assert_eq!(normalize_url("   "), None);
         assert_eq!(normalize_url("palabra"), None);
+    }
+
+    #[test]
+    fn una_ruta_local_en_la_barra_se_vuelve_url_de_archivo() {
+        assert_eq!(
+            normalize_url(r"Z:\Clientes\BS_ECOLOGICO\Recibos BS.pdf"),
+            Some("file:///Z:/Clientes/BS_ECOLOGICO/Recibos%20BS.pdf".into())
+        );
+        assert_eq!(
+            normalize_url("file:///C:/Users/ana/Recibos%20BS.pdf"),
+            Some("file:///C:/Users/ana/Recibos%20BS.pdf".into())
+        );
     }
 
     #[test]
