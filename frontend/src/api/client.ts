@@ -33,7 +33,22 @@ export const authMiddleware: Middleware = {
 
 api.use(authMiddleware);
 
+// En la simulación, cada llamada tarda como una real, para que se vea a Aura mientras carga.
+const MOCK_LATENCY_MS = 400;
+const mockLatencyMiddleware: Middleware = {
+  async onRequest({ request }) {
+    await new Promise((resolve) => setTimeout(resolve, MOCK_LATENCY_MS));
+    return request;
+  },
+};
+
 // Con VITE_MOCK=1 la API se simula con datos de ejemplo (src/api/mock.ts) y nada sale a la red.
 if (import.meta.env.VITE_MOCK === '1') {
-  api.use(mockAdminMiddleware, mockCatalogMiddleware, mockReportsMiddleware, mockMiddleware);
+  api.use(
+    mockLatencyMiddleware,
+    mockAdminMiddleware,
+    mockCatalogMiddleware,
+    mockReportsMiddleware,
+    mockMiddleware,
+  );
 }
