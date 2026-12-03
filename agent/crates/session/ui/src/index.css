@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* La ventana es transparente en Windows: solo se ve el recuadro redondeado. */
+html,
+body {
+  background: transparent;
+}

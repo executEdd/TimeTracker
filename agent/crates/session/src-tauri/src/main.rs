@@ -3,14 +3,13 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// La captura, los tramos y la inactividad viven en la biblioteca (`lib.rs`).
+mod activity;
 mod auth;
-mod capture;
 mod commands;
 mod external;
-mod idle;
-mod spans;
-mod storage;
 mod sync;
+mod tray;
 
 fn main() {
     timetracker_common::logging::init("info");
@@ -22,7 +21,27 @@ fn main() {
     commands::export_bindings(&specta);
 
     tauri::Builder::default()
+        // Primero: si el agente ya corre en esta sesión, la segunda instancia solo muestra el panel.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_panel(app, None)
+        }))
         .invoke_handler(specta.invoke_handler())
-        .run(tauri::generate_context!())
-        .expect("no se pudo iniciar el agente");
+        .setup(move |app| {
+            specta.mount_events(app);
+            tray::create(app.handle())?;
+            activity::start(app.handle())?;
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("no se pudo iniciar el agente")
+        .run(|app, event| match event {
+            // El agente vive en la bandeja: cerrar su última ventana no lo termina.
+            // Solo "Salir" (app.exit, con código) lo cierra.
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            // Al salir, la captura guarda el tramo abierto antes de terminar.
+            tauri::RunEvent::Exit => activity::stop(app),
+            _ => {}
+        });
 }

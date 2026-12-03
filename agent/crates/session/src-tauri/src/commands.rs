@@ -2,8 +2,41 @@
 //! `ui/src/bindings.ts`, que va en el repo: se regenera con `pnpm dev:agent` o `cargo test`,
 //! y la CI falla si quedó desactualizado.
 
+use tauri::{AppHandle, State};
+
+use crate::activity::{ActivityNow, CurrentActivity};
+use crate::tray::{self, PauseChanged, PauseState};
+
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![])
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .commands(tauri_specta::collect_commands![
+            is_paused,
+            set_paused,
+            current_activity
+        ])
+        .events(tauri_specta::collect_events![PauseChanged, ActivityNow])
+}
+
+/// Lo que el agente está registrando ahora (el panel lo pide al abrirse; después escucha
+/// el evento `ActivityNow`).
+#[tauri::command]
+#[specta::specta]
+fn current_activity(state: State<'_, CurrentActivity>) -> Option<ActivityNow> {
+    state.get()
+}
+
+/// Si la captura está en pausa.
+#[tauri::command]
+#[specta::specta]
+fn is_paused(state: State<'_, PauseState>) -> bool {
+    state.get()
+}
+
+/// Pausa o reanuda la captura (botón Pausa del panel).
+#[tauri::command]
+#[specta::specta]
+fn set_paused(app: AppHandle, paused: bool) {
+    tray::set_paused(&app, paused);
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

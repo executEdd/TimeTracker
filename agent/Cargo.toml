@@ -27,6 +27,8 @@ tauri-build = "2.8.0"
 tauri-specta = "=2.0.0-rc.29"
 specta = "=2.0.0-rc.28"          # la versión que exige tauri-specta rc.29
 specta-typescript = "0.0.15"
+# Una instancia por sesión de Windows (no usa un mutex `Global\`).
+tauri-plugin-single-instance = "=2.5.5"
 
 # Base local: SQLite normal; el payload de cada evento va cifrado con DPAPI (decisión 006)
 rusqlite = { version = "0.43.0", features = ["bundled"] }
