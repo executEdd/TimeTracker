@@ -25,7 +25,7 @@ export default function Modal({ title, onClose, children }: Props) {
       <div
         role="dialog"
         aria-label={title}
-        className="relative w-full max-w-md rounded-lg bg-white p-5 shadow-xl"
+        className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-lg bg-white p-5 shadow-xl"
       >
         <h2 className="mb-4 text-lg font-semibold">{title}</h2>
         {children}
