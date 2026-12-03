@@ -1,0 +1,87 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Qué es
+
+Registro automático del tiempo de trabajo en servidores Windows con Escritorio Remoto (RDS). Un agente por sesión de usuario captura la actividad; el backend la clasifica por cliente y actividad; cada usuario revisa y confirma su día en el frontend. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
+
+El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS.
+
+Casi todo es todavía esqueleto: `schema.prisma` no tiene modelos, los módulos de Nest están vacíos, `AgentTokenGuard` rechaza todo y la mayoría de los módulos Rust tienen una línea. `docs/arquitectura.md` describe el diseño objetivo.
+
+## Comandos
+
+Desde la raíz (monorepo pnpm: `backend`, `frontend`, `agent/crates/session/ui`):
+
+```bash
+pnpm install
+docker compose up -d                  # Postgres 17 + Mailpit (solo desarrollo)
+cp backend/.env.example backend/.env
+pnpm --filter backend prisma migrate dev
+
+pnpm dev:backend        # Nest en :3000, Swagger en /docs
+pnpm dev:frontend       # Vite en :5173; /api se reenvía al backend
+pnpm dev:agent          # app Tauri de sesión (regenera ui/src/bindings.ts)
+pnpm build:agent        # binarios de producción del agente
+
+pnpm test               # jest (backend) + vitest (frontend)
+pnpm lint               # Biome; pnpm lint:fix aplica arreglos
+pnpm gen:api            # regenera frontend/src/api/schema.d.ts desde shared/api.openapi.yaml
+```
+
+Una sola prueba:
+
+```bash
+pnpm --filter backend exec jest src/ingest/event-contract.spec.ts -t 'note: null'
+pnpm --filter backend test:e2e                      # test/*.e2e-spec.ts
+pnpm --filter frontend exec vitest run src/routes.test.tsx -t reportes
+cd agent && cargo test -p timetracker-common event::
+```
+
+Agente (desde `agent/`), lo mismo que corre la CI:
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+```
+
+Los tests de Rust corren en Linux; el código `cfg(windows)` del servicio se puede revisar con `cargo clippy --target x86_64-pc-windows-msvc -p timetracker-service` (la app de sesión no, porque compila C para Windows).
+
+## Arquitectura
+
+- **`agent/crates/service`**: servicio de Windows que corre como SYSTEM en la sesión 0. Atiende los cambios de sesión (WTS) y lanza y vigila un `timetracker-session.exe` por cada usuario conectado por RDP.
+- **`agent/crates/session`**: app Tauri por usuario, con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas de aviso se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`tray`, `idle`, `external`, `manual` en `ui/src/App.tsx`). Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite cifrado con SQLCipher, llave protegida con DPAPI) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `idle/` pregunta qué hacer con el tiempo inactivo.
+- **`agent/crates/common`**: tipos compartidos por los dos binarios (`ActivityEvent`, `AgentConfig`, logging).
+- **`backend`** (NestJS + Prisma): un módulo por etapa del flujo: `ingest` → `classification` (reglas por ruta de carpeta, encabezado del software, alias y cercanía temporal) → `consolidation` (un bloque por usuario + fecha + cliente + actividad) → `reconciliation` (revisión del usuario) → `reports` y `platform-adapter` (envío a la plataforma del cliente). Prisma 7 usa el generador `prisma-client` con salida en `src/generated/prisma` (CJS) y el adaptador `@prisma/adapter-pg`. La app usa `DATABASE_URL` (pooler de Supabase, puerto 6543) y las migraciones usan `DIRECT_URL` (ver `prisma.config.ts`).
+- **`frontend`** (React + Vite + React Router): las secciones están en `src/pages/index.ts`, que alimenta tanto las rutas (`src/routes.tsx`) como el menú. Las llamadas a la API pasan por el cliente `api` de `src/api/client.ts` (openapi-fetch, tipado con el contrato).
+
+## Contratos entre componentes
+
+Cambiar uno exige tocar todos sus lados; la CI lo comprueba:
+
+- **Evento del agente:** `shared/events.schema.json` ↔ `agent/crates/common/src/event.rs` ↔ ejemplos en `shared/fixtures/events/*.json`. Rust prueba que serializa exactamente cada ejemplo; el backend (`backend/src/ingest/event-contract.spec.ts`, con ajv) prueba que cumplen el esquema.
+- **API:** `shared/api.openapi.yaml` es la fuente de verdad. Después de cambiarlo, corre `pnpm gen:api` y sube `schema.d.ts`. El Swagger de `/docs` lo genera Nest desde el código y no es el contrato.
+- **Comandos Tauri:** `agent/crates/session/ui/src/bindings.ts` lo genera tauri-specta. Se regenera con `cargo test` o `pnpm dev:agent` y va en el repo.
+
+No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bindings.ts`.
+
+## Versiones: restricciones que no son obvias
+
+- **Fija versiones exactas** cuando el usuario las indique. El stack y sus versiones están en `README.md`; las decisiones, en `docs/decision-registro.md`.
+- **TypeScript dividido:** el frontend y la UI del agente usan TS 7. El backend y la raíz (`openapi-typescript`) siguen en TS 6, porque TS 7 no expone la API del compilador en JS y las herramientas de Nest, ts-jest y openapi-typescript la necesitan (decisión 002).
+- **Lint con Biome, no ESLint:** typescript-eslint exige `typescript < 6.1` (decisión 003). En el backend está apagado `useImportType`, porque la inyección de dependencias de Nest necesita los imports de clases como valores.
+- **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. La etiqueta `latest` de npm apunta a una RC de la 8: instala con versión explícita.
+- **Tauri:** el crate `tauri` y `@tauri-apps/api` y `@tauri-apps/cli` comparten versión mayor.menor. `tauri-specta` es una RC que exige una `specta` exacta.
+- **Dos `windows` conviven:** la de Tauri (0.62) y la nuestra (0.101). Sus tipos no se mezclan: un `HWND` de Tauri se pasa como `HWND(hwnd.0)`.
+- **Rust** está fijado en `agent/rust-toolchain.toml`. `[workspace.lints.cargo] unused_dependencies = "allow"` es temporal, mientras los módulos sean esqueletos.
+- **pnpm rechaza paquetes con menos de un día en npm** (`minimumReleaseAge`). Si un `pnpm add` agrega `minimumReleaseAgeExclude` a `pnpm-workspace.yaml`, revierte el cambio y elige una versión anterior.
+- **Producción del agente:** compila con `pnpm build:agent` (CLI de Tauri, feature `custom-protocol`). Un `cargo build --release` directo deja la app de sesión cargando `http://localhost:1420`.
+
+## Convenciones
+
+- Documentación, comentarios, mensajes y nombres de pruebas en español; identificadores de código en inglés.
+- Finales de línea LF en todo el repo (`.gitattributes`), también en Windows.
+- Los timestamps de los eventos van siempre en UTC (RFC 3339 terminado en `Z`).
+- La CI está en `.github/workflows/`: `agent-ci` corre en `windows-latest`; `backend-ci` levanta Postgres 17 como servicio; `lint` corre Biome en todo el repo.
