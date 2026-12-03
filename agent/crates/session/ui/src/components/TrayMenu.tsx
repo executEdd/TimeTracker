@@ -5,7 +5,15 @@ import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'luc
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
-import { type ActivityNow, commands, events, type IdleAsk, type SessionUser } from '../bindings';
+import {
+  type ActivityNow,
+  commands,
+  type ExternalKind,
+  events,
+  type IdleAsk,
+  type SessionUser,
+} from '../bindings';
+import { ExternalRunning, ExternalStart, externalLabel, useExternal } from './ExternalActivity';
 import IdleQuestion from './IdleQuestion';
 import LoginForm from './LoginForm';
 
@@ -179,6 +187,10 @@ export default function TrayMenu() {
   const [idleAsk, setIdleAsk] = usePendingIdle();
   const activity = useActivityNow();
   const elapsed = useElapsed(activity?.since_ms ?? Date.now());
+  // Botones rápidos (D2.7): la actividad en curso y el botón que se está empezando.
+  const [external, setExternal] = useExternal();
+  const [startingKind, setStartingKind] = useState<ExternalKind | null>(null);
+  const externalElapsed = useElapsed(external?.started_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
 
   // Cuando cambia la ventana, el personaje "te cuenta" el cambio.
@@ -240,13 +252,15 @@ export default function TrayMenu() {
       ? introState
       : signingIn
         ? 'think'
-        : signedOut || (idleAsk && !away)
+        : signedOut || (idleAsk && !away) || startingKind
           ? 'listen'
-          : paused || away
-            ? 'sleep'
-            : listening
-              ? 'listen'
-              : 'idle');
+          : external
+            ? 'idle'
+            : paused || away
+              ? 'sleep'
+              : listening
+                ? 'listen'
+                : 'idle');
 
   // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
   // presentación (que ya empieza saludando).
@@ -290,7 +304,13 @@ export default function TrayMenu() {
 
   // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
 
-  const status = paused ? 'En pausa' : away ? absentLabel[activity?.state ?? 'idle'] : 'Grabando';
+  const status = external
+    ? externalLabel[external.kind]
+    : paused
+      ? 'En pausa'
+      : away
+        ? absentLabel[activity?.state ?? 'idle']
+        : 'Grabando';
   const nowKey = paused
     ? 'paused'
     : activity?.state === 'active' && activity.process_name
@@ -380,6 +400,29 @@ export default function TrayMenu() {
             }}
           />
         </m.div>
+      ) : external ? (
+        <m.div variants={section}>
+          <ExternalRunning
+            running={external}
+            clock={clock(externalElapsed)}
+            onFinished={() => {
+              setExternal(null);
+              aura.current?.play('happy', 2000);
+            }}
+          />
+        </m.div>
+      ) : startingKind ? (
+        <m.div variants={section}>
+          <ExternalStart
+            key={startingKind}
+            kind={startingKind}
+            onCancel={() => setStartingKind(null)}
+            onStarted={(running) => {
+              setStartingKind(null);
+              setExternal(running);
+            }}
+          />
+        </m.div>
       ) : (
         <>
           <m.section
@@ -427,7 +470,7 @@ export default function TrayMenu() {
             )}
           </m.p>
 
-          {/* Reunión, Llamada y Visita de autoridad llegan en D2.7. */}
+          {/* Reunión, Llamada y Visita de autoridad (D2.7): eligen cliente y pausan la captura. */}
           <m.fieldset
             variants={section}
             aria-label="Actividades fuera de la computadora"
@@ -435,9 +478,21 @@ export default function TrayMenu() {
             onMouseEnter={() => setListening(true)}
             onMouseLeave={() => setListening(false)}
           >
-            <ActionButton icon={Users} label="Reunión" />
-            <ActionButton icon={Phone} label="Llamada" />
-            <ActionButton icon={Landmark} label="Visita de autoridad" />
+            <ActionButton
+              icon={Users}
+              label={externalLabel.meeting}
+              onClick={() => setStartingKind('meeting')}
+            />
+            <ActionButton
+              icon={Phone}
+              label={externalLabel.call}
+              onClick={() => setStartingKind('call')}
+            />
+            <ActionButton
+              icon={Landmark}
+              label={externalLabel.authority}
+              onClick={() => setStartingKind('authority')}
+            />
           </m.fieldset>
 
           {/* Actividad manual (D2.9) y el enlace a la web (D2.8), pendientes. */}

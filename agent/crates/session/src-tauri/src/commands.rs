@@ -7,6 +7,7 @@ use tauri::{AppHandle, State};
 use crate::activity::{ActivityNow, CurrentActivity};
 use crate::auth::{self, Auth, SessionChanged, SessionUser};
 use crate::catalog::{self, Catalog};
+use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, ExternalState};
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
 use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
@@ -23,14 +24,18 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             logout,
             catalog,
             pending_idle,
-            resolve_idle
+            resolve_idle,
+            current_external,
+            start_external,
+            finish_external
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
             ActivityNow,
             SessionChanged,
             SyncChanged,
-            IdleAsked
+            IdleAsked,
+            ExternalChanged
         ])
 }
 
@@ -108,6 +113,34 @@ fn resolve_idle(
     process_id: Option<String>,
 ) -> Result<(), String> {
     idle_prompt::resolve(&app, choice, client_id, process_id)
+}
+
+/// La reunión, llamada o visita en curso, si hay.
+#[tauri::command]
+#[specta::specta]
+fn current_external(state: State<'_, ExternalState>) -> Option<ExternalNow> {
+    state.get()
+}
+
+/// Empieza una reunión, llamada o visita de autoridad con el cliente y proceso elegidos.
+/// Pausa la captura hasta terminarla.
+#[tauri::command]
+#[specta::specta]
+fn start_external(
+    app: AppHandle,
+    kind: ExternalKind,
+    client_id: String,
+    client_name: String,
+    process_id: String,
+) -> Result<ExternalNow, String> {
+    external::start(&app, kind, client_id, client_name, process_id)
+}
+
+/// Termina la actividad en curso: la guarda y reanuda la captura.
+#[tauri::command]
+#[specta::specta]
+fn finish_external(app: AppHandle) -> Result<(), String> {
+    external::finish(&app)
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

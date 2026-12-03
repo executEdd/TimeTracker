@@ -36,6 +36,7 @@ fn main() {
             specta.mount_events(app);
             auth::init(app.handle())?;
             app.manage(idle_prompt::PendingIdle::default());
+            app.manage(external::ExternalState::default());
             tray::create(app.handle())?;
             activity::start(app.handle())?;
             sync::start(app.handle());
@@ -49,8 +50,13 @@ fn main() {
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..
             } => api.prevent_exit(),
-            // Al salir, la captura guarda el tramo abierto antes de terminar.
-            tauri::RunEvent::Exit => activity::stop(app),
+            // Al salir, se guarda la actividad externa en curso y la captura guarda el tramo abierto.
+            tauri::RunEvent::Exit => {
+                if app.state::<external::ExternalState>().get().is_some() {
+                    let _ = external::finish(app);
+                }
+                activity::stop(app);
+            }
             _ => {}
         });
 }

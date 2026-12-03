@@ -29,11 +29,21 @@ export const commands = {
 	pendingIdle: (options?: InvokeOptions) => __TAURI_INVOKE<IdleAsk | null>("pending_idle", undefined, options),
 	/**  Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`. */
 	resolveIdle: (choice: IdleChoice, clientId: string | null, processId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_idle", { choice, clientId, processId }, options),
+	/**  La reunión, llamada o visita en curso, si hay. */
+	currentExternal: (options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow | null>("current_external", undefined, options),
+	/**
+	 *  Empieza una reunión, llamada o visita de autoridad con el cliente y proceso elegidos.
+	 *  Pausa la captura hasta terminarla.
+	 */
+	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow>("start_external", { kind, clientId, clientName, processId }, options),
+	/**  Termina la actividad en curso: la guarda y reanuda la captura. */
+	finishExternal: (options?: InvokeOptions) => __TAURI_INVOKE<null>("finish_external", undefined, options),
 };
 
 /** Events */
 export const events = {
 	activityNow: makeEvent<ActivityNow_Serialize, ActivityNow_Deserialize>("activity-now"),
+	externalChanged: makeEvent<ExternalChanged_Serialize, ExternalChanged_Deserialize>("external-changed"),
 	idleAsked: makeEvent<IdleAsked_Serialize, IdleAsked_Deserialize>("idle-asked"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
 	sessionChanged: makeEvent<SessionChanged_Serialize, SessionChanged_Deserialize>("session-changed"),
@@ -77,6 +87,30 @@ export type Catalog = {
 export type CatalogItem = {
 	id: string,
 	name: string,
+};
+
+/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+export type ExternalChanged = ExternalChanged_Serialize | ExternalChanged_Deserialize;
+
+/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+export type ExternalChanged_Deserialize = {
+	running?: ExternalNow | null,
+};
+
+/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+export type ExternalChanged_Serialize = {
+	running: ExternalNow | null,
+};
+
+/**  Qué botón se usó. */
+export type ExternalKind = "meeting" | "call" | "authority";
+
+/**  La actividad fuera de la computadora en curso, como la muestra el panel. */
+export type ExternalNow = {
+	kind: ExternalKind,
+	client_name: string,
+	/**  Desde cuándo, en milisegundos desde 1970 (UTC). */
+	started_ms: number | null,
 };
 
 /**  El tiempo inactivo por el que pregunta el panel, en milisegundos desde 1970 (UTC). */
