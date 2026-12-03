@@ -37,7 +37,7 @@ export default function Sidebar() {
       )}
     >
       <div className="flex h-10 items-center gap-2 px-1">
-        <Aura size={36} />
+        <Aura size={40} />
         <span className="font-medium text-base">TimeTracker</span>
       </div>
 

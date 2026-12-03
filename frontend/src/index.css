@@ -41,6 +41,13 @@
     accent-color: var(--color-accent);
   }
 
+  /* El autocompletado del navegador no cambia el fondo de los campos. */
+  input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 100px var(--color-raised) inset;
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+  }
+
   ::selection {
     background: #e2c88f40;
   }
