@@ -22,6 +22,7 @@ tauri = { workspace = true, features = ["tray-icon"] }
 tauri-specta = { workspace = true, features = ["derive", "typescript"] }
 specta.workspace = true
 specta-typescript.workspace = true
+tauri-plugin-single-instance.workspace = true
 rusqlite.workspace = true
 tokio.workspace = true
 reqwest.workspace = true

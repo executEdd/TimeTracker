@@ -37,8 +37,46 @@
         --k:var(--aura-speed,1);line-height:0;vertical-align:middle}
   :host([hidden]){display:none}
   svg{width:100%;height:100%;overflow:visible}
-  .enter{animation:crIn .28s ease-out}
-  @keyframes crIn{from{transform:scale(.92);opacity:.35}to{transform:scale(1);opacity:1}}
+  #box{position:relative}
+  .layer{position:absolute;inset:0;transition:opacity calc(.45s*var(--k)) cubic-bezier(.4,0,.2,1)}
+  .layer.in,.layer.out{opacity:0}
+  .out .eyes{animation:crEyesOut calc(.18s*var(--k)) ease-in forwards}
+  @keyframes crEyesOut{to{transform:scaleY(.1)}}
+  .fresh .eyes{animation:crEyesIn calc(.4s*var(--k)) cubic-bezier(.2,.8,.2,1) calc(.14s*var(--k)) both}
+  @keyframes crEyesIn{from{transform:scaleY(.1)}to{transform:scaleY(1)}}
+  /* Transiciones con sentido entre estados. La clase t-* va en las dos capas (la que sale y la
+     que entra), así el cuerpo se mueve igual en ambas mientras se funden. */
+  .tr{transform-origin:100px 160px}
+  /* Despertar: se estira y abre los ojos de a poco, con un parpadeo a medias. */
+  .layer.t-wake{transition-duration:calc(.8s*var(--k))}
+  .t-wake .tr{animation:crWake calc(1s*var(--k)) cubic-bezier(.3,.7,.3,1)}
+  @keyframes crWake{0%{transform:translateY(5px) scale(1.04,.94)}45%{transform:translateY(-4px) scale(.97,1.05)}100%{transform:none}}
+  .fresh.t-wake .eyes{animation:crEyesWake calc(1.1s*var(--k)) ease-out both}
+  @keyframes crEyesWake{0%{transform:scaleY(.1)}30%{transform:scaleY(.55)}45%{transform:scaleY(.15)}100%{transform:scaleY(1)}}
+  /* Dormirse: los ojos caen despacio y el cuerpo se asienta. */
+  .layer.t-sleep{transition-duration:calc(.9s*var(--k));transition-delay:calc(.25s*var(--k))}
+  .t-sleep .tr{animation:crSettle calc(1.3s*var(--k)) ease-in-out}
+  @keyframes crSettle{40%{transform:translateY(5px) scale(1.03,.96)}100%{transform:none}}
+  .out.t-sleep .eyes{animation:crEyesOut calc(.8s*var(--k)) ease-in forwards}
+  .fresh.t-sleep .eyes{animation:none}
+  /* Sobresalto (alerta): da un respingo y abre los ojos de golpe. */
+  .layer.t-startle{transition-duration:calc(.15s*var(--k))}
+  .t-startle .tr{animation:crStartle calc(.4s*var(--k)) cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes crStartle{30%{transform:translateY(-7px) scale(1.08)}100%{transform:none}}
+  .fresh.t-startle .eyes,.out.t-startle .eyes{animation:none}
+  /* Calmarse (sale de la alerta): suelta el aire. */
+  .layer.t-calm{transition-duration:calc(.6s*var(--k))}
+  .t-calm .tr{animation:crCalm calc(.9s*var(--k)) ease-out}
+  @keyframes crCalm{35%{transform:translateY(3px) scale(1.04,.97)}100%{transform:none}}
+  /* Antes de celebrar: se agacha para tomar impulso. */
+  .t-crouch .tr{animation:crCrouch calc(.35s*var(--k)) ease-in-out}
+  @keyframes crCrouch{60%{transform:translateY(4px) scale(1.07,.92)}100%{transform:none}}
+  /* Pensar: levanta la mirada. */
+  .t-lookup .tr{animation:crLookUp calc(.6s*var(--k)) ease-out}
+  @keyframes crLookUp{40%{transform:translateY(-3px) rotate(-4deg)}100%{transform:none}}
+  /* Escuchar: se inclina hacia ti. */
+  .t-lean .tr{animation:crLean calc(.5s*var(--k)) ease-out}
+  @keyframes crLean{45%{transform:scale(1.05)}100%{transform:none}}
   .fb{transform-box:fill-box;transform-origin:center}
   .float{animation:crFloat calc(4s*var(--k)) ease-in-out infinite}
   @keyframes crFloat{50%{transform:translateY(-7px)}}
@@ -77,7 +115,7 @@
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   `;
 
-  function render(state, id, glass, floorShadow) {
+  function render(state, id, glass, floorShadow, first) {
     const amber = state === 'alert';
     const coreA = amber ? '#FFD38A' : C.gold2, coreB = amber ? '#E08A2E' : C.gold;
     const coreCls = 'core fb' + ({ think: ' fast', talk: ' fast', alert: ' fast', sleep: ' slow' }[state] || '');
@@ -109,12 +147,13 @@
     if (state === 'sleep') front = [0, 1.2, 2.4].map((d, i) => `<text x="140" y="60" font-family="Cormorant Garamond,Georgia,serif" font-weight="600" font-size="${14 + i * 4}" fill="${C.gold2}" class="z" style="animation-delay:calc(${d}s*var(--k))">z</text>`).join('');
     if (state === 'hello') front = `<g class="wave"><path d="${star(155, 74, 1.2)}" fill="${C.gold2}"/></g><path d="M93 118 Q100 125 107 118" fill="none" stroke="${C.gold2}" stroke-width="2.6" stroke-linecap="round"/>`;
 
-    const wrap = state === 'happy' ? 'jump' : state === 'alert' ? 'shake' : state === 'hello' ? 'hello fb' : 'float';
+    // El crecimiento de 'hello' solo al aparecer por primera vez; después saluda flotando.
+    const wrap = state === 'happy' ? 'jump' : state === 'alert' ? 'shake' : state === 'hello' && first ? 'hello fb' : 'float';
     const glassStops = glass === 'solid'
       ? `<stop offset="0" stop-color="#5A78A3"/><stop offset=".6" stop-color="#22365A"/><stop offset="1" stop-color="#0F1B2D"/>`
       : `<stop offset="0" stop-color="#9FB6D6" stop-opacity=".55"/><stop offset=".7" stop-color="#2A4266" stop-opacity=".55"/><stop offset="1" stop-color="#0F1B2D" stop-opacity=".88"/>`;
 
-    return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="enter" role="img" aria-label="Asistente Aura: ${state}">
+    return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Asistente Aura: ${state}">
       <defs>
         <radialGradient id="${id}g" cx="40%" cy="30%" r="80%">${glassStops}</radialGradient>
         <radialGradient id="${id}c"><stop offset="0" stop-color="${coreA}"/><stop offset=".5" stop-color="${coreB}" stop-opacity=".7"/><stop offset="1" stop-color="${coreB}" stop-opacity="0"/></radialGradient>
@@ -122,7 +161,7 @@
         <clipPath id="${id}k"><circle cx="100" cy="100" r="60"/></clipPath>
       </defs>
       ${floorShadow ? `<ellipse cx="100" cy="186" rx="38" ry="5" fill="#000" opacity=".22"/>` : ''}
-      <g class="${wrap}">
+      <g class="tr"><g class="${wrap}">
         ${behind}
         <circle cx="100" cy="100" r="40" fill="url(#${id}c)" class="${coreCls}"/>
         ${glass === 'solid' ? '' : inside}
@@ -131,10 +170,23 @@
         <g clip-path="url(#${id}k)"><g transform="rotate(25 100 100)"><rect x="70" y="20" width="26" height="160" fill="url(#${id}s)" class="shine"/></g></g>
         <path d="M60 78 A44 44 0 0 1 96 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
         <circle cx="140" cy="132" r="3" fill="#fff" opacity=".5"/>
-        <g class="look">${eyes}</g>
+        <g class="look"><g class="eyes fb">${eyes}</g></g>
         ${front}
-      </g>
+      </g></g>
     </svg>`;
+  }
+
+  // Qué movimiento une dos estados. Sin uno propio, solo se funden con un parpadeo.
+  function transitionFor(from, to) {
+    if (from === to) return null;
+    if (to === 'sleep') return 'sleep';
+    if (from === 'sleep') return 'wake';
+    if (to === 'alert') return 'startle';
+    if (from === 'alert') return 'calm';
+    if (to === 'happy') return 'crouch';
+    if (to === 'think') return 'lookup';
+    if (to === 'listen') return 'lean';
+    return null;
   }
 
   class AuraCristal extends HTMLElement {
@@ -149,6 +201,7 @@
       this._box = this._root.getElementById('box');
       this._onMove = this._onMove.bind(this);
       this._timer = null;
+      this._n = 0;
     }
 
     connectedCallback() { this._applyVars(); this._draw(); this._syncFollow(); }
@@ -187,9 +240,40 @@
       set('--aura-size', 'size'); set('--aura-bg', 'background'); set('--aura-radius', 'radius'); set('--aura-speed', 'speed');
     }
 
+    // Cada estado se dibuja en una capa nueva que se funde sobre la anterior: los ojos de la
+    // anterior se cierran y los nuevos se abren, como un parpadeo hacia la nueva expresión.
     _draw() {
-      this._box.innerHTML = render(this.state, this._id, this.getAttribute('glass') === 'solid' ? 'solid' : 'clear', !this.hasAttribute('no-shadow'));
-      this._look = this._box.querySelector('.look');
+      const prev = this._layer;
+      const k = parseFloat(this.getAttribute('speed')) || 1;
+      const layer = document.createElement('div');
+      layer.className = 'layer';
+      // Ids únicos por capa: dos capas con el mismo id de degradado se pisarían los colores.
+      layer.innerHTML = render(this.state, this._id + '_' + (++this._n), this.getAttribute('glass') === 'solid' ? 'solid' : 'clear', !this.hasAttribute('no-shadow'), !prev);
+      // La flotación y el brillo siguen en la misma fase, así el cuerpo no salta al cambiar.
+      const now = performance.now();
+      const float = layer.querySelector('.float'), shine = layer.querySelector('.shine');
+      if (float) float.style.animationDelay = `-${now % (4000 * k)}ms`;
+      if (shine) shine.style.animationDelay = `-${now % (6000 * k)}ms`;
+      const look = layer.querySelector('.look');
+      const from = this._shown, to = this.state;
+      this._shown = to;
+      if (prev) {
+        const t = transitionFor(from, to);
+        prev.className = 'layer';
+        if (t) { layer.classList.add('t-' + t); prev.classList.add('t-' + t); }
+        const gaze = this._look && this._look.getAttribute('transform');
+        if (gaze && ['idle', 'listen'].includes(this.state)) look.setAttribute('transform', gaze);
+        this._box.querySelectorAll('.layer.out').forEach(l => l.remove());
+        layer.classList.add('in', 'fresh');
+        this._box.appendChild(layer);
+        prev.classList.remove('fresh');
+        prev.classList.add('out');
+        layer.getBoundingClientRect();
+        layer.classList.remove('in');
+        setTimeout(() => prev.remove(), 1200 * k);
+      } else this._box.appendChild(layer);
+      this._layer = layer;
+      this._look = look;
     }
 
     _syncFollow() {
