@@ -140,7 +140,8 @@ function BlockRow({
               value={block.process_id}
               disabled={locked}
               onChange={(e) => onPatch(block.id, { process_id: e.target.value })}
-              className="w-full rounded border bg-white px-2 py-1 text-sm"
+              title={block.process_name}
+              className="w-full min-w-60 rounded border bg-white px-2 py-1 text-sm"
             >
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
