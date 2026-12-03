@@ -56,6 +56,11 @@ impl CurrentActivity {
 }
 
 /// Arranca el ciclo en su propio hilo.
+///
+/// TODO(D2.8): al recibir `GET /catalog/clients`, llamar `capture::set_client_folders` con los
+/// `folder_paths` de todos los clientes, en un hilo aparte (en una unidad de red puede tardar),
+/// y repetirlo cada 10 min. Sin eso, `file_path` sale vacío salvo en archivos abiertos en el
+/// navegador (`file:///…`).
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
     app.manage(CurrentActivity::default());
     let app = app.clone();

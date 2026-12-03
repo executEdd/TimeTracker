@@ -2,10 +2,11 @@
 //! Nunca capturas de pantalla, teclas ni contenido de las ventanas.
 
 mod browser;
-mod file_path;
+pub mod file_path;
 #[cfg(windows)]
 mod window;
 
+pub use file_path::set_client_folders;
 use timetracker_common::event::WindowInfo;
 
 /// La ventana activa ahora. `None` si no hay ventana, si no se pudo leer, si su título está
@@ -17,18 +18,19 @@ pub fn sample() -> Option<WindowInfo> {
         if fg.pid == std::process::id() || fg.title.trim().is_empty() {
             return None;
         }
-        let (url, tab_title) = if browser::is_browser(&fg.process_name) {
-            (
-                cached_url(fg.hwnd, &fg.title),
-                Some(browser::tab_title(&fg.title)),
-            )
+        let (url, tab_title, file_path) = if browser::is_browser(&fg.process_name) {
+            let url = cached_url(fg.hwnd, &fg.title);
+            // Un PDF abierto en el navegador trae su ruta en la URL (file:///…).
+            let file_path = url.as_deref().and_then(file_path::from_file_url);
+            (url, Some(browser::tab_title(&fg.title)), file_path)
         } else {
-            (None, None)
+            let file_path = file_path::resolve(&fg.process_name, &fg.title);
+            (None, None, file_path)
         };
         Some(WindowInfo {
             process_name: fg.process_name,
             window_title: Some(fg.title),
-            file_path: None,
+            file_path,
             url,
             tab_title,
         })
