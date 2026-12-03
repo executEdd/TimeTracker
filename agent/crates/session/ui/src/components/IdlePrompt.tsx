@@ -38,9 +38,7 @@ export default function IdlePrompt() {
       <aura-cristal state="alert" size="80px" no-shadow="" />
       <div className="min-w-0 flex-1">
         <p className="font-medium text-base">¿Sigues ahí?</p>
-        <p className="mt-0.5 text-ink-3 text-xs">
-          Sin actividad hace {IDLE_MINUTES} minutos
-        </p>
+        <p className="mt-0.5 text-ink-3 text-xs">Sin actividad hace {IDLE_MINUTES} minutos</p>
         <button
           type="button"
           onMouseDown={noFocusOnClick}
