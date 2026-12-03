@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info:
+  title: TimeTracker API
+  version: 0.1.0
+  description: Contrato entre el agente, el frontend y el backend. Los tipos del frontend se generan de aquí (pnpm gen:api).
+
+servers:
+  - url: http://localhost:3000
+
+security:
+  - bearerAuth: []
+
+paths:
+  /ingest/events:
+    post:
+      summary: Recibe un lote de eventos del agente
+      description: Idempotente. Un event_id ya recibido se ignora.
+      operationId: ingestEvents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestBatch"
+      responses:
+        "200":
+          description: Lote procesado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IngestResult"
+        "401":
+          description: Token del agente inválido
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ActivityEvent:
+      $ref: "./events.schema.json"
+
+    IngestBatch:
+      type: object
+      required: [batch_id, events]
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityEvent"
+
+    IngestResult:
+      type: object
+      required: [accepted, duplicates]
+      properties:
+        accepted:
+          type: integer
+        duplicates:
+          type: integer

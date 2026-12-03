@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/common", "crates/service", "crates/session/src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+timetracker-common = { path = "crates/common" }
+
+# Windows
+windows-service = "0.8.1"
+windows = "0.101.0"
+
+# App por sesión
+tauri = "2.13.0"
+tauri-build = "2.8.0"
+tauri-specta = "=2.0.0-rc.29"
+specta = "=2.0.0-rc.28"          # la versión que exige tauri-specta rc.29
+specta-typescript = "0.0.15"
+
+# Base local cifrada
+rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl"] }
+
+# Async, HTTP, JSON
+tokio = { version = "1.54.1", features = ["full"] }
+reqwest = { version = "0.13.5", features = ["json"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+
+# Utilidades
+uuid = { version = "1.29.3", features = ["v4", "serde"] }
+chrono = { version = "0.4.45", features = ["serde"] }
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

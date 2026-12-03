@@ -1,0 +1,12 @@
+// Esquema de datos. La URL de conexión está en prisma.config.ts.
+// Los modelos (usuarios, clientes, actividades, eventos, bloques…) se agregan por etapas.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}

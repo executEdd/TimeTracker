@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MSI per-machine del agente TimeTracker (Scope="perMachine" equivale a ALLUSERS=1).
+  Instala el servicio (SYSTEM) y la app de sesión. Sintaxis WiX v4 o posterior.
+
+  Compilar:
+    wix build installer.wxs -arch x64 -d BinDir=..\..\target\release -o TimeTracker.msi
+
+  Pendiente: runtime de WebView2, icono, firma Authenticode.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="TimeTracker Agent"
+           Manufacturer="TimeTracker"
+           Version="0.1.0"
+           UpgradeCode="1FD820BA-41CF-4CDE-94DA-B2BF5D152CFD"
+           Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="Ya está instalada una versión más reciente de TimeTracker." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="TimeTracker">
+
+        <Component Id="ServiceExe">
+          <File Source="$(var.BinDir)\timetracker-service.exe" KeyPath="yes" />
+          <ServiceInstall Name="TimeTrackerService"
+                          DisplayName="TimeTracker"
+                          Description="Lanza y vigila el agente de TimeTracker en cada sesión de usuario."
+                          Type="ownProcess"
+                          Start="auto"
+                          ErrorControl="normal"
+                          Account="LocalSystem" />
+          <ServiceControl Id="ServiceControl"
+                          Name="TimeTrackerService"
+                          Start="install"
+                          Stop="both"
+                          Remove="uninstall"
+                          Wait="yes" />
+        </Component>
+
+        <Component Id="SessionExe">
+          <File Source="$(var.BinDir)\timetracker-session.exe" KeyPath="yes" />
+        </Component>
+
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentRef Id="ServiceExe" />
+      <ComponentRef Id="SessionExe" />
+    </Feature>
+  </Package>
+</Wix>

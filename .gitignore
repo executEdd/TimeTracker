@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Rust
+agent/target/
+agent/crates/session/src-tauri/gen/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Generados
+backend/src/generated/
+*.tsbuildinfo

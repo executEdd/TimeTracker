@@ -1,0 +1,10 @@
+packages:
+  - backend
+  - frontend
+  - agent/crates/session/ui
+allowBuilds:
+  '@parcel/watcher': true
+  '@prisma/engines': true
+  '@scarf/scarf': false
+  esbuild: true
+  prisma: true

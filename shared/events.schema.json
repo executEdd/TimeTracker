@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "title": "ActivityEvent",
+  "$comment": "Borrador inicial del contrato. El tipo en Rust vive en agent/crates/common/src/event.rs y debe coincidir.",
+  "description": "Tramo continuo de una misma actividad, enviado por el agente al backend. Inicio y fin siempre en UTC.",
+  "type": "object",
+  "required": ["event_id", "kind", "started_at", "ended_at"],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Lo genera el agente. Es la clave de idempotencia en POST /ingest/events."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["window", "idle", "external", "manual"]
+    },
+    "started_at": { "$ref": "#/$defs/utcDateTime" },
+    "ended_at": { "$ref": "#/$defs/utcDateTime" },
+    "window": { "$ref": "#/$defs/WindowInfo" },
+    "external_type": {
+      "type": "string",
+      "enum": ["call", "meeting", "authority", "out_of_office"],
+      "description": "Llamada, reunión, autoridad o salida."
+    },
+    "note": { "type": "string" }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "window" } } }, "then": { "required": ["window"] } },
+    { "if": { "properties": { "kind": { "const": "external" } } }, "then": { "required": ["external_type"] } }
+  ],
+  "$defs": {
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$",
+      "description": "RFC 3339 en UTC (termina en Z)."
+    },
+    "WindowInfo": {
+      "type": "object",
+      "required": ["process_name"],
+      "properties": {
+        "process_name": { "type": "string", "description": "Ejecutable de la ventana activa, p. ej. EXCEL.EXE" },
+        "window_title": { "type": "string" },
+        "file_path": { "type": "string", "description": "Ruta del archivo abierto, si se pudo obtener." },
+        "url": { "type": "string", "description": "URL de la pestaña activa, solo en navegadores." },
+        "tab_title": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "time-tracker",
+  "private": true,
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "gen:api": "openapi-typescript shared/api.openapi.yaml -o frontend/src/api/schema.d.ts",
+    "dev:backend": "pnpm --filter backend start:dev",
+    "dev:frontend": "pnpm --filter frontend dev",
+    "dev:agent": "pnpm --filter session-ui tauri dev",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "~6.0.3"
+  }
+}

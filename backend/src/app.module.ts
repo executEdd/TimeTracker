@@ -1,0 +1,34 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module';
+import { BlocksModule } from './blocks/blocks.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { ClassificationModule } from './classification/classification.module';
+import { CommonModule } from './common/common.module';
+import configuration from './config/configuration';
+import { ConsolidationModule } from './consolidation/consolidation.module';
+import { IngestModule } from './ingest/ingest.module';
+import { LearningModule } from './learning/learning.module';
+import { PlatformAdapterModule } from './platform-adapter/platform-adapter.module';
+import { ReconciliationModule } from './reconciliation/reconciliation.module';
+import { ReportsModule } from './reports/reports.module';
+import { ReprocessingModule } from './reprocessing/reprocessing.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
+    CommonModule,
+    AuthModule,
+    IngestModule,
+    CatalogModule,
+    ClassificationModule,
+    ConsolidationModule,
+    BlocksModule,
+    ReconciliationModule,
+    ReprocessingModule,
+    LearningModule,
+    ReportsModule,
+    PlatformAdapterModule,
+  ],
+})
+export class AppModule {}

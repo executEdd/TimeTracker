@@ -1,0 +1,26 @@
+# Solo desarrollo: Postgres local + Mailpit.
+# En producción la base es PostgreSQL administrado en Supabase.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: timetracker
+      POSTGRES_PASSWORD: timetracker
+      POSTGRES_DB: timetracker
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U timetracker"]
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Interfaz web
+
+volumes:
+  pgdata:
