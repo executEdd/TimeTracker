@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Qué es
 
-Registro automático del tiempo de trabajo en servidores Windows con Escritorio Remoto (RDS). Un agente por sesión de usuario captura la actividad; el backend la clasifica por cliente y actividad; cada usuario revisa y confirma su día en el frontend. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
+Registro automático del tiempo de trabajo para un despacho contable, en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión captura qué programa, archivo y página usa cada contador; el backend detecta el **cliente** y el **proceso** (Nóminas, Impuestos…) y los consolida en bloques; cada contador revisa y confirma su día en el frontend, y los reportes muestran **la rentabilidad por cliente**. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
 
-El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS.
+El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS. También quedan fuera del alcance el aprendizaje de correcciones, Google Calendar, Firebase y cualquier conexión al sistema del despacho (`platform-adapter` se queda con el mock). El chatbot de Telegram, si se hace, va al final.
 
 Casi todo es todavía esqueleto: `schema.prisma` no tiene modelos, los módulos de Nest están vacíos, `AgentTokenGuard` rechaza todo y la mayoría de los módulos Rust tienen una línea. `docs/arquitectura.md` describe el diseño objetivo.
 
@@ -47,15 +47,47 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-Los tests de Rust corren en Linux; el código `cfg(windows)` del servicio se puede revisar con `cargo clippy --target x86_64-pc-windows-msvc -p timetracker-service` (la app de sesión no, porque compila C para Windows).
+Los tests de Rust corren en Linux; el código `cfg(windows)` de la app de sesión solo se comprueba en la CI de Windows.
 
 ## Arquitectura
 
-- **`agent/crates/service`**: servicio de Windows que corre como SYSTEM en la sesión 0. Atiende los cambios de sesión (WTS) y lanza y vigila un `timetracker-session.exe` por cada usuario conectado por RDP.
-- **`agent/crates/session`**: app Tauri por usuario, con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas de aviso se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`tray`, `idle`, `external`, `manual` en `ui/src/App.tsx`). Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite cifrado con SQLCipher, llave protegida con DPAPI) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `idle/` pregunta qué hacer con el tiempo inactivo.
+- **`agent/crates/service`**: servicio de Windows **pospuesto** y fuera del workspace (decisión 005). No lo uses ni lo actualices; al agente de sesión lo abre una tarea programada "Al iniciar sesión".
+- **`agent/crates/session`**: app Tauri, una instancia por sesión (`tauri-plugin-single-instance`), con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas de aviso se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`tray`, `idle`, `external`, `manual` en `ui/src/App.tsx`). Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite normal; el payload de cada evento va cifrado con DPAPI de usuario, decisión 006) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `idle/` pregunta qué hacer con el tiempo inactivo.
 - **`agent/crates/common`**: tipos compartidos por los dos binarios (`ActivityEvent`, `AgentConfig`, logging).
 - **`backend`** (NestJS + Prisma): un módulo por etapa del flujo: `ingest` → `classification` (reglas por ruta de carpeta, encabezado del software, alias y cercanía temporal) → `consolidation` (un bloque por usuario + fecha + cliente + actividad) → `reconciliation` (revisión del usuario) → `reports` y `platform-adapter` (envío a la plataforma del cliente). Prisma 7 usa el generador `prisma-client` con salida en `src/generated/prisma` (CJS) y el adaptador `@prisma/adapter-pg`. La app usa `DATABASE_URL` (pooler de Supabase, puerto 6543) y las migraciones usan `DIRECT_URL` (ver `prisma.config.ts`).
 - **`frontend`** (React + Vite + React Router): las secciones están en `src/pages/index.ts`, que alimenta tanto las rutas (`src/routes.tsx`) como el menú. Las llamadas a la API pasan por el cliente `api` de `src/api/client.ts` (openapi-fetch, tipado con el contrato).
+
+## Decisiones del sistema
+
+- **Plataforma propia en Supabase** con login propio: JWT del backend (`passport-jwt`, `bcryptjs`). Roles: `OPERATOR`, `SUPERVISOR`, `ADMIN`, `SUPERUSER`.
+- **Clasificación por reglas**, en este orden: ruta de carpeta → encabezado de Aspel o del portal (empresa o RFC) → alias como palabra completa → herencia temporal (±5 min, para WhatsApp y correo). La IA solo **sugiere** en los bloques "Sin clasificar" y recibe únicamente títulos y ejecutables.
+- **Consolidación:** un bloque por [usuario + día local `America/Mexico_City` + cliente + proceso]. Los bloques `CONFIRMED` nunca se recalculan.
+
+## Reglas obligatorias
+
+**Privacidad (la exige el despacho):** sin capturas de pantalla, sin hooks de teclado y sin leer el contenido de celdas, mensajes ni formularios. Solo proceso, título, ruta y URL.
+
+**Multiusuario en RDS** (el agente se prueba en un PC, pero corre con varios usuarios a la vez):
+1. Datos del usuario solo en `%LOCALAPPDATA%\TimeTracker\` (`agent.db`, `token.bin`, `config.json`).
+2. Una instancia por **sesión** (`tauri-plugin-single-instance`); nunca un mutex `Global\`.
+3. La URL del backend sale de `AgentConfig.api_base_url`; nunca `localhost` fijo.
+4. Sin permisos de administrador. DPAPI de usuario, no de máquina.
+5. Sesión bloqueada o desconectada = inactividad.
+
+**Nunca commitear** `.env`, cadenas de conexión de Supabase, tokens ni archivos `~$*`.
+
+**Antes de dar una tarea por terminada:** compila, pasan las pruebas de lo que tocaste y se cumple su criterio de éxito.
+
+## Datos de demo
+
+Clientes: **BS Ecológico** (alias `BS`, carpeta `Z:\Clientes\BS_ECOLOGICO`, Aspel `Empresa 04`), **Planeta**, **Renacido**, **Luis Fernández**, **Verónica Téllez**. Procesos: Nóminas, Impuestos, Facturación, Envío de información, Defensa fiscal, Reunión, Llamada, Visita de autoridad. Usuarios: `admin`, `contador1`, `contador2` (contraseña `demo123`). Las tarifas y los costos están puestos para que **un cliente salga con pérdida**.
+
+Casos que deben pasar (spec §3 y §4):
+- `Z:\Clientes\BS_ECOLOGICO\...` → BS Ecológico (regla de ruta).
+- `Aspel NOI 11.0 - Empresa 04 - BS ECOLOGICO SA DE CV` → BS Ecológico · Nóminas (regla de encabezado).
+- `Prenomina_BS.xlsx` → BS Ecológico · Nóminas (regla de alias); "OBSERVACIONES" **no** hace match con `BS`.
+- Caso A: 30 + 35 min de Nóminas de A y 20 min de Facturación de B → 2 bloques (1:05 y 0:20).
+- Caso B: 45 min de Nóminas de A y 50 min de Impuestos de A → 2 bloques del mismo cliente.
 
 ## Contratos entre componentes
 
