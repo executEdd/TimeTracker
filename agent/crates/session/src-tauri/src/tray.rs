@@ -3,7 +3,9 @@
 //! Clic izquierdo en el ícono: abre el panel junto al reloj (solo Windows; en Linux el clic
 //! no llega y se usa "Abrir" del menú). Clic derecho: Abrir, Pausar, Salir.
 
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -21,6 +23,13 @@ const PANEL_WIDTH: f64 = 320.0;
 const PANEL_HEIGHT: f64 = 440.0;
 /// Separación entre el panel y el borde de la pantalla o el ícono, en píxeles lógicos.
 const MARGIN: f64 = 12.0;
+/// Justo después de mostrar el panel, WebView2 puede quitarle el foco un instante. Una pérdida
+/// de foco dentro de este margen no es del usuario y no oculta el panel.
+#[cfg_attr(not(windows), allow(dead_code))]
+const FOCUS_GRACE: Duration = Duration::from_millis(500);
+
+/// Cuándo se mostró el panel por última vez (para `FOCUS_GRACE`).
+static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Si la captura está en pausa. La respetan el ciclo principal (D2.3) y la UI.
 #[derive(Default)]
@@ -87,6 +96,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+
+    // El panel se crea oculto desde el arranque, para que su página ya esté cargada en el primer
+    // clic. Si se creara en ese momento, se vería un recuadro blanco y se cerraría solo.
+    if let Err(e) = build_panel(app) {
+        tracing::warn!("no se pudo preparar el panel; se creará al abrirlo: {e}");
+    }
     Ok(())
 }
 
@@ -106,9 +121,19 @@ fn try_show_panel(app: &AppHandle, rect: Option<Rect>) -> tauri::Result<()> {
     if let Some(position) = panel_position(&window, rect)? {
         window.set_position(position)?;
     }
+    *SHOWN_AT.lock().unwrap_or_else(|p| p.into_inner()) = Some(Instant::now());
     window.show()?;
     window.set_focus()?;
     Ok(())
+}
+
+/// Si el panel se acaba de mostrar (dentro de `FOCUS_GRACE`).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn just_shown() -> bool {
+    SHOWN_AT
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .is_some_and(|at| at.elapsed() < FOCUS_GRACE)
 }
 
 fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
@@ -132,7 +157,9 @@ fn build_panel(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let panel = window.clone();
     #[cfg(windows)]
     window.on_window_event(move |event| {
-        if let WindowEvent::Focused(false) = event {
+        if let WindowEvent::Focused(false) = event
+            && !just_shown()
+        {
             let _ = panel.hide();
         }
     });
