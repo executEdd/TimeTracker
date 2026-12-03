@@ -37,11 +37,16 @@ fn main() {
             let sample = capture::sample();
             if sample != last_sample {
                 match &sample {
-                    Some(w) => println!(
-                        "{} | {}",
-                        w.process_name,
-                        w.window_title.as_deref().unwrap_or("")
-                    ),
+                    Some(w) => {
+                        println!(
+                            "{} | {}",
+                            w.process_name,
+                            w.window_title.as_deref().unwrap_or("")
+                        );
+                        if let Some(url) = &w.url {
+                            println!("    url: {url}");
+                        }
+                    }
                     None => println!("(sin ventana)"),
                 }
                 last_sample = sample.clone();

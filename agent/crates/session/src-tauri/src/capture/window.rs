@@ -11,7 +11,6 @@ use windows::core::PWSTR;
 
 /// La ventana en primer plano. `hwnd` queda para las capturas que lo necesitan (URL del navegador).
 pub(crate) struct Foreground {
-    #[allow(dead_code)] // lo usará browser.rs (D1.5)
     pub hwnd: HWND,
     pub pid: u32,
     pub process_name: String,
