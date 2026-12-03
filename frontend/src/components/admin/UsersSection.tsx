@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import type { NewUserInput, UserRow } from '../../api/provisional';
 import { getSession, type Role } from '../../auth/session';
 import GlassTable from '../GlassTable';
-import { PILL } from '../glass';
+import { PILL, PILL_BUTTON } from '../glass';
 
 export const ROLE_LABELS: Record<Role, string> = {
   OPERATOR: 'Operador',
@@ -122,7 +122,7 @@ export default function UsersSection() {
             required
             value={draft.name}
             onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-            className="rounded border px-2 py-1"
+            className={PILL}
           />
         </Field>
         <Field label="Correo">
@@ -131,14 +131,14 @@ export default function UsersSection() {
             required
             value={draft.email}
             onChange={(e) => setDraft({ ...draft, email: e.target.value })}
-            className="rounded border px-2 py-1"
+            className={PILL}
           />
         </Field>
         <Field label="Rol">
           <select
             value={draft.role}
             onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}
-            className="rounded border bg-white px-2 py-1"
+            className={PILL}
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
@@ -155,10 +155,10 @@ export default function UsersSection() {
             autoComplete="new-password"
             value={draft.password}
             onChange={(e) => setDraft({ ...draft, password: e.target.value })}
-            className="rounded border px-2 py-1"
+            className={PILL}
           />
         </Field>
-        <button type="submit" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+        <button type="submit" className={PILL_BUTTON}>
           + Agregar usuario
         </button>
       </form>

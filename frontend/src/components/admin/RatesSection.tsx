@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import type { Client, ClientRate, NewRateInput } from '../../api/provisional';
 import BubbleButton from '../BubbleButton';
 import GlassTable from '../GlassTable';
+import { PILL, PILL_BUTTON } from '../glass';
 import { formatMoney } from '../reports/charts';
 import { Field, messageOf } from './UsersSection';
 
@@ -110,7 +111,7 @@ export default function RatesSection() {
             required
             value={draft.client_id}
             onChange={(e) => setDraft({ ...draft, client_id: e.target.value })}
-            className="rounded border bg-white px-2 py-1"
+            className={PILL}
           >
             <option value="">Elige…</option>
             {clients.map((c) => (
@@ -128,7 +129,7 @@ export default function RatesSection() {
             step={1}
             value={draft.hourly_rate || ''}
             onChange={(e) => setDraft({ ...draft, hourly_rate: Number(e.target.value) })}
-            className="w-28 rounded border px-2 py-1 text-right"
+            className={`w-28 text-right ${PILL}`}
           />
         </Field>
         <Field label="Desde">
@@ -137,7 +138,7 @@ export default function RatesSection() {
             required
             value={draft.valid_from}
             onChange={(e) => setDraft({ ...draft, valid_from: e.target.value })}
-            className="rounded border px-2 py-1"
+            className={PILL}
           />
         </Field>
         <Field label="Hasta (opcional)">
@@ -145,10 +146,10 @@ export default function RatesSection() {
             type="date"
             value={draft.valid_to ?? ''}
             onChange={(e) => setDraft({ ...draft, valid_to: e.target.value || null })}
-            className="rounded border px-2 py-1"
+            className={PILL}
           />
         </Field>
-        <button type="submit" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+        <button type="submit" className={PILL_BUTTON}>
           + Agregar tarifa
         </button>
       </form>
