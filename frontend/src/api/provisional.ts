@@ -36,6 +36,10 @@ export interface Settings {
   workday_hours: number;
 }
 
+// Catálogo: alta (POST) y cambios (PATCH) de clientes y procesos con sus reglas de clasificación.
+export type ClientInput = Omit<Client, 'id'>;
+export type ProcessInput = Omit<Process, 'id'>;
+
 // Usuarios con su costo por hora (solo Administrador y Superusuario): /users.
 export interface UserRow extends SessionUser {
   active: boolean;
@@ -230,10 +234,18 @@ export interface provisionalPaths {
     get: Operation<never, never, Settings>;
     put: OperationWithBody<never, never, Settings, Settings>;
   };
-  '/catalog/clients': Omit<PathItem, 'get'> & {
+  '/catalog/clients': Omit<PathItem, 'get' | 'post'> & {
     get: Operation<never, never, Client[]>;
+    post: OperationWithBody<never, never, ClientInput, Client>;
   };
-  '/catalog/processes': Omit<PathItem, 'get'> & {
+  '/catalog/clients/{id}': Omit<PathItem, 'patch'> & {
+    patch: OperationWithBody<never, { id: string }, Partial<ClientInput>, Client>;
+  };
+  '/catalog/processes': Omit<PathItem, 'get' | 'post'> & {
     get: Operation<never, never, Process[]>;
+    post: OperationWithBody<never, never, ProcessInput, Process>;
+  };
+  '/catalog/processes/{id}': Omit<PathItem, 'patch'> & {
+    patch: OperationWithBody<never, { id: string }, Partial<ProcessInput>, Process>;
   };
 }

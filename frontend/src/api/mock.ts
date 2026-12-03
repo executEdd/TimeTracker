@@ -17,12 +17,23 @@ export interface MockClient {
   id: string;
   name: string;
   rfc: string;
+  type: 'MORAL' | 'FISICA';
+  active: boolean;
+  responsible_user_id: string | null;
+  aliases: string[];
+  folder_paths: string[];
+  aspel_companies: string[];
 }
 
 export interface MockProcess {
   id: string;
   name: string;
   color: string;
+  executables: string[];
+  keywords: string[];
+  url_patterns: string[];
+  is_external: boolean;
+  active: boolean;
 }
 
 export interface MockBlock {
@@ -53,23 +64,85 @@ export const mockUsers: SessionUser[] = [
   { id: 'u-contador2', name: 'Contador 2', email: 'contador2@despacho.test', role: 'OPERATOR' },
 ];
 
+// Reglas de clasificación de la spec §3: carpetas, empresas de Aspel y alias por cliente;
+// ejecutables, palabras clave y URLs por proceso.
+const makeClient = (
+  id: string,
+  name: string,
+  rfc: string,
+  rules: Partial<MockClient> = {},
+): MockClient => ({
+  id,
+  name,
+  rfc,
+  type: rfc.length === 12 ? 'MORAL' : 'FISICA',
+  active: true,
+  responsible_user_id: 'u-contador1',
+  aliases: [],
+  folder_paths: [`Z:\\Clientes\\${name.toUpperCase().replace(/ /g, '_')}`],
+  aspel_companies: [],
+  ...rules,
+});
+
 export const mockClients: MockClient[] = [
-  { id: 'c-bs', name: 'BS Ecológico', rfc: 'BEC1001011A1' },
-  { id: 'c-planeta', name: 'Planeta', rfc: 'PLA1002022B2' },
-  { id: 'c-renacido', name: 'Renacido', rfc: 'REN1003033C3' },
-  { id: 'c-luis', name: 'Luis Fernández', rfc: 'FELU800101D4' },
-  { id: 'c-veronica', name: 'Verónica Téllez', rfc: 'TEVE850202E5' },
+  makeClient('c-bs', 'BS Ecológico', 'BEC1001011A1', {
+    aliases: ['BS'],
+    folder_paths: ['Z:\\Clientes\\BS_ECOLOGICO'],
+    aspel_companies: ['Empresa 04'],
+  }),
+  makeClient('c-planeta', 'Planeta', 'PLA1002022B2', { aspel_companies: ['Empresa 02'] }),
+  makeClient('c-renacido', 'Renacido', 'REN1003033C3', {
+    responsible_user_id: 'u-contador2',
+    aspel_companies: ['Empresa 07'],
+  }),
+  makeClient('c-luis', 'Luis Fernández', 'FELU800101D4', {
+    aliases: ['Luis F'],
+    folder_paths: ['Z:\\Clientes\\LUIS_FERNANDEZ'],
+  }),
+  makeClient('c-veronica', 'Verónica Téllez', 'TEVE850202E5', {
+    responsible_user_id: 'u-contador2',
+    aliases: ['Vero'],
+    folder_paths: ['Z:\\Clientes\\VERONICA_TELLEZ'],
+  }),
 ];
 
+const makeProcess = (
+  id: string,
+  name: string,
+  color: string,
+  rules: Partial<MockProcess> = {},
+): MockProcess => ({
+  id,
+  name,
+  color,
+  executables: [],
+  keywords: [],
+  url_patterns: [],
+  is_external: false,
+  active: true,
+  ...rules,
+});
+
 export const mockProcesses: MockProcess[] = [
-  { id: 'p-nominas', name: 'Nóminas', color: '#2563eb' },
-  { id: 'p-impuestos', name: 'Impuestos', color: '#dc2626' },
-  { id: 'p-facturacion', name: 'Facturación', color: '#16a34a' },
-  { id: 'p-envio', name: 'Envío de información', color: '#9333ea' },
-  { id: 'p-defensa', name: 'Defensa fiscal', color: '#ea580c' },
-  { id: 'p-reunion', name: 'Reunión', color: '#0891b2' },
-  { id: 'p-llamada', name: 'Llamada', color: '#ca8a04' },
-  { id: 'p-visita', name: 'Visita de autoridad', color: '#4b5563' },
+  makeProcess('p-nominas', 'Nóminas', '#2563eb', {
+    executables: ['NOI.exe'],
+    keywords: ['nómina', 'prenómina', 'timbrado', 'finiquito', 'aguinaldo', 'cuotas'],
+    url_patterns: ['idse', 'sua', 'infonavit'],
+  }),
+  makeProcess('p-impuestos', 'Impuestos', '#dc2626', {
+    executables: ['COI.exe'],
+    keywords: ['declaración', 'ISR', 'IVA'],
+    url_patterns: ['sat.gob.mx'],
+  }),
+  makeProcess('p-facturacion', 'Facturación', '#16a34a', {
+    executables: ['SAE.exe'],
+    keywords: ['factura', 'CFDI'],
+  }),
+  makeProcess('p-envio', 'Envío de información', '#9333ea', { keywords: ['envío', 'entrega'] }),
+  makeProcess('p-defensa', 'Defensa fiscal', '#ea580c', { keywords: ['requerimiento', 'recurso'] }),
+  makeProcess('p-reunion', 'Reunión', '#0891b2', { is_external: true }),
+  makeProcess('p-llamada', 'Llamada', '#ca8a04', { is_external: true }),
+  makeProcess('p-visita', 'Visita de autoridad', '#4b5563', { is_external: true }),
 ];
 
 type BlockSeed = Pick<MockBlock, 'measured_seconds' | 'tools'> &
