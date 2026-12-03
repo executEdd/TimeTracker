@@ -38,6 +38,10 @@ export const commands = {
 	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow>("start_external", { kind, clientId, clientName, processId }, options),
 	/**  Termina la actividad en curso: la guarda y reanuda la captura. */
 	finishExternal: (options?: InvokeOptions) => __TAURI_INVOKE<null>("finish_external", undefined, options),
+	/**  Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel). */
+	classifyNow: (options?: InvokeOptions) => __TAURI_INVOKE<Detected_Serialize | null>("classify_now", undefined, options),
+	/**  Total del día y bloques sin clasificar (el "Hoy" del panel). */
+	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 };
 
 /** Events */
@@ -61,6 +65,8 @@ export type ActivityNow_Deserialize = {
 	window_title?: string | null,
 	tab_title?: string | null,
 	url?: string | null,
+	/**  Ruta del archivo abierto, para que el backend detecte la carpeta del cliente (D2.8). */
+	file_path?: string | null,
 	/**  Desde cuándo está en esta misma ventana, en milisegundos desde 1970 (UTC). */
 	since_ms: number | null,
 };
@@ -72,6 +78,8 @@ export type ActivityNow_Serialize = {
 	window_title: string | null,
 	tab_title: string | null,
 	url: string | null,
+	/**  Ruta del archivo abierto, para que el backend detecte la carpeta del cliente (D2.8). */
+	file_path: string | null,
 	/**  Desde cuándo está en esta misma ventana, en milisegundos desde 1970 (UTC). */
 	since_ms: number | null,
 };
@@ -87,6 +95,23 @@ export type Catalog = {
 export type CatalogItem = {
 	id: string,
 	name: string,
+};
+
+/**  Cliente y proceso que el backend detecta en la ventana activa. */
+export type Detected = Detected_Serialize | Detected_Deserialize;
+
+/**  Cliente y proceso que el backend detecta en la ventana activa. */
+export type Detected_Deserialize = {
+	client_name?: string | null,
+	process_name?: string | null,
+	process_color?: string | null,
+};
+
+/**  Cliente y proceso que el backend detecta en la ventana activa. */
+export type Detected_Serialize = {
+	client_name: string | null,
+	process_name: string | null,
+	process_color: string | null,
 };
 
 /**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
@@ -181,6 +206,12 @@ export type SyncPhase =
 "failed" | 
 /**  El backend rechazó la sesión (401): hay que volver a iniciarla. */
 "expired";
+
+/**  El "Hoy" del panel. */
+export type TodaySummary = {
+	total_seconds: number,
+	unclassified_blocks: number,
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

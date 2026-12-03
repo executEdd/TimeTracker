@@ -1,0 +1,250 @@
+//! Datos reales del panel (D2.8):
+//! - "Ahora": `POST /classification/preview` con la ventana activa → cliente y proceso detectados.
+//! - "Hoy": `GET /agent/summary` → total del día y bloques sin clasificar.
+//! - Carpetas de los clientes (`GET /catalog/clients`) para la captura de rutas, cada 10 min.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use reqwest::StatusCode;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::{AppHandle, Manager};
+use timetracker_session_core::capture;
+
+use crate::activity::CurrentActivity;
+use crate::auth::{self, Auth};
+
+const TIMEOUT: Duration = Duration::from_secs(10);
+/// Cada cuánto se vuelven a leer las carpetas de los clientes.
+const FOLDERS_EVERY: Duration = Duration::from_secs(10 * 60);
+
+#[derive(Debug, PartialEq)]
+enum ApiError {
+    Unauthorized,
+    Failed(String),
+}
+
+/// Llama al backend con el token de la sesión. Con 401 cierra la sesión para pedir login.
+async fn call<T: DeserializeOwned>(
+    app: &AppHandle,
+    request: impl FnOnce(&reqwest::Client, &str) -> reqwest::RequestBuilder,
+) -> Result<T, String> {
+    let (token, base_url) = {
+        let auth = app.state::<Auth>();
+        let token = auth.token().ok_or("Sin sesión")?;
+        (token, auth.api_base_url().trim_end_matches('/').to_owned())
+    };
+    match send(request(&reqwest::Client::new(), &base_url).bearer_auth(&token)).await {
+        Ok(value) => Ok(value),
+        Err(ApiError::Unauthorized) => {
+            auth::expire(app, &token);
+            Err("La sesión venció; vuelve a iniciarla".into())
+        }
+        Err(ApiError::Failed(reason)) => {
+            tracing::debug!("panel: {reason}");
+            Err("Sin conexión con el servidor".into())
+        }
+    }
+}
+
+async fn send<T: DeserializeOwned>(request: reqwest::RequestBuilder) -> Result<T, ApiError> {
+    let response = request
+        .timeout(TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| ApiError::Failed(e.to_string()))?;
+    match response.status() {
+        status if status.is_success() => response
+            .json()
+            .await
+            .map_err(|e| ApiError::Failed(e.to_string())),
+        StatusCode::UNAUTHORIZED => Err(ApiError::Unauthorized),
+        status => Err(ApiError::Failed(format!("respondió {status}"))),
+    }
+}
+
+/// Cliente y proceso que el backend detecta en la ventana activa.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Type)]
+pub struct Detected {
+    pub client_name: Option<String>,
+    pub process_name: Option<String>,
+    pub process_color: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Named {
+    name: String,
+    #[serde(default)]
+    color: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Preview {
+    client: Option<Named>,
+    process: Option<Named>,
+}
+
+#[derive(Serialize)]
+struct PreviewWindow<'a> {
+    process_name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    window_title: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_path: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    url: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tab_title: Option<&'a str>,
+}
+
+/// Clasifica la ventana activa. `None` si no hay ventana (pausa, inactivo).
+pub async fn classify_now(app: &AppHandle) -> Result<Option<Detected>, String> {
+    let Some(now) = app.state::<CurrentActivity>().get() else {
+        return Ok(None);
+    };
+    let Some(process_name) = now.process_name.clone() else {
+        return Ok(None);
+    };
+    let body = serde_json::json!({
+        "window": PreviewWindow {
+            process_name: &process_name,
+            window_title: now.window_title.as_deref(),
+            file_path: now.file_path.as_deref(),
+            url: now.url.as_deref(),
+            tab_title: now.tab_title.as_deref(),
+        }
+    });
+    let preview: Preview = call(app, |http, base| {
+        http.post(format!("{base}/classification/preview"))
+            .json(&body)
+    })
+    .await?;
+    Ok(Some(Detected {
+        client_name: preview.client.map(|c| c.name),
+        process_color: preview.process.as_ref().and_then(|p| p.color.clone()),
+        process_name: preview.process.map(|p| p.name),
+    }))
+}
+
+/// El "Hoy" del panel.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Type)]
+pub struct TodaySummary {
+    pub total_seconds: u32,
+    pub unclassified_blocks: u32,
+}
+
+pub async fn today(app: &AppHandle) -> Result<TodaySummary, String> {
+    call(app, |http, base| http.get(format!("{base}/agent/summary"))).await
+}
+
+#[derive(Deserialize)]
+struct ClientFolders {
+    #[serde(default)]
+    folder_paths: Vec<String>,
+}
+
+/// Cada 10 min, pasa las carpetas de todos los clientes a la captura de rutas. Sin eso,
+/// `file_path` sale vacío salvo en archivos abiertos en el navegador.
+pub fn start_folder_refresh(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            if app.state::<Auth>().token().is_some() {
+                match call::<Vec<ClientFolders>>(&app, |http, base| {
+                    http.get(format!("{base}/catalog/clients"))
+                })
+                .await
+                {
+                    Ok(clients) => {
+                        let roots: Vec<PathBuf> = clients
+                            .into_iter()
+                            .flat_map(|c| c.folder_paths)
+                            .map(PathBuf::from)
+                            .collect();
+                        // En una unidad de red puede tardar: fuera del hilo de la app.
+                        let indexed = tauri::async_runtime::spawn_blocking(move || {
+                            capture::set_client_folders(&roots)
+                        })
+                        .await
+                        .unwrap_or(0);
+                        tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    }
+                    Err(e) => {
+                        tracing::warn!("no se pudieron leer las carpetas de los clientes: {e}")
+                    }
+                }
+            }
+            tokio::time::sleep(FOLDERS_EVERY).await;
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_server::fake_backend;
+
+    #[tokio::test]
+    async fn lee_el_cliente_y_el_proceso_detectados() {
+        let (url, server) = fake_backend(
+            "200 OK",
+            r##"{"client":{"id":"c1","name":"BS Ecológico"},
+                "process":{"id":"p3","code":3,"name":"NOMINA","color":"#2563eb"},
+                "classified_by":"ALIAS"}"##,
+        );
+        let preview: Preview =
+            send(reqwest::Client::new().post(format!("{url}classification/preview")))
+                .await
+                .unwrap();
+        assert_eq!(preview.client.unwrap().name, "BS Ecológico");
+        let process = preview.process.unwrap();
+        assert_eq!(process.name, "NOMINA");
+        assert_eq!(process.color.as_deref(), Some("#2563eb"));
+        assert!(
+            server
+                .join()
+                .unwrap()
+                .starts_with("POST /classification/preview")
+        );
+    }
+
+    #[tokio::test]
+    async fn sin_deteccion_llegan_nulos() {
+        let (url, server) = fake_backend(
+            "200 OK",
+            r#"{"client":null,"process":null,"classified_by":"NONE"}"#,
+        );
+        let preview: Preview = send(reqwest::Client::new().post(&url)).await.unwrap();
+        assert!(preview.client.is_none() && preview.process.is_none());
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn lee_el_resumen_del_dia() {
+        let (url, server) = fake_backend(
+            "200 OK",
+            r#"{"date":"2026-12-02","total_seconds":18720,"unclassified_blocks":3}"#,
+        );
+        let summary: TodaySummary = send(reqwest::Client::new().get(&url)).await.unwrap();
+        assert_eq!(
+            summary,
+            TodaySummary {
+                total_seconds: 18720,
+                unclassified_blocks: 3
+            }
+        );
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn con_401_avisa_que_hay_que_volver_a_entrar() {
+        let (url, server) = fake_backend("401 Unauthorized", "{}");
+        let error = send::<TodaySummary>(reqwest::Client::new().get(&url))
+            .await
+            .unwrap_err();
+        assert_eq!(error, ApiError::Unauthorized);
+        server.join().unwrap();
+    }
+}
