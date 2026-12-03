@@ -29,6 +29,7 @@ fn main() {
         .invoke_handler(specta.invoke_handler())
         .setup(move |app| {
             specta.mount_events(app);
+            auth::init(app.handle())?;
             tray::create(app.handle())?;
             activity::start(app.handle())?;
             Ok(())

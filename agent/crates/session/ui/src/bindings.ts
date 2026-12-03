@@ -17,12 +17,19 @@ export const commands = {
 	currentActivity: (options?: InvokeOptions) => __TAURI_INVOKE<ActivityNow_Serialize | null>("current_activity", undefined, options),
 	/**  Abre el panel de la bandeja (al responder el aviso "¿Sigues ahí?"). */
 	openPanel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_panel", undefined, options),
+	/**  El usuario con la sesión iniciada, o `null` si hay que pedir correo y contraseña. */
+	sessionUser: (options?: InvokeOptions) => __TAURI_INVOKE<SessionUser | null>("session_user", undefined, options),
+	/**  Inicia sesión (`POST /auth/login`) y guarda el token cifrado. */
+	login: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<SessionUser>("login", { email, password }, options),
+	/**  Cierra la sesión y borra el token guardado. */
+	logout: (options?: InvokeOptions) => __TAURI_INVOKE<void>("logout", undefined, options),
 };
 
 /** Events */
 export const events = {
 	activityNow: makeEvent<ActivityNow_Serialize, ActivityNow_Deserialize>("activity-now"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
+	sessionChanged: makeEvent<SessionChanged_Serialize, SessionChanged_Deserialize>("session-changed"),
 };
 
 /* Types */
@@ -56,6 +63,25 @@ export type ActivityState = "active" | "idle" | "locked" | "paused";
 /**  Avisa a las ventanas que la captura se pausó o se reanudó. */
 export type PauseChanged = {
 	paused: boolean,
+};
+
+/**  Avisa a las ventanas que se inició o se cerró la sesión. */
+export type SessionChanged = SessionChanged_Serialize | SessionChanged_Deserialize;
+
+/**  Avisa a las ventanas que se inició o se cerró la sesión. */
+export type SessionChanged_Deserialize = {
+	user?: SessionUser | null,
+};
+
+/**  Avisa a las ventanas que se inició o se cerró la sesión. */
+export type SessionChanged_Serialize = {
+	user: SessionUser | null,
+};
+
+/**  El usuario con la sesión iniciada, como lo muestra el panel. */
+export type SessionUser = {
+	name: string,
+	email: string,
 };
 
 /* Tauri Specta runtime */
