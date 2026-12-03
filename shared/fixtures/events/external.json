@@ -3,5 +3,7 @@
   "kind": "external",
   "started_at": "2026-12-02T16:00:00Z",
   "ended_at": "2026-12-02T16:45:00Z",
-  "external_type": "meeting"
+  "external_type": "meeting",
+  "client_id": "00000000-0000-4000-8000-000000000001",
+  "process_id": "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
 }

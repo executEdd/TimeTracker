@@ -30,6 +30,21 @@ describe('contrato del evento', () => {
     expect(validate({ ...event, note: null })).toBe(false);
   });
 
+  it('rechaza un evento inactivo sin idle_resolution', () => {
+    const { idle_resolution: _, ...event } = readJson(join(fixturesDir, 'idle.json')) as Record<
+      string,
+      unknown
+    >;
+    expect(validate(event)).toBe(false);
+  });
+
+  it('rechaza reasignar el tiempo inactivo sin cliente', () => {
+    const { client_id: _, ...event } = readJson(
+      join(fixturesDir, 'idle-reasignado.json'),
+    ) as Record<string, unknown>;
+    expect(validate(event)).toBe(false);
+  });
+
   it('rechaza un evento de ventana sin datos de la ventana', () => {
     const { window: _, ...event } = readJson(join(fixturesDir, 'window.json')) as Record<
       string,
