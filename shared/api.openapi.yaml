@@ -65,6 +65,29 @@ paths:
         "401":
           description: Sin token válido
 
+  /blocks:
+    post:
+      summary: Registra una actividad manual del usuario del token
+      description: Crea un bloque con origin MANUAL y status PENDING (lo usa el formulario del agente, D2.9).
+      operationId: createBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewManualBlock"
+      responses:
+        "201":
+          description: Bloque creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualBlock"
+        "400":
+          description: Datos inválidos, o cliente o proceso inexistente
+        "401":
+          description: Sin token válido
+
 components:
   securitySchemes:
     bearerAuth:
@@ -147,6 +170,60 @@ components:
         is_external:
           type: boolean
           description: Actividad fuera de la computadora (reunión, llamada)
+
+    NewManualBlock:
+      type: object
+      required: [client_id, process_id, date, duration_seconds]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        process_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+          description: Día local (America/Mexico_City), AAAA-MM-DD
+        duration_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+        notes:
+          type: string
+          maxLength: 500
+
+    ManualBlock:
+      type: object
+      required:
+        [id, date, client_id, client_name, process_id, process_name, measured_seconds, origin, status, notes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        process_id:
+          type: string
+          format: uuid
+        process_name:
+          type: string
+        measured_seconds:
+          type: integer
+        origin:
+          type: string
+          enum: [AUTO, ADJUSTED, MANUAL]
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, DISCARDED]
+        notes:
+          type: [string, "null"]
 
     IngestResult:
       type: object

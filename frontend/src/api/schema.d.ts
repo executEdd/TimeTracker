@@ -61,6 +61,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Registra una actividad manual del usuario del token
+         * @description Crea un bloque con origin MANUAL y status PENDING (lo usa el formulario del agente, D2.9).
+         */
+        post: operations["createBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -97,6 +117,37 @@ export interface components {
             url_patterns: string[];
             /** @description Actividad fuera de la computadora (reunión, llamada) */
             is_external: boolean;
+        };
+        NewManualBlock: {
+            /** Format: uuid */
+            client_id: string;
+            /** Format: uuid */
+            process_id: string;
+            /**
+             * Format: date
+             * @description Día local (America/Mexico_City), AAAA-MM-DD
+             */
+            date: string;
+            duration_seconds: number;
+            notes?: string;
+        };
+        ManualBlock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            /** Format: uuid */
+            process_id: string;
+            process_name: string;
+            measured_seconds: number;
+            /** @enum {string} */
+            origin: "AUTO" | "ADJUSTED" | "MANUAL";
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "DISCARDED";
+            notes: string | null;
         };
         IngestResult: {
             accepted: number;
@@ -255,6 +306,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Process"][];
                 };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewManualBlock"];
+            };
+        };
+        responses: {
+            /** @description Bloque creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualBlock"];
+                };
+            };
+            /** @description Datos inválidos, o cliente o proceso inexistente */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Sin token válido */
             401: {
