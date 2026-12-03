@@ -2,7 +2,7 @@
 //! la cola local cifrada y le avisa al panel qué se está registrando ahora. El envío al
 //! backend (D2.5) lee de esa cola.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -12,7 +12,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use timetracker_common::config::AgentConfig;
-use timetracker_common::event::WindowInfo;
+use timetracker_common::event::{ActivityEvent, WindowInfo};
 use timetracker_session_core::capture;
 use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::SpanBuilder;
@@ -56,17 +56,38 @@ impl CurrentActivity {
     }
 }
 
+/// El hilo de captura y el canal para pedirle que se detenga.
+struct CaptureThread(Mutex<Option<(mpsc::Sender<()>, thread::JoinHandle<()>)>>);
+
 /// Arranca el ciclo en su propio hilo.
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
     app.manage(CurrentActivity::default());
-    let app = app.clone();
-    thread::Builder::new()
+    let (stop_tx, stop_rx) = mpsc::channel();
+    let handle = app.clone();
+    let join = thread::Builder::new()
         .name("captura".into())
-        .spawn(move || run(&app))?;
+        .spawn(move || run(&handle, &stop_rx))?;
+    app.manage(CaptureThread(Mutex::new(Some((stop_tx, join)))));
     Ok(())
 }
 
-fn run(app: &AppHandle) {
+/// Detiene el ciclo y espera a que guarde el tramo abierto. Se llama al salir del agente,
+/// para no perder lo que se estaba registrando.
+pub fn stop(app: &AppHandle) {
+    let Some(capture) = app.try_state::<CaptureThread>() else {
+        return;
+    };
+    let taken = capture.0.lock().unwrap_or_else(|p| p.into_inner()).take();
+    let Some((stop_tx, join)) = taken else {
+        return;
+    };
+    let _ = stop_tx.send(());
+    if join.join().is_err() {
+        tracing::error!("el hilo de captura terminó con un pánico");
+    }
+}
+
+fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
     // TODO(D2.4): leer el umbral de %LOCALAPPDATA%\TimeTracker\config.json.
     let threshold = AgentConfig::default().idle_threshold();
     let queue = open_queue(app);
@@ -106,18 +127,28 @@ fn run(app: &AppHandle) {
             _ => spans.push(sample.clone(), now),
         };
         if let Some(event) = closed {
-            match queue.as_ref().map(|q| q.enqueue(&event)) {
-                Some(Ok(())) => tracing::debug!("tramo guardado: {}", event.event_id),
-                Some(Err(e)) => {
-                    tracing::error!("no se pudo guardar el tramo {}: {e}", event.event_id)
-                }
-                None => tracing::error!("sin cola local, se pierde el tramo {}", event.event_id),
-            }
+            save(queue.as_ref(), &event);
         }
 
         window = sample;
         publish(app, now_of(state, window.as_ref(), since));
-        thread::sleep(EVERY);
+        // Espera la siguiente muestra, o la orden de detenerse al salir.
+        if let Err(mpsc::RecvTimeoutError::Timeout) = stop.recv_timeout(EVERY) {
+            continue;
+        }
+        if let Some(event) = spans.flush(Utc::now()) {
+            save(queue.as_ref(), &event);
+        }
+        tracing::info!("captura detenida");
+        return;
+    }
+}
+
+fn save(queue: Option<&Queue>, event: &ActivityEvent) {
+    match queue.map(|q| q.enqueue(event)) {
+        Some(Ok(())) => tracing::debug!("tramo guardado: {}", event.event_id),
+        Some(Err(e)) => tracing::error!("no se pudo guardar el tramo {}: {e}", event.event_id),
+        None => tracing::error!("sin cola local, se pierde el tramo {}", event.event_id),
     }
 }
 
