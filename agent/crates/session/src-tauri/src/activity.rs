@@ -1,6 +1,6 @@
-//! Ciclo de captura: cada 2 s lee la ventana activa, arma los tramos y le avisa al panel qué
-//! se está registrando ahora. Es la primera parte de D2.3: la cola local (D2.2) y el envío al
-//! backend (D2.5) se conectan aquí; mientras tanto, los tramos cerrados solo van al log.
+//! Ciclo de captura: cada 2 s lee la ventana activa, arma los tramos, guarda los cerrados en
+//! la cola local cifrada y le avisa al panel qué se está registrando ahora. El envío al
+//! backend (D2.5) lee de esa cola.
 
 use std::sync::Mutex;
 use std::thread;
@@ -16,6 +16,7 @@ use timetracker_common::event::WindowInfo;
 use timetracker_session_core::capture;
 use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::SpanBuilder;
+use timetracker_session_core::storage::Queue;
 
 use crate::tray::PauseState;
 
@@ -68,6 +69,7 @@ pub fn start(app: &AppHandle) -> std::io::Result<()> {
 fn run(app: &AppHandle) {
     // TODO(D2.4): leer el umbral de %LOCALAPPDATA%\TimeTracker\config.json.
     let threshold = AgentConfig::default().idle_threshold();
+    let queue = open_queue(app);
     let mut spans = SpanBuilder::new();
     let mut window: Option<WindowInfo> = None;
     let mut since = Utc::now();
@@ -104,16 +106,40 @@ fn run(app: &AppHandle) {
             _ => spans.push(sample.clone(), now),
         };
         if let Some(event) = closed {
-            // TODO(D2.2): guardar en la cola local en lugar del log.
-            match serde_json::to_string(&event) {
-                Ok(json) => tracing::info!("tramo cerrado: {json}"),
-                Err(e) => tracing::warn!("no se pudo serializar el tramo: {e}"),
+            match queue.as_ref().map(|q| q.enqueue(&event)) {
+                Some(Ok(())) => tracing::debug!("tramo guardado: {}", event.event_id),
+                Some(Err(e)) => {
+                    tracing::error!("no se pudo guardar el tramo {}: {e}", event.event_id)
+                }
+                None => tracing::error!("sin cola local, se pierde el tramo {}", event.event_id),
             }
         }
 
         window = sample;
         publish(app, now_of(state, window.as_ref(), since));
         thread::sleep(EVERY);
+    }
+}
+
+/// `%LOCALAPPDATA%\TimeTracker\agent.db` (en Linux, `~/.local/share/TimeTracker/agent.db`).
+/// Si no se puede abrir, el agente sigue capturando y lo avisa en el log.
+fn open_queue(app: &AppHandle) -> Option<Queue> {
+    let path = match app.path().local_data_dir() {
+        Ok(dir) => dir.join("TimeTracker").join("agent.db"),
+        Err(e) => {
+            tracing::error!("no se encontró la carpeta de datos del usuario: {e}");
+            return None;
+        }
+    };
+    match Queue::open(&path) {
+        Ok(queue) => {
+            tracing::info!("cola local en {}", path.display());
+            Some(queue)
+        }
+        Err(e) => {
+            tracing::error!("no se pudo abrir la cola local en {}: {e}", path.display());
+            None
+        }
     }
 }
 
