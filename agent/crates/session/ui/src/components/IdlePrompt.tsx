@@ -3,6 +3,11 @@
 // ella o en Aura responde que sí: la burbuja se cierra y Aura vuelve a esconderse. Si el usuario
 // vuelve a usar la computadora, el agente cierra el aviso solo.
 // Pendiente (D2.6): preguntar qué hacer con el tiempo inactivo (descartar, mantener o reasignar).
+//
+// REGLA DEL CLIC (D2.6, ver docs/tareas/dev2-agente-app.md): al responder, además de cerrar esta
+// ventana hay que abrir el panel de la bandeja. Ahí Aura aparece dormida (el estado sigue en
+// `idle`/`locked`) y despierta sola cuando el ciclo de captura vuelve a `active`. Falta el
+// comando de Rust que abre el panel (p. ej. `commands.openPanel()` → `tray::show_panel`).
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { m } from 'motion/react';
@@ -18,6 +23,7 @@ export default function IdlePrompt() {
 
   // Cuando Aura terminó de esconderse, se cierra la ventana.
   const onAuraDone = () => {
+    // TODO(D2.6): abrir el panel de la bandeja antes de cerrar (ver la regla del clic, arriba).
     if (leaving && isTauri()) getCurrentWindow().close();
   };
 
