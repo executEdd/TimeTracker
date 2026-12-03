@@ -14,8 +14,8 @@ const demo = {
   unclassifiedBlocks: 3,
 };
 
-// Simulación hasta D2.5: se "sincroniza" cada 30 s para ver al personaje pensar y alegrarse.
-const SYNC_EVERY_MS = 30_000;
+// Sin conexión, con tantos eventos sin enviar (varias horas de trabajo) el personaje avisa.
+const MANY_PENDING = 100;
 
 // En el navegador (sin Tauri) no hay captura: se muestra un ejemplo para revisar el diseño.
 const previewActivity: ActivityNow = {
@@ -241,19 +241,27 @@ export default function TrayMenu() {
     };
   }, []);
 
-  // Simulación hasta D2.5: sincroniza (piensa y se alegra). Sin sesión no hay a dónde enviar.
+  // Envío al backend (D2.5): piensa mientras envía y se alegra cuando llega. Avisa si la sesión
+  // venció o si se acumulan muchos eventos sin conexión. Dormido (pausa o ausente) no se mueve,
+  // salvo para avisar.
+  const restingRef = useRef(false);
+  restingRef.current = paused || away;
   useEffect(() => {
-    if (paused || away || signedOut) return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const syncTimer = setInterval(() => {
-      aura.current?.play('think', 1500);
-      timers.push(setTimeout(() => aura.current?.play('happy', 1800), 1500));
-    }, SYNC_EVERY_MS);
+    if (!isTauri()) return;
+    const unlisten = events.syncChanged.listen(({ payload: { phase, pending } }) => {
+      const quiet = introRef.current || restingRef.current;
+      if (phase === 'expired' || (phase === 'failed' && pending >= MANY_PENDING)) {
+        if (!introRef.current) aura.current?.play('alert', 2500);
+      } else if (phase === 'sending' && !quiet) {
+        aura.current?.play('think', 1500);
+      } else if (phase === 'sent' && !quiet) {
+        aura.current?.play('happy', 2000);
+      }
+    });
     return () => {
-      clearInterval(syncTimer);
-      for (const t of timers) clearTimeout(t);
+      unlisten.then((stop) => stop());
     };
-  }, [paused, away, signedOut]);
+  }, []);
 
   // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
 

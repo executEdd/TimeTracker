@@ -64,6 +64,21 @@ impl Auth {
         self.slot().as_ref().map(|s| s.user.clone())
     }
 
+    /// El JWT para `Authorization: Bearer`, si hay sesión.
+    pub fn token(&self) -> Option<String> {
+        self.slot().as_ref().map(|s| s.access_token.clone())
+    }
+
+    /// URL base del backend, de `config.json`.
+    pub fn api_base_url(&self) -> &str {
+        &self.config.api_base_url
+    }
+
+    /// Minutos sin actividad antes de preguntar, de `config.json` (entre 3 y 10).
+    pub fn idle_threshold(&self) -> Duration {
+        self.config.idle_threshold()
+    }
+
     /// Guarda la sesión en memoria y en `token.bin`. Si no se puede escribir el archivo, la
     /// sesión dura hasta cerrar el agente.
     fn save(&self, session: Session) {
@@ -112,6 +127,8 @@ pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<Sessi
     app.state::<Auth>().save(session);
     tracing::info!("sesión iniciada");
     notify(app, Some(user.clone()));
+    // Lo que se acumuló sin sesión se envía ya, sin esperar la siguiente vuelta.
+    crate::sync::wake(app);
     Ok(user)
 }
 
@@ -119,6 +136,18 @@ pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<Sessi
 pub fn logout(app: &AppHandle) {
     app.state::<Auth>().clear();
     tracing::info!("sesión cerrada");
+    notify(app, None);
+}
+
+/// El backend rechazó `token` (401): se borra y el panel vuelve a pedir login. Si mientras
+/// tanto se inició otra sesión, no se toca.
+pub fn expire(app: &AppHandle, token: &str) {
+    let auth = app.state::<Auth>();
+    if auth.token().as_deref() != Some(token) {
+        return;
+    }
+    auth.clear();
+    tracing::warn!("la sesión venció; se pide login otra vez");
     notify(app, None);
 }
 
@@ -222,11 +251,10 @@ fn write_session(path: &Path, session: &Session) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{Read, Write};
     use std::net::TcpListener;
-    use std::thread;
 
     use super::*;
+    use crate::test_server::fake_backend;
 
     fn temp_dir() -> PathBuf {
         std::env::temp_dir().join(format!("timetracker-auth-{}", uuid::Uuid::new_v4()))
@@ -293,47 +321,6 @@ mod tests {
         fs::write(dir.join("token.bin"), b"basura").unwrap();
         assert_eq!(Auth::load(&dir).user(), None);
         fs::remove_dir_all(dir).unwrap();
-    }
-
-    /// Servidor de una sola petición: devuelve la petición recibida y responde `status` y `body`.
-    fn fake_backend(
-        status: &'static str,
-        body: &'static str,
-    ) -> (String, thread::JoinHandle<String>) {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/", listener.local_addr().unwrap());
-        let handle = thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let mut request = Vec::new();
-            let mut buf = [0u8; 1024];
-            // Encabezados y luego el cuerpo según Content-Length.
-            loop {
-                let n = stream.read(&mut buf).unwrap();
-                request.extend_from_slice(&buf[..n]);
-                let text = String::from_utf8_lossy(&request);
-                if let Some(end) = text.find("\r\n\r\n") {
-                    let length = text
-                        .lines()
-                        .find_map(|l| {
-                            l.to_ascii_lowercase()
-                                .strip_prefix("content-length:")
-                                .map(|v| v.trim().parse::<usize>().unwrap())
-                        })
-                        .unwrap_or(0);
-                    if request.len() >= end + 4 + length {
-                        break;
-                    }
-                }
-            }
-            write!(
-                stream,
-                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
-            String::from_utf8(request).unwrap()
-        });
-        (url, handle)
     }
 
     #[tokio::test]
