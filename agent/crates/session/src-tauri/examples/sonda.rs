@@ -48,7 +48,12 @@ fn main() {
         }
 
         let closed = if state == IdleState::Active {
-            let sample = capture::sample();
+            // Como el agente: la interfaz de Windows (iconos ocultos, Alt+Tab…) no corta el tramo.
+            let sample = if capture::focus_is_transient() {
+                last_sample.clone()
+            } else {
+                capture::sample()
+            };
             if sample != last_sample {
                 match &sample {
                     Some(w) => {

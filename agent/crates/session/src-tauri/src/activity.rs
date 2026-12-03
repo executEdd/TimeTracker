@@ -15,7 +15,7 @@ use timetracker_common::config::AgentConfig;
 use timetracker_common::event::{ActivityEvent, WindowInfo};
 use timetracker_session_core::capture;
 use timetracker_session_core::idle::{self, IdleState};
-use timetracker_session_core::spans::SpanBuilder;
+use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
 
 use crate::tray::PauseState;
@@ -114,12 +114,15 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
         };
 
         let sample = match state {
-            // Con el panel del agente al frente se sigue contando lo que se estaba haciendo.
-            ActivityState::Active if capture::own_window_focused() => window.clone(),
+            // Con el panel del agente o la interfaz de Windows al frente (iconos ocultos, barra de
+            // tareas, Alt+Tab) se sigue contando lo que se estaba haciendo.
+            ActivityState::Active if capture::focus_is_transient() => window.clone(),
             ActivityState::Active => capture::sample(),
             _ => None,
         };
-        if sample != window {
+        // El cronómetro del panel solo vuelve a cero si cambió la actividad, no por un indicador
+        // animado o un contador en el título.
+        if !spans::same_sample(sample.as_ref(), window.as_ref()) {
             since = now;
         }
 

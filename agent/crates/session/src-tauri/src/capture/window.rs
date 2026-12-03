@@ -5,7 +5,8 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+    GetClassNameW, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW,
+    GetWindowThreadProcessId,
 };
 use windows::core::PWSTR;
 
@@ -15,6 +16,8 @@ pub(crate) struct Foreground {
     pub pid: u32,
     pub process_name: String,
     pub title: String,
+    /// Tipo interno de la ventana (`Shell_TrayWnd`…): no cambia con el idioma de Windows.
+    pub class: String,
 }
 
 /// Lee la ventana en primer plano. `None` si no hay ninguna o no se pudo leer su proceso.
@@ -37,7 +40,15 @@ pub(crate) fn foreground() -> Option<Foreground> {
         pid,
         process_name: process_name(pid)?,
         title: window_title(hwnd),
+        class: class_name(hwnd),
     })
+}
+
+fn class_name(hwnd: HWND) -> String {
+    let mut buf = [0u16; 256];
+    // SAFETY: el búfer vive durante la llamada; si la ventana ya se cerró, devuelve 0.
+    let len = unsafe { GetClassNameW(hwnd, &mut buf) };
+    String::from_utf16_lossy(&buf[..len.max(0) as usize])
 }
 
 fn window_title(hwnd: HWND) -> String {
