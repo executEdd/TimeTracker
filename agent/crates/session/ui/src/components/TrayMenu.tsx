@@ -57,6 +57,10 @@ const absentLabel: Record<ActivityNow['state'], string> = {
   paused: 'Captura en pausa',
 };
 
+// Un clic con el mouse no deja el botón enfocado: el contorno de foco (que WebKitGTK y a
+// veces WebView2 muestran también tras un clic) queda solo para quien navega con el teclado.
+const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
+
 // Una sola curva y dos duraciones para todo el recuadro.
 const ease = [0.22, 1, 0.36, 1] as const;
 const fast = { duration: 0.15, ease };
@@ -206,6 +210,7 @@ export default function TrayMenu() {
           </AnimatePresence>
         </span>
         <m.button
+          onMouseDown={noFocusOnClick}
           type="button"
           onClick={togglePause}
           whileTap={{ scale: 0.92 }}
@@ -221,6 +226,7 @@ export default function TrayMenu() {
 
       <m.div variants={section} className="grid flex-1 place-items-center">
         <button
+          onMouseDown={noFocusOnClick}
           type="button"
           aria-label="Agente de TimeTracker"
           onClick={() => aura.current?.play('happy', 2000)}
@@ -403,6 +409,7 @@ function ActionButton({
 }) {
   return (
     <m.button
+      onMouseDown={noFocusOnClick}
       type="button"
       onClick={onClick}
       whileTap={{ scale: 0.97 }}
@@ -427,6 +434,7 @@ function LinkButton({
 }) {
   return (
     <button
+      onMouseDown={noFocusOnClick}
       type="button"
       onClick={onClick}
       className="flex items-center gap-1 rounded-md text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
