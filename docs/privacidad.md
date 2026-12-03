@@ -15,4 +15,4 @@ Qué datos captura el agente, cuáles llegan a Supabase y con qué autorización
 
 ## Almacenamiento local
 
-La cola local se guarda en SQLite cifrado (SQLCipher). La llave se protege con DPAPI y solo la puede abrir el mismo usuario de Windows.
+La cola local se guarda en SQLite. El payload de cada evento (título, ruta, URL) se cifra con DPAPI de usuario y solo lo puede abrir el mismo usuario de Windows. Quedan sin cifrar el `event_id`, las fechas y el estado de sincronización.

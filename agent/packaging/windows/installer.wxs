@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   MSI per-machine del agente TimeTracker (Scope="perMachine" equivale a ALLUSERS=1).
-  Instala el servicio (SYSTEM) y la app de sesión. Sintaxis WiX v4 o posterior.
+  Instala la app de sesión. Pendiente (R7): la tarea programada "Al iniciar sesión" que la abre;
+  el servicio de Windows quedó pospuesto (decisión 005). Sintaxis WiX v4 o posterior.
 
   Compilar (desde la raíz del repo, en Windows):
     pnpm build:agent
@@ -26,22 +27,6 @@
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="TimeTracker">
 
-        <Component Id="ServiceExe">
-          <File Source="$(var.BinDir)\timetracker-service.exe" KeyPath="yes" />
-          <ServiceInstall Name="TimeTrackerService"
-                          DisplayName="TimeTracker"
-                          Description="Lanza y vigila el agente de TimeTracker en cada sesión de usuario."
-                          Type="ownProcess"
-                          Start="auto"
-                          ErrorControl="normal"
-                          Account="LocalSystem" />
-          <ServiceControl Id="ServiceControl"
-                          Name="TimeTrackerService"
-                          Start="install"
-                          Stop="both"
-                          Remove="uninstall"
-                          Wait="yes" />
-        </Component>
 
         <Component Id="SessionExe">
           <File Source="$(var.BinDir)\timetracker-session.exe" KeyPath="yes" />
@@ -51,7 +36,6 @@
     </StandardDirectory>
 
     <Feature Id="Main">
-      <ComponentRef Id="ServiceExe" />
       <ComponentRef Id="SessionExe" />
     </Feature>
   </Package>

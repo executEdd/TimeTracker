@@ -10,7 +10,7 @@
     "dev:backend": "pnpm --filter backend start:dev",
     "dev:frontend": "pnpm --filter frontend dev",
     "dev:agent": "pnpm --filter session-ui tauri dev",
-    "build:agent": "pnpm --filter session-ui tauri build && cargo build --release --manifest-path agent/Cargo.toml -p timetracker-service",
+    "build:agent": "pnpm --filter session-ui tauri build",
     "test": "pnpm -r test",
     "lint": "biome check",
     "lint:fix": "biome check --write"

@@ -25,3 +25,15 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** react-router 8.5.3 en modo datos (`createBrowserRouter`). Cada sección tiene su URL: `/revision`, `/reportes`, `/catalogo`, `/reglas`, `/ajustes`.
 **Motivo:** enlaces directos y recarga sin perder la sección; el modo datos permite usar loaders cuando lleguen las llamadas a la API.
 **Estado:** aceptada.
+
+## 005 · Sin servicio de Windows: el agente arranca con una tarea programada · 2026-12-03
+
+**Decisión:** el agente de sesión se abre con una tarea programada "Al iniciar sesión", una instancia por sesión (`tauri-plugin-single-instance`). `crates/service` sale del workspace (`exclude`) pero se conserva.
+**Motivo:** el servicio exige lanzar procesos como el usuario desde SYSTEM (`WTSQueryUserToken` + `CreateProcessAsUser`), solo se prueba en un RDS real y casi no se ve en la demo. La app detecta por su cuenta el bloqueo y la desconexión (`WTSRegisterSessionNotification`). Se pierde el relanzamiento automático si el usuario cierra la app o esta falla.
+**Estado:** aceptada. Revisar para producción si hace falta que el registro no se pueda saltar.
+
+## 006 · SQLite normal con el payload cifrado con DPAPI · 2026-12-03
+
+**Decisión:** `rusqlite` con `bundled` en lugar de SQLCipher. El payload de cada evento se guarda como BLOB cifrado con DPAPI de usuario; `event_id`, fechas y estado de sincronización quedan en claro.
+**Motivo:** protege igual lo sensible (título, ruta, URL) frente a otros usuarios del servidor y quita la compilación de SQLCipher con OpenSSL en Windows. Un registro corrupto solo pierde ese evento.
+**Estado:** aceptada.

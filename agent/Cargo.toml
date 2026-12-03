@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/common", "crates/service", "crates/session/src-tauri"]
+members = ["crates/common", "crates/session/src-tauri"]
+# El servicio de Windows queda fuera mientras el agente arranca con una tarea programada
+# (decisión 005). Para recuperarlo, volver a ponerlo en `members`.
+exclude = ["crates/service"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,8 +28,8 @@ tauri-specta = "=2.0.0-rc.29"
 specta = "=2.0.0-rc.28"          # la versión que exige tauri-specta rc.29
 specta-typescript = "0.0.15"
 
-# Base local cifrada
-rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl"] }
+# Base local: SQLite normal; el payload de cada evento va cifrado con DPAPI (decisión 006)
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 
 # Async, HTTP, JSON
 tokio = { version = "1.54.1", features = ["full"] }

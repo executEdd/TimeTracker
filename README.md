@@ -21,11 +21,11 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Pieza | Tecnología | Versión |
 |---|---|---|
 | Lenguaje | Rust (fijado en `agent/rust-toolchain.toml`) | 1.100.1 |
-| Servicio SYSTEM | windows-service | 0.8.1 |
+| Servicio SYSTEM (pospuesto, fuera del workspace) | windows-service | 0.8.1 |
 | APIs de Windows (WTS, ventana, UI Automation, inactividad, DPAPI) | windows | 0.101.0 |
 | App por sesión | Tauri + tauri-specta | 2.13.0 · 2.0.0-rc.29 |
 | UI del agente | React + TypeScript + Tailwind | 19.3.1 · 7.0.2 · 4.3.5 |
-| Base local cifrada | rusqlite (`bundled-sqlcipher-vendored-openssl`) | 0.43.0 |
+| Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
 | Instalador | MSI per-machine (WiX, `ALLUSERS=1`) | — |

@@ -1,1 +1,1 @@
-//! SQLite + SQLCipher y migraciones (ver schema.sql).
+//! SQLite y migraciones (ver schema.sql).
