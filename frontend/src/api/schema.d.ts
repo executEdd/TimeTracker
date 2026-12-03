@@ -81,6 +81,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen del día del usuario del token (el "Hoy" del panel del agente)
+         * @description Total registrado en el día local (America/Mexico_City), sin el tiempo inactivo descartado, más las actividades manuales; y cuántos grupos quedan sin cliente.
+         */
+        get: operations["agentSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks": {
         parameters: {
             query?: never;
@@ -156,6 +176,13 @@ export interface components {
              * @enum {string}
              */
             classified_by: "FOLDER" | "HEADER" | "ALIAS" | "NONE";
+        };
+        AgentSummary: {
+            /** Format: date */
+            date: string;
+            total_seconds: number;
+            /** @description Grupos [proceso] del día sin cliente, como "Sin clasificar" */
+            unclassified_blocks: number;
         };
         NewManualBlock: {
             /** Format: uuid */
@@ -380,6 +407,43 @@ export interface operations {
                 };
             };
             /** @description Ventana inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentSummary: {
+        parameters: {
+            query?: {
+                /** @description Día local AAAA-MM-DD. Por defecto, hoy en México. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSummary"];
+                };
+            };
+            /** @description Fecha inválida */
             400: {
                 headers: {
                     [name: string]: unknown;

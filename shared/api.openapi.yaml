@@ -92,6 +92,33 @@ paths:
         "401":
           description: Sin token válido
 
+  /agent/summary:
+    get:
+      summary: Resumen del día del usuario del token (el "Hoy" del panel del agente)
+      description: >-
+        Total registrado en el día local (America/Mexico_City), sin el tiempo inactivo descartado,
+        más las actividades manuales; y cuántos grupos quedan sin cliente.
+      operationId: agentSummary
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Día local AAAA-MM-DD. Por defecto, hoy en México.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSummary"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
+
   /blocks:
     post:
       summary: Registra una actividad manual del usuario del token
@@ -232,6 +259,19 @@ components:
           type: string
           enum: [FOLDER, HEADER, ALIAS, NONE]
           description: Regla que encontró al cliente
+
+    AgentSummary:
+      type: object
+      required: [date, total_seconds, unclassified_blocks]
+      properties:
+        date:
+          type: string
+          format: date
+        total_seconds:
+          type: integer
+        unclassified_blocks:
+          type: integer
+          description: Grupos [proceso] del día sin cliente, como "Sin clasificar"
 
     NewManualBlock:
       type: object
