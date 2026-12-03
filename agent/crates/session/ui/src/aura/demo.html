@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura Cristal: guía de uso</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="aura-cristal.js"></script>
+<style>
+  :root{--navy:#0F1B2D;--gold:#C6A15B;--gold2:#E2C88F;--ivory:#F6F2EA;--paper:#FBF9F4;--line:#E6E0D3;--muted:#6B7385}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,sans-serif;background:var(--paper);color:#24324A;line-height:1.55}
+  .wrap{max-width:1100px;margin:0 auto;padding:56px 28px 90px}
+  .eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-weight:600}
+  h1{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:48px;color:var(--navy);margin:8px 0 10px}
+  h2{font-family:"Cormorant Garamond",serif;font-weight:500;font-size:32px;color:var(--navy);margin:64px 0 14px}
+  p.lead{color:var(--muted);max-width:640px}
+  .lab{display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:36px;align-items:start}
+  .stage{border-radius:24px;border:1px solid var(--line);aspect-ratio:1/1;display:grid;place-items:center;transition:background .3s}
+  .checker{background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/22px 22px}
+  .panel h4{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:22px 0 10px}
+  .panel h4:first-child{margin-top:0}
+  .btns{display:flex;flex-wrap:wrap;gap:8px}
+  button{font:500 13px Inter,sans-serif;border:1px solid var(--gold);background:#fff;color:var(--navy);padding:8px 14px;border-radius:999px;cursor:pointer}
+  button.on{background:var(--navy);color:var(--gold2);border-color:var(--navy)}
+  .sw{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+  .sw.on{box-shadow:0 0 0 2px var(--gold)}
+  input[type=range]{width:100%;accent-color:var(--gold)}
+  label.row{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+  pre{background:var(--navy);color:#E8E2D4;padding:20px 22px;border-radius:16px;overflow:auto;font-size:13px;line-height:1.6;margin-top:12px}
+  pre .c{color:#8C96A8} pre .k{color:var(--gold2)}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--ivory);font-weight:600;color:var(--navy);font-size:13px}
+  td code,p code,li code{background:var(--ivory);padding:1px 6px;border-radius:5px;font-size:12.5px;color:var(--navy)}
+  .sizes{display:flex;align-items:flex-end;gap:28px;flex-wrap:wrap;background:var(--navy);padding:28px;border-radius:20px;margin-top:12px}
+  .sizes div{text-align:center;color:#AEB6C6;font-size:12px}
+  ul.lim{list-style:none;display:grid;gap:12px;margin-top:10px}
+  ul.lim li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+  ul.lim b{color:var(--navy)}
+  @media(max-width:860px){.lab{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Componente · aura-cristal.js</div>
+  <h1>Aura Cristal: guía de uso</h1>
+  <p class="lead">Un solo archivo JavaScript, sin dependencias. Inclúyelo en tu página y usa la etiqueta <code>&lt;aura-cristal&gt;</code>. Abajo puedes probar todas las opciones y copiar el código.</p>
+
+  <!-- LABORATORIO -->
+  <div class="lab">
+    <div class="stage" id="stage" style="background:#0F1B2D">
+      <aura-cristal id="aura" size="70%" follow></aura-cristal>
+    </div>
+    <div class="panel">
+      <h4>Animación permanente · setState()</h4>
+      <div class="btns" id="st"></div>
+      <h4>Animación temporal · play() (2.5 s y regresa)</h4>
+      <div class="btns" id="pl"></div>
+      <h4>Fondo</h4>
+      <div class="btns" id="bg"></div>
+      <h4>Vidrio</h4>
+      <div class="btns" id="gl">
+        <button data-g="clear" class="on">Translúcido</button><button data-g="solid">Sólido (fondos claros)</button>
+      </div>
+      <h4>Velocidad</h4>
+      <label class="row"><span>Más rápido</span><span id="spv">1×</span><span>Más lento</span></label>
+      <input type="range" id="sp" min="0.4" max="2.5" step="0.1" value="1">
+      <h4>Otros</h4>
+      <div class="btns"><button id="fw" class="on">Seguir cursor</button><button id="sh" class="on">Sombra del piso</button></div>
+    </div>
+  </div>
+
+  <!-- USO -->
+  <h2>1. Cómo usarlo</h2>
+  <p>Copia <code>aura-cristal.js</code> a tu proyecto e inclúyelo una sola vez:</p>
+<pre><span class="k">&lt;script</span> src="aura-cristal.js"<span class="k">&gt;&lt;/script&gt;</span>
+
+<span class="c">&lt;!-- Básico: fondo transparente, 160 px --&gt;</span>
+<span class="k">&lt;aura-cristal&gt;&lt;/aura-cristal&gt;</span>
+
+<span class="c">&lt;!-- Con opciones --&gt;</span>
+<span class="k">&lt;aura-cristal</span> id="aura" state="hello" size="48px" background="#0F1B2D" radius="50%" follow<span class="k">&gt;&lt;/aura-cristal&gt;</span></pre>
+
+  <h2>2. Llamar cada animación cuando quieras</h2>
+<pre><span class="k">const</span> aura = document.getElementById('aura');
+
+aura.setState('think');              <span class="c">// se queda pensando hasta que lo cambies</span>
+aura.setState('talk');               <span class="c">// mientras se escribe la respuesta</span>
+aura.setState('idle');               <span class="c">// vuelve al reposo</span>
+
+aura.play('happy', 3000);            <span class="c">// celebra 3 s y regresa a lo que estaba haciendo</span>
+aura.play('alert', 4000, 'sleep');   <span class="c">// alerta 4 s y luego pasa a "en pausa"</span>
+
+<span class="c">// Ejemplo real con tu chatbot:</span>
+input.addEventListener('input', () =&gt; aura.setState('listen'));
+<span class="k">async function</span> enviar(msg) {
+  aura.setState('think');
+  <span class="k">const</span> r = <span class="k">await</span> fetch('/api/chat', { method: 'POST', body: msg });
+  aura.setState('talk');
+  <span class="c">/* ...mostrar respuesta... */</span>
+  aura.setState('idle');
+}
+
+<span class="c">// Escuchar cambios</span>
+aura.addEventListener('aura-statechange', e =&gt; console.log(e.detail.state));</pre>
+
+  <table>
+    <tr><th>Estado</th><th>Nombre</th><th>Uso sugerido</th></tr>
+    <tr><td><code>idle</code></td><td>Reposo</td><td>Por defecto</td></tr>
+    <tr><td><code>hello</code></td><td>Saludo</td><td>Al abrir el chat (aparece una vez y se queda saludando)</td></tr>
+    <tr><td><code>listen</code></td><td>Escuchando</td><td>El usuario está escribiendo</td></tr>
+    <tr><td><code>think</code></td><td>Pensando</td><td>Esperando respuesta o calculando horas</td></tr>
+    <tr><td><code>talk</code></td><td>Hablando</td><td>Mientras aparece la respuesta</td></tr>
+    <tr><td><code>alert</code></td><td>Alerta</td><td>Vencimientos del SAT o temporizador olvidado</td></tr>
+    <tr><td><code>happy</code></td><td>Celebrando</td><td>Meta de horas cumplida</td></tr>
+    <tr><td><code>sleep</code></td><td>En pausa</td><td>Temporizador en pausa o usuario inactivo</td></tr>
+  </table>
+
+  <h2>3. Cambiar el fondo</h2>
+  <p>Por defecto el fondo es <b>transparente</b>, así que toma el color de lo que tenga detrás. También puedes darle uno propio:</p>
+<pre><span class="k">&lt;aura-cristal</span> background="transparent"<span class="k">&gt;</span>                          <span class="c">&lt;!-- por defecto --&gt;</span>
+<span class="k">&lt;aura-cristal</span> background="#0F1B2D" radius="50%"<span class="k">&gt;</span>               <span class="c">&lt;!-- círculo marino --&gt;</span>
+<span class="k">&lt;aura-cristal</span> background="linear-gradient(160deg,#1B2B44,#0F1B2D)"<span class="k">&gt;</span>
+<span class="k">&lt;aura-cristal</span> background="url(oficina.jpg) center/cover"<span class="k">&gt;</span>       <span class="c">&lt;!-- una imagen --&gt;</span>
+<span class="k">&lt;aura-cristal</span> background="#FFFFFF" glass="solid"<span class="k">&gt;</span>              <span class="c">&lt;!-- fondo claro: usa vidrio sólido --&gt;</span>
+
+<span class="c">/* O desde tu CSS */</span>
+aura-cristal { background: #F6F2EA; border-radius: 20px; }
+
+<span class="c">// O desde JavaScript</span>
+aura.setAttribute('background', '#1B2B44');</pre>
+
+  <h2>4. Tamaños</h2>
+  <p>Es vectorial, así que se ve nítido de 24 px a pantalla completa.</p>
+  <div class="sizes">
+    <div><aura-cristal size="28px" no-shadow></aura-cristal><br>28 px · avatar</div>
+    <div><aura-cristal size="48px" no-shadow state="talk"></aura-cristal><br>48 px · encabezado</div>
+    <div><aura-cristal size="96px" state="think"></aura-cristal><br>96 px · burbuja</div>
+    <div><aura-cristal size="160px" state="happy"></aura-cristal><br>160 px · bienvenida</div>
+  </div>
+
+  <h2>5. Limitaciones</h2>
+  <ul class="lim">
+    <li><b>Necesita un navegador o un WebView.</b> Funciona en cualquier web (React, Vue, Angular o HTML), en Electron y en apps de escritorio con WebView2. En una app nativa sin WebView (WinForms o WPF puro), o en un correo, no corre: ahí habría que exportarlo a GIF, video o Lottie.</li>
+    <li><b>Navegadores modernos.</b> Chrome, Edge, Firefox y Safari de los últimos ~4 años. No funciona en Internet Explorer.</li>
+    <li><b>El vidrio translúcido deja ver el fondo.</b> En fondos blancos o muy claros pierde contraste; para esos casos usa <code>glass="solid"</code>.</li>
+    <li><b>Los cambios de estado son con un fundido rápido</b> (0.28 s), no una transformación continua de una pose a otra.</li>
+    <li><b>Seguir el cursor</b> solo funciona con mouse y solo en Reposo y Escuchando; en celular o tablet no aplica.</li>
+    <li><b>Accesibilidad:</b> si el usuario activó “reducir movimiento” en su sistema, las animaciones se detienen automáticamente y el personaje queda estático.</li>
+    <li><b>Colores y formas fijos en el código.</b> Cambiar la paleta (por ejemplo, el dorado por el color del despacho) requiere editar las constantes al inicio del archivo; con gusto lo hago.</li>
+    <li><b>La “z” de En pausa</b> usa la fuente Cormorant si la página ya la carga; si no, usa Georgia.</li>
+  </ul>
+</div>
+
+<script>
+const aura = document.getElementById('aura'), stage = document.getElementById('stage');
+const names = {idle:'Reposo',hello:'Saludo',listen:'Escuchando',think:'Pensando',talk:'Hablando',alert:'Alerta',happy:'Celebrando',sleep:'En pausa'};
+const st = document.getElementById('st'), pl = document.getElementById('pl');
+st.innerHTML = AuraCristal.states.map(s=>`<button data-s="${s}" class="${s==='idle'?'on':''}">${names[s]}</button>`).join('');
+pl.innerHTML = ['hello','happy','alert','think'].map(s=>`<button data-p="${s}">${names[s]}</button>`).join('');
+st.onclick = e => { const s = e.target.dataset.s; if (s) aura.setState(s); };
+pl.onclick = e => { const s = e.target.dataset.p; if (s) aura.play(s, 2500); };
+aura.addEventListener('aura-statechange', e => st.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === e.detail.state)));
+
+const bgs = [
+  ['Transparente','transparent','checker'], ['Marino','#0F1B2D'], ['Degradado','linear-gradient(160deg,#26406A,#0F1B2D)'],
+  ['Marfil','#F6F2EA'], ['Blanco','#FFFFFF'], ['Salvia','#7E9C8A'], ['Vino','#5B2333'], ['Atardecer','linear-gradient(160deg,#C6A15B,#5B2333)']
+];
+const bg = document.getElementById('bg');
+bg.innerHTML = bgs.map((b,i)=>`<button class="sw ${i===1?'on':''}" title="${b[0]}" data-i="${i}" style="background:${b[2]?'repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/10px 10px':b[1]}"></button>`).join('');
+bg.onclick = e => {
+  const i = e.target.dataset.i; if (i == null) return;
+  const [, val, cls] = bgs[i];
+  stage.className = 'stage' + (cls ? ' checker' : ''); stage.style.background = cls ? '' : val;
+  bg.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s === e.target));
+};
+document.getElementById('gl').onclick = e => {
+  const g = e.target.dataset.g; if (!g) return; aura.setAttribute('glass', g);
+  e.currentTarget.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+};
+const sp = document.getElementById('sp');
+sp.oninput = () => { aura.setAttribute('speed', sp.value); document.getElementById('spv').textContent = sp.value + '×'; };
+document.getElementById('fw').onclick = e => { aura.toggleAttribute('follow'); e.target.classList.toggle('on'); };
+document.getElementById('sh').onclick = e => { aura.toggleAttribute('no-shadow'); e.target.classList.toggle('on'); };
+</script>
+</body>
+</html>
