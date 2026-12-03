@@ -80,7 +80,7 @@ Los tests de Rust corren en Linux; el código `cfg(windows)` de la app de sesió
 
 ## Datos de demo
 
-Clientes: **BS Ecológico** (alias `BS`, carpeta `Z:\Clientes\BS_ECOLOGICO`, Aspel `Empresa 04`), **Planeta**, **Renacido**, **Luis Fernández**, **Verónica Téllez**. Procesos: Nóminas, Impuestos, Facturación, Envío de información, Defensa fiscal, Reunión, Llamada, Visita de autoridad. Usuarios: `admin`, `contador1`, `contador2` (contraseña `demo123`). Las tarifas y los costos están puestos para que **un cliente salga con pérdida**.
+Clientes: **BS Ecológico** (alias `BS`, carpeta `Z:\Clientes\BS_ECOLOGICO`, Aspel `Empresa 04`), **Planeta**, **Renacido**, **Luis Fernández**, **Verónica Téllez**. Procesos: las 14 actividades del despacho, con su número (`Process.code`), en `backend/prisma/seed.ts`: 1 Constancia de situación fiscal y 32-D, 2 Impuestos federales y estatales, 3 Nómina, 4 Facturación y complemento, 5 Informativa federal DIOT, 6 S.S. SUA-SIPARE-IDSE-Conciliación, 7 Movimientos IMSS, 8 Contabilidad electrónica, 9 Informativas S.S. ICSOE-SISUB-SIROC, 10 Estados financieros, 11 Contabilidad, 12 Papeles de trabajo - Determ. de impuestos, 13 Medios de defensa, 14 Atención a cliente - Reunión. En los casos de abajo, "Nóminas" = 3 e "Impuestos" = 2. Usuarios: `admin`, `contador1`, `contador2` (contraseña `demo123`). Las tarifas y los costos están puestos para que **un cliente salga con pérdida**.
 
 Casos que deben pasar (spec §3 y §4):
 - `Z:\Clientes\BS_ECOLOGICO\...` → BS Ecológico (regla de ruta).
