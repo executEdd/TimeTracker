@@ -211,10 +211,8 @@ export default function TrayMenu() {
           whileTap={{ scale: 0.92 }}
           title={paused ? 'Reanudar la captura' : 'Pausar la captura'}
           aria-label={paused ? 'Reanudar la captura' : 'Pausar la captura'}
-          className={`grid size-8 place-items-center rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-            paused
-              ? 'bg-ink text-surface hover:bg-white'
-              : 'text-ink-2 hover:bg-raised-hover hover:text-ink'
+          className={`grid size-8 place-items-center rounded-lg transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${
+            paused ? 'text-ink' : 'text-ink-2'
           }`}
         >
           <PlayPauseIcon paused={paused} />
@@ -338,10 +336,30 @@ function Ticker({ value, className = '' }: { value: string; className?: string }
   );
 }
 
-// Pausa y reproducir con los mismos dos trazos, para que uno se transforme en el otro: la
-// barra izquierda se dobla en la punta del triángulo y la derecha se vuelve su lado vertical.
-const PAUSE_STROKES = ['M9 6L9 12L9 18', 'M15 6L15 12L15 18'];
-const PLAY_STROKES = ['M8 5.5L18.5 12L8 18.5', 'M8 5.5L8 12L8 18.5'];
+// Pausa y reproducir como en el botón del menú del Portfolio: cada línea es un trazo largo
+// del que solo se ve un tramo. Al cambiar, el tramo visible se desliza por el trazo, da un
+// pequeño bucle y termina en la otra forma:
+//   A: la barra izquierda baja, se enrosca abajo y sube como los dos lados del triángulo.
+//   B: la barra derecha sube, se curva por arriba y baja como el lado vertical del triángulo.
+const STROKE_A = 'M9 6 L9 18 C9 21 6 21.5 5.5 20 C5 18.8 6.5 18.5 8 18.5 L18.5 12 L8 5.5';
+const STROKE_B = 'M15 18 L15 6 C15 2.5 11 2 9.5 3 C8.6 3.6 8 4.5 8 5.5 L8 18.5';
+// Longitudes de los trazos y de cada tramo visible (unidades del viewBox). Si cambian los
+// trazos, volver a medir con `getTotalLength()`.
+const LENGTH_A = 45.83;
+const LENGTH_B = 35.61;
+const BAR = 12;
+const TRIANGLE_SIDES = 24.7;
+const TRIANGLE_EDGE = 13;
+
+/** Tramo visible de `length` al principio o al final de un trazo de `total`, de 0 a 1. */
+const atStart = (length: number, total: number) => ({ pathLength: length / total, pathOffset: 0 });
+const atEnd = (length: number, total: number) => ({
+  pathLength: length / total,
+  pathOffset: 1 - length / total,
+});
+
+// Ritmo parejo de ida y vuelta: el tramo viaja, no salta.
+const MORPH = { duration: 0.6, ease: [0.65, 0, 0.35, 1] } as const;
 
 /** Ícono de pausa (grabando) o reproducir (en pausa) que se transforma al cambiar. */
 function PlayPauseIcon({ paused }: { paused: boolean }) {
@@ -355,16 +373,21 @@ function PlayPauseIcon({ paused }: { paused: boolean }) {
       strokeWidth={1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
+      className="overflow-visible"
       aria-hidden
     >
-      {PAUSE_STROKES.map((pause, i) => (
-        <m.path
-          key={pause}
-          initial={false}
-          animate={{ d: paused ? PLAY_STROKES[i] : pause }}
-          transition={{ duration: 0.4, ease }}
-        />
-      ))}
+      <m.path
+        d={STROKE_A}
+        initial={false}
+        animate={paused ? atEnd(TRIANGLE_SIDES, LENGTH_A) : atStart(BAR, LENGTH_A)}
+        transition={MORPH}
+      />
+      <m.path
+        d={STROKE_B}
+        initial={false}
+        animate={paused ? atEnd(TRIANGLE_EDGE, LENGTH_B) : atStart(BAR, LENGTH_B)}
+        transition={MORPH}
+      />
     </svg>
   );
 }
