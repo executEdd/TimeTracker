@@ -24,7 +24,22 @@
       "enum": ["call", "meeting", "authority", "out_of_office"],
       "description": "Llamada, reunión, autoridad o salida."
     },
-    "note": { "type": "string" }
+    "note": { "type": "string" },
+    "client_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Cliente que eligió el usuario (manual, botón rápido o inactivo reasignado)."
+    },
+    "process_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Proceso que eligió el usuario."
+    },
+    "idle_resolution": {
+      "type": "string",
+      "enum": ["discard", "keep", "reassign"],
+      "description": "Qué decidió el usuario en el aviso de inactividad: no contar, sumar a lo anterior o reasignar."
+    }
   },
   "allOf": [
     {
@@ -34,6 +49,17 @@
     {
       "if": { "properties": { "kind": { "const": "external" } } },
       "then": { "required": ["external_type"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "idle" } } },
+      "then": { "required": ["idle_resolution"] }
+    },
+    {
+      "if": {
+        "properties": { "idle_resolution": { "const": "reassign" } },
+        "required": ["idle_resolution"]
+      },
+      "then": { "required": ["client_id", "process_id"] }
     }
   ],
   "$defs": {
