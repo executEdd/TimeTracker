@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { setSession } from '../auth/session';
+import GlassBackdrop from '../components/GlassBackdrop';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -26,8 +27,12 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-6">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded border bg-white p-6">
+    <div className="relative flex min-h-screen items-center justify-center p-6 text-[#171717]">
+      <GlassBackdrop />
+      <form
+        onSubmit={submit}
+        className="w-full max-w-sm space-y-4 rounded-[20px] border border-white/70 bg-white/60 p-8 shadow-[0_8px_24px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] backdrop-blur-xl"
+      >
         <h1 className="text-xl font-semibold">Iniciar sesión</h1>
         <label className="block space-y-1 text-sm">
           <span className="text-gray-600">Correo</span>
@@ -37,7 +42,7 @@ export default function Login() {
             autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded border px-2 py-1.5"
+            className="h-10 w-full rounded-[10px] border border-[#171717]/10 bg-white/80 px-3"
           />
         </label>
         <label className="block space-y-1 text-sm">
@@ -48,14 +53,14 @@ export default function Login() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded border px-2 py-1.5"
+            className="h-10 w-full rounded-[10px] border border-[#171717]/10 bg-white/80 px-3"
           />
         </label>
         {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <button
           type="submit"
           disabled={pending}
-          className="w-full rounded bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50"
+          className="h-10 w-full rounded-[10px] bg-[#171717] px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#262626] disabled:opacity-50"
         >
           {pending ? 'Entrando…' : 'Entrar'}
         </button>
