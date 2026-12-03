@@ -65,6 +65,33 @@ paths:
         "401":
           description: Sin token válido
 
+  /classification/preview:
+    post:
+      summary: Cliente y proceso que se detectan en una ventana, sin guardar nada
+      description: El "Ahora" del panel del agente (D2.8). Aplica las reglas de ruta, encabezado y alias.
+      operationId: previewClassification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [window]
+              properties:
+                window:
+                  $ref: "./events.schema.json#/$defs/WindowInfo"
+      responses:
+        "200":
+          description: Lo detectado; `null` si ninguna regla acierta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassificationPreview"
+        "400":
+          description: Ventana inválida
+        "401":
+          description: Sin token válido
+
   /blocks:
     post:
       summary: Registra una actividad manual del usuario del token
@@ -170,6 +197,41 @@ components:
         is_external:
           type: boolean
           description: Actividad fuera de la computadora (reunión, llamada)
+
+    ClassificationPreview:
+      type: object
+      required: [client, process, classified_by]
+      properties:
+        client:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+        process:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, code, name, color]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                code:
+                  type: integer
+                name:
+                  type: string
+                color:
+                  type: string
+        classified_by:
+          type: string
+          enum: [FOLDER, HEADER, ALIAS, NONE]
+          description: Regla que encontró al cliente
 
     NewManualBlock:
       type: object

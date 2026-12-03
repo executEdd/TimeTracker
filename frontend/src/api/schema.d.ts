@@ -61,6 +61,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/classification/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cliente y proceso que se detectan en una ventana, sin guardar nada
+         * @description El "Ahora" del panel del agente (D2.8). Aplica las reglas de ruta, encabezado y alias.
+         */
+        post: operations["previewClassification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks": {
         parameters: {
             query?: never;
@@ -117,6 +137,25 @@ export interface components {
             url_patterns: string[];
             /** @description Actividad fuera de la computadora (reunión, llamada) */
             is_external: boolean;
+        };
+        ClassificationPreview: {
+            client: null | {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            process: null | {
+                /** Format: uuid */
+                id: string;
+                code: number;
+                name: string;
+                color: string;
+            };
+            /**
+             * @description Regla que encontró al cliente
+             * @enum {string}
+             */
+            classified_by: "FOLDER" | "HEADER" | "ALIAS" | "NONE";
         };
         NewManualBlock: {
             /** Format: uuid */
@@ -306,6 +345,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Process"][];
                 };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewClassification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    window: components["schemas"]["WindowInfo"];
+                };
+            };
+        };
+        responses: {
+            /** @description Lo detectado; `null` si ninguna regla acierta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationPreview"];
+                };
+            };
+            /** @description Ventana inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Sin token válido */
             401: {
