@@ -1,9 +1,11 @@
 // Actividad manual: tiempo que no capturó el agente (visitas, viajes, llamadas desde el celular).
 import { type FormEvent, useState } from 'react';
-import type { Client, ManualBlockInput, Process } from '../api/provisional';
-import { parseHM } from '../lib/time';
+import type { Client, ManualBlockInput, Process } from '../../api/provisional';
+import { parseHM } from '../../lib/time';
+import Button from '../ui/Button';
+import { Field, Input, Select, Textarea } from '../ui/controls';
+import Modal, { ModalActions } from '../ui/Modal';
 import ClientSelect from './ClientSelect';
-import Modal from './Modal';
 
 interface Props {
   date: string;
@@ -39,18 +41,12 @@ export default function ManualActivityDialog({
 
   return (
     <Modal title="Actividad manual" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3 text-sm">
-        <div className="space-y-1">
-          <span className="text-gray-700">Cliente</span>
+      <form onSubmit={submit} className="space-y-4">
+        <Field label="Cliente">
           <ClientSelect clients={clients} value={clientId} onChange={setClientId} />
-        </div>
-        <label className="block space-y-1">
-          <span className="text-gray-700">Actividad</span>
-          <select
-            value={processId}
-            onChange={(e) => setProcessId(e.target.value)}
-            className="w-full rounded border bg-white px-2 py-1"
-          >
+        </Field>
+        <Field label="Actividad">
+          <Select value={processId} onChange={(e) => setProcessId(e.target.value)}>
             <option value="" disabled>
               Elige una actividad
             </option>
@@ -59,47 +55,38 @@ export default function ManualActivityDialog({
                 {p.name}
               </option>
             ))}
-          </select>
-        </label>
-        <div className="flex gap-3">
-          <label className="block space-y-1">
-            <span className="text-gray-700">Fecha</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="rounded border px-2 py-1"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-gray-700">Duración (H:MM)</span>
-            <input
+          </Select>
+        </Field>
+        <div className="grid grid-cols-2 gap-4">
+          <Field label="Fecha">
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label="Duración (H:MM)">
+            <Input
               value={time}
               placeholder="3:00"
               onChange={(e) => setTime(e.target.value)}
-              className="w-24 rounded border px-2 py-1 font-mono"
+              className="font-mono"
             />
-          </label>
+          </Field>
         </div>
-        <label className="block space-y-1">
-          <span className="text-gray-700">Notas</span>
-          <textarea
+        <Field label="Notas">
+          <Textarea
             value={notes}
             rows={2}
             placeholder="Por ejemplo: visita a la Secretaría de Finanzas"
             onChange={(e) => setNotes(e.target.value)}
-            className="w-full rounded border px-2 py-1"
           />
-        </label>
-        {error && <p className="text-red-600">{error}</p>}
-        <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className="px-3 py-1.5 text-gray-600">
+        </Field>
+        {error && <p className="text-negative text-sm">{error}</p>}
+        <ModalActions>
+          <Button variant="ghost" onClick={onClose}>
             Cancelar
-          </button>
-          <button type="submit" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+          </Button>
+          <Button type="submit" variant="primary">
             Guardar
-          </button>
-        </div>
+          </Button>
+        </ModalActions>
       </form>
     </Modal>
   );

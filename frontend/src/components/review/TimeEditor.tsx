@@ -1,6 +1,8 @@
 // Editor de la duración de un bloque (H:MM). Cambiar el tiempo exige escribir el motivo.
 import { type FormEvent, useState } from 'react';
-import { formatHM, parseHM } from '../lib/time';
+import { formatHM, parseHM } from '../../lib/time';
+import Button from '../ui/Button';
+import { Input } from '../ui/controls';
 
 interface Props {
   seconds: number;
@@ -22,30 +24,31 @@ export default function TimeEditor({ seconds, onSave, onCancel }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-1 text-sm">
-      <div className="flex gap-1">
-        <input
+    <form onSubmit={submit} className="flex w-60 flex-col gap-2">
+      <div className="flex gap-2">
+        <Input
           aria-label="Tiempo (H:MM)"
           value={text}
+          autoFocus
           onChange={(e) => setText(e.target.value)}
-          className="w-16 rounded border px-1 py-0.5 font-mono"
+          className="h-8 w-16 font-mono"
         />
-        <input
+        <Input
           aria-label="Motivo del ajuste"
           placeholder="Motivo"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="w-40 rounded border px-1 py-0.5"
+          className="h-8 min-w-0 flex-1"
         />
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      <div className="flex gap-2">
-        <button type="submit" className="rounded bg-gray-900 px-2 py-0.5 text-xs text-white">
+      {error && <p className="text-negative text-xs">{error}</p>}
+      <div className="flex gap-1">
+        <Button type="submit" variant="primary" size="sm">
           Guardar
-        </button>
-        <button type="button" onClick={onCancel} className="text-xs text-gray-500">
+        </Button>
+        <Button variant="ghost" size="sm" onClick={onCancel}>
           Cancelar
-        </button>
+        </Button>
       </div>
     </form>
   );

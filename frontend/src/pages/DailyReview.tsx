@@ -3,18 +3,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process } from '../api/provisional';
-import BlockTable from '../components/BlockTable';
-import ManualActivityDialog from '../components/ManualActivityDialog';
-import SplitDialog from '../components/SplitDialog';
+import BlockTable from '../components/review/BlockTable';
+import DayConfirmedToast from '../components/review/DayConfirmedToast';
+import DayHeader from '../components/review/DayHeader';
+import ManualActivityDialog from '../components/review/ManualActivityDialog';
+import SelectionBar from '../components/review/SelectionBar';
+import SplitDialog from '../components/review/SplitDialog';
+import Alert from '../components/ui/Alert';
+import EmptyState, { Loading } from '../components/ui/EmptyState';
+import useConfirm from '../components/ui/useConfirm';
 import { daySummary } from '../lib/blocks';
-import { formatHM, todayInMexico } from '../lib/time';
+import { messageOf } from '../lib/errors';
+import { todayInMexico } from '../lib/time';
 
 // Jornada contra la que se compara el día. Pasará a venir de Ajustes (W8).
 const WORKDAY_SECONDS = 8 * 3600;
-
-// El mensaje del backend si lo trae; si no, uno genérico.
-const messageOf = (error: unknown, fallback: string) =>
-  (error as { message?: string } | undefined)?.message ?? fallback;
 
 export default function DailyReview() {
   const [date, setDate] = useState(todayInMexico);
@@ -24,6 +27,8 @@ export default function DailyReview() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'split' | 'manual' | null>(null);
+  const [dayConfirmed, setDayConfirmed] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     api.GET('/catalog/clients').then(({ data }) => setClients(data ?? []));
@@ -60,6 +65,7 @@ export default function DailyReview() {
     const { error } = await action();
     if (error) setError(messageOf(error, 'No se pudo completar la acción'));
     await load();
+    return !error;
   }
 
   const ids = [...selected];
@@ -68,17 +74,27 @@ export default function DailyReview() {
 
   const confirmSelected = () => run(() => api.POST('/blocks/confirm', { body: { ids } }));
 
-  const confirmDay = () => {
-    if (!window.confirm('¿Confirmar todos los bloques pendientes del día? Ya no se podrán editar.'))
-      return;
-    run(() => api.POST('/blocks/confirm', { body: { date } }));
-  };
+  async function confirmDay() {
+    const ok = await confirm({
+      title: 'Confirmar el día',
+      message: 'Se confirman todos los bloques pendientes del día y ya no se podrán editar.',
+      action: 'Confirmar todo el día',
+    });
+    if (ok && (await run(() => api.POST('/blocks/confirm', { body: { date } }))))
+      setDayConfirmed(true);
+  }
 
   const merge = () => run(() => api.POST('/blocks/merge', { body: { ids } }));
 
-  const discard = () => {
+  async function discard() {
     const what = ids.length === 1 ? 'el bloque seleccionado' : `los ${ids.length} bloques`;
-    if (!window.confirm(`¿Descartar ${what}? Su tiempo no contará.`)) return;
+    const ok = await confirm({
+      title: 'Descartar',
+      message: `Se descarta ${what} y su tiempo no contará.`,
+      action: 'Descartar',
+      danger: true,
+    });
+    if (!ok) return;
     run(async () => {
       for (const id of ids) {
         const { error } = await api.POST('/blocks/{id}/discard', { params: { path: { id } } });
@@ -86,7 +102,7 @@ export default function DailyReview() {
       }
       return {};
     });
-  };
+  }
 
   function toggle(id: string) {
     setSelected((current) => {
@@ -102,77 +118,39 @@ export default function DailyReview() {
   }
 
   const summary = daySummary(blocks ?? []);
-  const progress = Math.min(100, (summary.totalSeconds / WORKDAY_SECONDS) * 100);
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl font-semibold">Revisión diaria</h1>
-          <input
-            type="date"
-            aria-label="Fecha"
-            value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="rounded border px-2 py-1 text-sm"
-          />
-        </div>
-        <div className="flex items-center gap-4 text-sm">
-          {summary.unclassified > 0 && (
-            <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">
-              {summary.unclassified} sin clasificar
-            </span>
-          )}
-          <div className="w-56 space-y-1">
-            <div className="flex justify-between">
-              <span className="text-gray-500">Total del día</span>
-              <span className="font-mono tabular-nums">
-                {formatHM(summary.totalSeconds)} de {formatHM(WORKDAY_SECONDS)}
-              </span>
-            </div>
-            <div className="h-2 rounded bg-gray-200">
-              <div className="h-2 rounded bg-gray-800" style={{ width: `${progress}%` }} />
-            </div>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <DayHeader
+        date={date}
+        onDateChange={setDate}
+        totalSeconds={summary.totalSeconds}
+        workdaySeconds={WORKDAY_SECONDS}
+        unclassified={summary.unclassified}
+      />
 
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 rounded bg-gray-50 px-3 py-2 text-sm">
-        {ids.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-2 text-gray-600">
-              {ids.length} {ids.length === 1 ? 'seleccionado' : 'seleccionados'}
-            </span>
-            <ActionButton onClick={confirmSelected}>Confirmar</ActionButton>
-            <ActionButton onClick={merge} disabled={ids.length < 2}>
-              Unir
-            </ActionButton>
-            <ActionButton onClick={() => setDialog('split')} disabled={!toSplit}>
-              Dividir
-            </ActionButton>
-            <ActionButton onClick={discard} danger>
-              Descartar
-            </ActionButton>
-          </div>
-        ) : (
-          <span className="text-gray-500">
-            Selecciona bloques para confirmarlos, unirlos o dividirlos.
-          </span>
-        )}
-        <div className="flex gap-2">
-          <ActionButton onClick={() => setDialog('manual')}>+ Actividad manual</ActionButton>
-          <ActionButton onClick={confirmDay} disabled={pending.length === 0} primary>
-            Confirmar todo el día
-          </ActionButton>
-        </div>
-      </div>
+      <SelectionBar
+        count={ids.length}
+        canMerge={ids.length >= 2}
+        canSplit={Boolean(toSplit)}
+        canConfirmDay={pending.length > 0}
+        onConfirm={confirmSelected}
+        onMerge={merge}
+        onSplit={() => setDialog('split')}
+        onDiscard={discard}
+        onManual={() => setDialog('manual')}
+        onConfirmDay={confirmDay}
+      />
 
-      {error && <p className="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {error && <Alert>{error}</Alert>}
 
       {blocks === null ? (
-        <p className="text-sm text-gray-500">Cargando…</p>
+        <Loading />
       ) : blocks.length === 0 ? (
-        <p className="text-sm text-gray-500">No hay actividad registrada este día.</p>
+        <EmptyState
+          title="No hay actividad registrada este día"
+          hint="Cuando el agente registre actividad, aparecerá aquí para revisarla."
+        />
       ) : (
         <BlockTable
           blocks={blocks}
@@ -207,32 +185,8 @@ export default function DailyReview() {
           onSubmit={(body) => run(() => api.POST('/blocks', { body }))}
         />
       )}
+      {confirmDialog}
+      <DayConfirmedToast show={dayConfirmed} onDone={() => setDayConfirmed(false)} />
     </div>
-  );
-}
-
-interface ActionButtonProps {
-  onClick: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  danger?: boolean;
-  children: React.ReactNode;
-}
-
-function ActionButton({ onClick, disabled, primary, danger, children }: ActionButtonProps) {
-  const style = primary
-    ? 'bg-gray-900 text-white'
-    : danger
-      ? 'border border-red-300 bg-white text-red-700'
-      : 'border bg-white text-gray-800';
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className={`rounded px-3 py-1 ${style} disabled:cursor-not-allowed disabled:opacity-40`}
-    >
-      {children}
-    </button>
   );
 }

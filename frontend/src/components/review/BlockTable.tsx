@@ -1,14 +1,19 @@
 // Tabla de bloques del día (spec §6): una fila por bloque, con cliente, proceso, trazabilidad,
-// tiempo, origen y reproceso. Los bloques confirmados se ven atenuados y no se editan.
+// tiempo, origen y reproceso. La fila seleccionada lleva el filo dorado; los bloques confirmados
+// se ven atenuados, con candado, y no se editan.
+import { ChevronDown, Lock } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import { api } from '../api/client';
-import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../api/provisional';
-import { effectiveSeconds } from '../lib/blocks';
-import { formatHM } from '../lib/time';
+import { api } from '../../api/client';
+import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../../api/provisional';
+import { effectiveSeconds } from '../../lib/blocks';
+import { formatHM } from '../../lib/time';
+import { Checkbox, Select } from '../ui/controls';
+import { cx } from '../ui/cx';
+import DataTable from '../ui/DataTable';
 import ClientSelect from './ClientSelect';
-import GlassTable from './GlassTable';
-import { PILL } from './glass';
 import TimeEditor from './TimeEditor';
+import ToolTags from './ToolTags';
+import TraceList from './TraceList';
 
 interface Props {
   blocks: Block[];
@@ -26,42 +31,17 @@ const ORIGIN_LABELS: Record<Block['origin'], string> = {
   MANUAL: 'Manual',
 };
 
-const ORIGIN_STYLES: Record<Block['origin'], string> = {
-  AUTO: 'bg-gray-100 text-gray-700',
-  ADJUSTED: 'bg-blue-50 text-blue-700',
-  MANUAL: 'bg-purple-50 text-purple-700',
-};
-
-// Cómo se ve cada herramienta en la columna de trazabilidad.
-const TOOLS: Record<string, { label: string; style: string }> = {
-  'EXCEL.EXE': { label: 'Excel', style: 'bg-green-100 text-green-800' },
-  'NOI.exe': { label: 'NOI', style: 'bg-sky-100 text-sky-800' },
-  'COI.exe': { label: 'COI', style: 'bg-indigo-100 text-indigo-800' },
-  'chrome.exe': { label: 'Chrome', style: 'bg-yellow-100 text-yellow-800' },
-  'msedge.exe': { label: 'Edge', style: 'bg-cyan-100 text-cyan-800' },
-  'WhatsApp.exe': { label: 'WhatsApp', style: 'bg-emerald-100 text-emerald-800' },
-  Teléfono: { label: 'Teléfono', style: 'bg-orange-100 text-orange-800' },
-  Reunión: { label: 'Reunión', style: 'bg-teal-100 text-teal-800' },
-};
-
-const toolOf = (name: string) => TOOLS[name] ?? { label: name, style: 'bg-gray-100 text-gray-700' };
-
 export default function BlockTable(props: Props) {
   const { blocks, selected, onToggleAll } = props;
   const editable = blocks.filter((b) => b.status === 'PENDING');
   const allSelected = editable.length > 0 && editable.every((b) => selected.has(b.id));
 
   return (
-    <GlassTable>
+    <DataTable>
       <thead>
         <tr>
-          <th className="w-8">
-            <input
-              type="checkbox"
-              aria-label="Seleccionar todos"
-              checked={allSelected}
-              onChange={onToggleAll}
-            />
+          <th className="w-10">
+            <Checkbox aria-label="Seleccionar todos" checked={allSelected} onChange={onToggleAll} />
           </th>
           <th>Cliente</th>
           <th>Actividad</th>
@@ -76,7 +56,7 @@ export default function BlockTable(props: Props) {
           <BlockRow key={block.id} block={block} {...props} />
         ))}
       </tbody>
-    </GlassTable>
+    </DataTable>
   );
 }
 
@@ -94,6 +74,7 @@ function BlockRow({
   const [askCause, setAskCause] = useState(false);
 
   const locked = block.status !== 'PENDING';
+  const isSelected = selected.has(block.id);
   const seconds = effectiveSeconds(block);
 
   async function toggleTrace() {
@@ -113,45 +94,53 @@ function BlockRow({
 
   return (
     <Fragment>
-      <tr className={`align-top ${locked ? 'opacity-50' : ''}`}>
+      <tr
+        data-locked={locked || undefined}
+        className={cx(
+          'align-middle',
+          locked && 'text-ink-3 [&_select]:opacity-60',
+          isSelected && 'bg-raised/70 shadow-[inset_2px_0_0_var(--color-accent)]',
+        )}
+      >
         <td>
-          <input
-            type="checkbox"
-            aria-label="Seleccionar bloque"
-            checked={selected.has(block.id)}
-            disabled={locked}
-            onChange={() => onToggle(block.id)}
-          />
+          {locked ? (
+            <Lock size={14} strokeWidth={1.75} aria-label="Confirmado" className="text-ink-3" />
+          ) : (
+            <Checkbox
+              aria-label="Seleccionar bloque"
+              checked={isSelected}
+              onChange={() => onToggle(block.id)}
+            />
+          )}
         </td>
         <td className="w-48">
           <ClientSelect
-            pill
             clients={clients}
             value={block.client_id}
             disabled={locked}
             onChange={(client_id) => onPatch(block.id, { client_id })}
           />
         </td>
-        <td className="w-52">
+        <td className="w-80">
           <div className="flex items-center gap-2">
             <span
-              className="size-2.5 shrink-0 rounded-full"
+              className="size-2 shrink-0 rounded-full"
               style={{ backgroundColor: block.process_color }}
             />
-            <select
+            <Select
               aria-label="Actividad"
               value={block.process_id}
               disabled={locked}
               onChange={(e) => onPatch(block.id, { process_id: e.target.value })}
               title={block.process_name}
-              className={`w-full min-w-60 ${PILL}`}
+              className="w-full min-w-64"
             >
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         </td>
         <td>
@@ -159,14 +148,18 @@ function BlockRow({
             type="button"
             onClick={toggleTrace}
             title="Ver archivos y páginas"
-            className="flex flex-wrap items-center gap-1"
+            aria-expanded={expanded}
+            className="group flex items-center gap-1.5"
           >
-            {block.tools.map((t) => (
-              <span key={t} className={`rounded-full px-2 py-0.5 text-xs ${toolOf(t).style}`}>
-                {toolOf(t).label}
-              </span>
-            ))}
-            <span className="text-xs text-gray-400">{expanded ? '▴' : '▾'}</span>
+            <ToolTags tools={block.tools} />
+            <ChevronDown
+              size={14}
+              strokeWidth={1.75}
+              className={cx(
+                'shrink-0 text-ink-3 transition-transform group-hover:text-ink',
+                expanded && 'rotate-180',
+              )}
+            />
           </button>
         </td>
         <td>
@@ -185,33 +178,30 @@ function BlockRow({
               disabled={locked}
               onClick={() => setEditingTime(true)}
               title={block.adjust_reason ?? 'Editar el tiempo'}
-              className="font-mono tabular-nums hover:underline disabled:no-underline"
+              className="rounded-md px-1.5 py-0.5 font-mono tabular-nums transition-colors enabled:hover:bg-raised"
             >
               {formatHM(seconds)}
               {block.adjusted_seconds !== null && (
-                <span className="ml-1 text-xs text-gray-400 line-through">
+                <span className="ml-1.5 text-ink-3 text-xs line-through">
                   {formatHM(block.measured_seconds)}
                 </span>
               )}
             </button>
           )}
         </td>
-        <td>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${ORIGIN_STYLES[block.origin]}`}>
-            {ORIGIN_LABELS[block.origin]}
-          </span>
+        <td className={cx('text-xs', block.origin === 'AUTO' ? 'text-ink-3' : 'text-ink-2')}>
+          {ORIGIN_LABELS[block.origin]}
         </td>
         <td>
           <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label="Reproceso"
               checked={showCause}
               disabled={locked}
               onChange={(e) => toggleRework(e.target.checked)}
             />
             {showCause && (
-              <select
+              <Select
                 aria-label="¿Quién lo causó?"
                 value={block.rework_cause ?? ''}
                 disabled={locked}
@@ -221,24 +211,20 @@ function BlockRow({
                     rework_cause: e.target.value as 'CLIENT' | 'FIRM',
                   })
                 }
-                className={`h-7 rounded-full border px-2 text-xs ${
-                  block.rework_cause
-                    ? 'border-[#171717]/10 bg-white/80'
-                    : 'border-amber-400 bg-amber-50'
-                }`}
+                className={cx('h-8 text-xs', !block.rework_cause && 'border-warn/50 text-warn')}
               >
                 <option value="" disabled>
                   ¿Quién lo causó?
                 </option>
                 <option value="CLIENT">Cliente</option>
                 <option value="FIRM">Despacho</option>
-              </select>
+              </Select>
             )}
           </div>
         </td>
       </tr>
       {expanded && (
-        <tr className="bg-white/40">
+        <tr className="bg-page/40">
           <td />
           <td colSpan={6}>
             <TraceList events={events} />
@@ -246,32 +232,5 @@ function BlockRow({
         </tr>
       )}
     </Fragment>
-  );
-}
-
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString('es-MX', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Mexico_City',
-  });
-
-function TraceList({ events }: { events: ActivityEvent[] | null }) {
-  if (!events) return <p className="text-xs text-gray-500">Cargando…</p>;
-  if (events.length === 0) return <p className="text-xs text-gray-500">Sin eventos.</p>;
-  return (
-    <ul className="space-y-1 text-xs">
-      {events.map((e) => (
-        <li key={e.event_id} className="flex gap-3">
-          <span className="w-24 shrink-0 font-mono text-gray-500">
-            {timeOf(e.started_at)}–{timeOf(e.ended_at)}
-          </span>
-          <span className="w-24 shrink-0 font-medium">{e.window?.process_name ?? e.kind}</span>
-          <span className="truncate text-gray-700">
-            {e.window?.file_path ?? e.window?.url ?? e.window?.window_title ?? e.note}
-          </span>
-        </li>
-      ))}
-    </ul>
   );
 }

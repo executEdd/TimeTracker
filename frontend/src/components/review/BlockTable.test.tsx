@@ -1,7 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { mockBlocks, mockClients, mockProcesses } from '../api/mock';
-import type { Block } from '../api/provisional';
+import { mockBlocks, mockClients, mockProcesses } from '../../api/mock';
+import type { Block } from '../../api/provisional';
 import BlockTable from './BlockTable';
 
 const render = (blocks: Block[]) =>
@@ -24,25 +24,29 @@ describe('tabla de bloques', () => {
   const html = render(blocks);
 
   it('muestra una fila por bloque con el tiempo en H:MM', () => {
-    expect(html.match(/aria-label="Seleccionar bloque"/g)).toHaveLength(10);
+    expect(html.split('<tr').slice(2)).toHaveLength(blocks.length);
+    expect(html.match(/aria-label="Seleccionar bloque"/g)).toHaveLength(
+      blocks.filter((b) => b.status === 'PENDING').length,
+    );
     expect(html).toContain('1:05');
   });
 
-  it('un bloque sin cliente dice "Sin clasificar" en ámbar', () => {
+  it('un bloque sin cliente dice "Sin clasificar" y se marca', () => {
     const row = rowOf(
       html,
       blocks.findIndex((b) => b.client_id === null),
     );
     expect(row).toContain('Sin clasificar');
-    expect(row).toContain('bg-amber-50');
+    expect(row).toContain('data-unclassified="true"');
   });
 
-  it('un bloque confirmado se ve atenuado y no se edita', () => {
+  it('un bloque confirmado lleva candado y no se edita', () => {
     const row = rowOf(
       html,
       blocks.findIndex((b) => b.status === 'CONFIRMED'),
     );
-    expect(row).toContain('opacity-50');
+    expect(row).toContain('data-locked="true"');
+    expect(row).toContain('aria-label="Confirmado"');
     expect(row).toContain('disabled=""');
   });
 
