@@ -42,10 +42,13 @@ describe('acciones de la bandeja (simulación)', () => {
   it('dividir conserva el total del bloque', () => {
     const d = '2026-11-04';
     const [rest, part] = dataOf(
-      splitMockBlock(id(d, 1), { seconds: 900, client_id: 'c-planeta', process_id: 'p-envio' }),
+      splitMockBlock(id(d, 1), { seconds: 900, client_id: 'c-planeta', process_id: 'p-diot' }),
     );
     expect(seconds(rest) + seconds(part)).toBe(3900);
-    expect(part).toMatchObject({ client_name: 'Planeta', process_name: 'Envío de información' });
+    expect(part).toMatchObject({
+      client_name: 'Planeta',
+      process_name: 'INFORMATIVA FEDERAL DIOT',
+    });
   });
 
   it('la parte nueva debe durar menos que el bloque', () => {
@@ -79,7 +82,7 @@ describe('acciones de la bandeja (simulación)', () => {
     const block = dataOf(
       createManualMockBlock({
         client_id: 'c-luis',
-        process_id: 'p-visita',
+        process_id: 'p-atencion',
         date: '2026-11-09',
         seconds: 3 * 3600,
         notes: 'Visita a Pachuca',

@@ -39,12 +39,12 @@ describe('catálogo (simulación)', () => {
     });
   });
 
-  it('no deja dos procesos con el mismo nombre', () => {
-    expect(saveMockProcess('p-llamada', { name: 'reunión' })).toMatchObject({ status: 409 });
+  it('no deja dos actividades con el mismo nombre', () => {
+    expect(saveMockProcess('p-atencion', { name: 'nomina' })).toMatchObject({ status: 409 });
   });
 
-  it('edita las palabras clave de un proceso', () => {
-    const result = saveMockProcess('p-envio', { keywords: ['envío', 'acuse'] });
-    expect(result).toMatchObject({ data: { id: 'p-envio', keywords: ['envío', 'acuse'] } });
+  it('edita las palabras clave de una actividad', () => {
+    const result = saveMockProcess('p-diot', { keywords: ['envío', 'acuse'] });
+    expect(result).toMatchObject({ data: { id: 'p-diot', keywords: ['envío', 'acuse'] } });
   });
 });

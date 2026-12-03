@@ -123,26 +123,53 @@ const makeProcess = (
   ...rules,
 });
 
+// Catálogo de actividades que nos dio el despacho, con sus nombres tal cual.
 export const mockProcesses: MockProcess[] = [
-  makeProcess('p-nominas', 'Nóminas', '#2563eb', {
-    executables: ['NOI.exe'],
-    keywords: ['nómina', 'prenómina', 'timbrado', 'finiquito', 'aguinaldo', 'cuotas'],
-    url_patterns: ['idse', 'sua', 'infonavit'],
+  makeProcess('p-constancia', 'CONSTANCIA DE SITUACION FISCAL Y 32-D (IMSS-SAT-INFO)', '#ca8a04', {
+    keywords: ['constancia', '32-D', 'opinión de cumplimiento'],
   }),
-  makeProcess('p-impuestos', 'Impuestos', '#dc2626', {
-    executables: ['COI.exe'],
-    keywords: ['declaración', 'ISR', 'IVA'],
+  makeProcess('p-impuestos', 'IMPUESTOS FEDERALES Y ESTATALES', '#dc2626', {
+    keywords: ['declaración', 'ISR', 'IVA', 'ISN'],
     url_patterns: ['sat.gob.mx'],
   }),
-  makeProcess('p-facturacion', 'Facturación', '#16a34a', {
-    executables: ['SAE.exe'],
-    keywords: ['factura', 'CFDI'],
+  makeProcess('p-nominas', 'NOMINA', '#2563eb', {
+    executables: ['NOI.exe'],
+    keywords: ['nómina', 'prenómina', 'timbrado', 'finiquito', 'aguinaldo'],
   }),
-  makeProcess('p-envio', 'Envío de información', '#9333ea', { keywords: ['envío', 'entrega'] }),
-  makeProcess('p-defensa', 'Defensa fiscal', '#ea580c', { keywords: ['requerimiento', 'recurso'] }),
-  makeProcess('p-reunion', 'Reunión', '#0891b2', { is_external: true }),
-  makeProcess('p-llamada', 'Llamada', '#ca8a04', { is_external: true }),
-  makeProcess('p-visita', 'Visita de autoridad', '#4b5563', { is_external: true }),
+  makeProcess('p-facturacion', 'FACTURACION Y COMPLEMENTO', '#16a34a', {
+    executables: ['SAE.exe'],
+    keywords: ['factura', 'CFDI', 'complemento de pago'],
+  }),
+  makeProcess('p-diot', 'INFORMATIVA FEDERAL DIOT', '#9333ea', { keywords: ['DIOT'] }),
+  makeProcess('p-ss', 'S.S. SUA-SIPARE-IDSE-CONCILIACION', '#db2777', {
+    executables: ['SUA.exe'],
+    keywords: ['cuotas', 'SIPARE', 'conciliación'],
+    url_patterns: ['idse', 'sipare'],
+  }),
+  makeProcess('p-imss', 'MOVIMIENTOS IMSS', '#4f46e5', {
+    keywords: ['alta IMSS', 'baja IMSS', 'modificación salarial'],
+    url_patterns: ['imss.gob.mx'],
+  }),
+  makeProcess('p-contabilidad-e', 'CONTABILIDAD ELECTRONICA', '#0d9488', {
+    keywords: ['balanza', 'catálogo de cuentas'],
+  }),
+  makeProcess('p-informativas-ss', 'INFORMATIVAS S.S. ICSOE-SISUB-SIROC', '#65a30d', {
+    keywords: ['ICSOE', 'SISUB', 'SIROC'],
+  }),
+  makeProcess('p-estados', 'ESTADOS FINANCIEROS', '#0284c7', {
+    keywords: ['estado de resultados', 'balance general'],
+  }),
+  makeProcess('p-contabilidad', 'CONTABILIDAD', '#4b5563', {
+    executables: ['COI.exe'],
+    keywords: ['póliza'],
+  }),
+  makeProcess('p-papeles', 'PAPELES DE TRABAJO - DETERM. DE IMPUESTOS', '#c026d3', {
+    keywords: ['papel de trabajo', 'determinación'],
+  }),
+  makeProcess('p-defensa', 'MEDIOS DE DEFENSA', '#ea580c', {
+    keywords: ['requerimiento', 'recurso', 'juicio'],
+  }),
+  makeProcess('p-atencion', 'ATENCION A CLIENTE - REUNION', '#0891b2', { is_external: true }),
 ];
 
 type BlockSeed = Pick<MockBlock, 'measured_seconds' | 'tools'> &
@@ -163,7 +190,7 @@ const blockSeeds: BlockSeed[] = [
     measured_seconds: 3000,
     tools: ['COI.exe', 'EXCEL.EXE'],
   },
-  { client: null, process: 'p-envio', measured_seconds: 900, tools: ['WhatsApp.exe'] },
+  { client: null, process: 'p-diot', measured_seconds: 900, tools: ['WhatsApp.exe'] },
   {
     client: 'c-renacido',
     process: 'p-nominas',
@@ -173,7 +200,7 @@ const blockSeeds: BlockSeed[] = [
     origin: 'ADJUSTED',
     tools: ['EXCEL.EXE', 'NOI.exe'],
   },
-  { client: 'c-luis', process: 'p-reunion', measured_seconds: 3600, tools: ['Reunión'] },
+  { client: 'c-luis', process: 'p-atencion', measured_seconds: 3600, tools: ['Reunión'] },
   {
     client: 'c-veronica',
     process: 'p-impuestos',
@@ -193,7 +220,7 @@ const blockSeeds: BlockSeed[] = [
   },
   {
     client: 'c-luis',
-    process: 'p-llamada',
+    process: 'p-atencion',
     measured_seconds: 600,
     origin: 'MANUAL',
     notes: 'Llamada desde el celular',
