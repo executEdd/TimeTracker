@@ -10,6 +10,7 @@ mod catalog;
 mod commands;
 mod external;
 mod idle_prompt;
+mod manual;
 mod panel;
 mod sync;
 #[cfg(test)]

@@ -42,6 +42,8 @@ export const commands = {
 	classifyNow: (options?: InvokeOptions) => __TAURI_INVOKE<Detected_Serialize | null>("classify_now", undefined, options),
 	/**  Total del día y bloques sin clasificar (el "Hoy" del panel). */
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
+	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
+	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
 };
 
 /** Events */
@@ -165,6 +167,27 @@ export type IdleChoice =
 "keep" | 
 /**  Va al cliente y proceso elegidos (llamada o reunión). */
 "reassign";
+
+/**  Lo que llenó el usuario. `date` es el día local (AAAA-MM-DD). */
+export type ManualActivity = ManualActivity_Serialize | ManualActivity_Deserialize;
+
+/**  Lo que llenó el usuario. `date` es el día local (AAAA-MM-DD). */
+export type ManualActivity_Deserialize = {
+	client_id: string,
+	process_id: string,
+	date: string,
+	duration_seconds: number,
+	notes?: string | null,
+};
+
+/**  Lo que llenó el usuario. `date` es el día local (AAAA-MM-DD). */
+export type ManualActivity_Serialize = {
+	client_id: string,
+	process_id: string,
+	date: string,
+	duration_seconds: number,
+	notes: string | null,
+};
 
 /**  Avisa a las ventanas que la captura se pausó o se reanudó. */
 export type PauseChanged = {
