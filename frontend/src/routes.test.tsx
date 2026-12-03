@@ -55,6 +55,12 @@ describe('menú según el rol', () => {
     expect(html).toContain('href="/reportes"');
   });
 
+  it('un contador que entra directo a /usuarios vuelve al inicio', async () => {
+    loginAs('contador1');
+    const router = await load('/usuarios');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
   it('el administrador sí ve "Usuarios y tarifas"', async () => {
     loginAs('admin');
     expect(await render('/revision')).toContain('href="/usuarios"');
