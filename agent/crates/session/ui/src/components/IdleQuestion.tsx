@@ -87,6 +87,13 @@ export default function IdleQuestion({
         <p className="mt-0.5 text-ink-3 text-xs">
           ¿Qué deseas hacer con este tiempo? (de {time(ask.started_ms)} a {time(ask.ended_ms)})
         </p>
+        {ask.remaining > 1 && (
+          <p className="mt-0.5 text-amber-300/80 text-xs">
+            {ask.remaining - 1 === 1
+              ? 'Después hay otra ausencia sin responder'
+              : `Después hay ${ask.remaining - 1} ausencias sin responder`}
+          </p>
+        )}
       </div>
       <m.button
         type="button"

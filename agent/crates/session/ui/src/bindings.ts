@@ -44,6 +44,8 @@ export const commands = {
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
+	/**  "Ver mi día": abre la revisión diaria de la web en el navegador. */
+	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
 };
 
 /** Events */
@@ -140,10 +142,14 @@ export type ExternalNow = {
 	started_ms: number | null,
 };
 
-/**  El tiempo inactivo por el que pregunta el panel, en milisegundos desde 1970 (UTC). */
+/**
+ *  El tiempo inactivo por el que pregunta el panel, en milisegundos desde 1970 (UTC), y
+ *  cuántas ausencias faltan responder contando esta.
+ */
 export type IdleAsk = {
 	started_ms: number | null,
 	ended_ms: number | null,
+	remaining: number,
 };
 
 /**  Avisa a las ventanas que hay una pregunta nueva (`ask`) o que ya se respondió (`null`). */

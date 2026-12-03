@@ -37,9 +37,9 @@ fn main() {
         .setup(move |app| {
             specta.mount_events(app);
             auth::init(app.handle())?;
-            app.manage(idle_prompt::PendingIdle::default());
             app.manage(external::ExternalState::default());
             tray::create(app.handle())?;
+            idle_prompt::init(app.handle())?;
             activity::start(app.handle())?;
             sync::start(app.handle());
             panel::start_folder_refresh(app.handle());

@@ -113,9 +113,13 @@ async fn sync_once(
     };
 
     notify(app, queue, SyncPhase::Sending);
-    let result = client::send(http, &base_url, &token, &events).await;
-    let retry_at = Utc::now() + batch::retry_delay(*failures + 1);
-    let recorded = batch::record(&lock(queue), &events, result, retry_at);
+    let deliveries = batch::send_batch(http, &base_url, &token, &events).await;
+    let recorded = batch::record(
+        &lock(queue),
+        &deliveries,
+        Utc::now(),
+        batch::retry_delay(*failures + 1),
+    );
     let outcome = match recorded {
         Ok(outcome) => outcome,
         Err(e) => {
@@ -128,7 +132,7 @@ async fn sync_once(
         Outcome::Sent(result) => {
             *failures = 0;
             tracing::info!(
-                "enviados {} eventos ({} nuevos, {} repetidos)",
+                "lote de {} eventos: {} nuevos, {} repetidos",
                 events.len(),
                 result.accepted,
                 result.duplicates

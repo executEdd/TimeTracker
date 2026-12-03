@@ -29,6 +29,8 @@ pub enum SendError {
     Unauthorized,
     /// Sin conexión, tiempo agotado o un error del backend: se reintenta más tarde.
     Failed(String),
+    /// El backend no acepta el lote tal como va (400, 413 o 422): reintentarlo igual no sirve.
+    Rejected(String),
 }
 
 /// Manda `events` en un lote.
@@ -60,6 +62,14 @@ pub async fn send(
             }))
         }
         StatusCode::UNAUTHORIZED => Err(SendError::Unauthorized),
+        status @ (StatusCode::BAD_REQUEST
+        | StatusCode::PAYLOAD_TOO_LARGE
+        | StatusCode::UNPROCESSABLE_ENTITY) => {
+            let body = response.text().await.unwrap_or_default();
+            Err(SendError::Rejected(format!(
+                "el backend rechazó el lote ({status}): {body}"
+            )))
+        }
         status => {
             let body = response.text().await.unwrap_or_default();
             Err(SendError::Failed(format!(
