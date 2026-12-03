@@ -168,6 +168,12 @@ export default function TrayMenu() {
     };
   }, []);
 
+  // Si el panel se abre por primera vez estando inactivo (por ejemplo, desde el aviso "¿Sigues
+  // ahí?"), no hay presentación: Aura aparece directo en su lugar, dormida.
+  useEffect(() => {
+    if (away) setIntro(false);
+  }, [away]);
+
   // Distancia del lugar del personaje al centro del recuadro, medida antes de pintar.
   const mainRef = useRef<HTMLElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);

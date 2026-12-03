@@ -12,7 +12,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
         .commands(tauri_specta::collect_commands![
             is_paused,
             set_paused,
-            current_activity
+            current_activity,
+            open_panel
         ])
         .events(tauri_specta::collect_events![PauseChanged, ActivityNow])
 }
@@ -23,6 +24,13 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
 #[specta::specta]
 fn current_activity(state: State<'_, CurrentActivity>) -> Option<ActivityNow> {
     state.get()
+}
+
+/// Abre el panel de la bandeja (al responder el aviso "¿Sigues ahí?").
+#[tauri::command]
+#[specta::specta]
+fn open_panel(app: AppHandle) {
+    tray::show_panel(&app, None);
 }
 
 /// Si la captura está en pausa.

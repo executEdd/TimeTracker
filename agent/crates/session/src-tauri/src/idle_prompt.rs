@@ -6,10 +6,9 @@
 //!
 //! Pendiente (D2.6): preguntar al volver qué hacer con el tiempo inactivo.
 //!
-//! Regla del clic (D2.6, ver `docs/tareas/dev2-agente-app.md`): cuando el usuario responde con un
-//! clic, la UI cierra esta ventana y debe abrir el panel de la bandeja (`tray::show_panel`, con
-//! un comando nuevo para la UI). El panel muestra a Aura dormida mientras el estado siga en
-//! `idle`/`locked` y la despierta sola al volver a `active`.
+//! Al responder con un clic, la UI llama al comando `open_panel` (abre el panel de la bandeja) y
+//! cierra esta ventana. El panel muestra a Aura dormida mientras el estado siga en `idle`/`locked`
+//! y la despierta sola al volver a `active`.
 
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
 
