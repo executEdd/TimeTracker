@@ -222,6 +222,8 @@ mod tests {
 
         // Ya no queda nada que reenviar.
         assert_eq!(sync_once(&queue, "http://no-se-usa", later).await, None);
+        // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
+        drop(queue);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -239,6 +241,8 @@ mod tests {
         server.join().unwrap();
         // Sigue en la cola y disponible en cuanto haya token nuevo.
         assert_eq!(queue.next_batch(BATCH_SIZE, now).unwrap().len(), 1);
+        // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
+        drop(queue);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -259,6 +263,8 @@ mod tests {
                 .len(),
             1
         );
+        // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
+        drop(queue);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -303,6 +309,8 @@ mod tests {
             queue.next_batch(BATCH_SIZE, later).unwrap(),
             vec![events[1].clone()]
         );
+        // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
+        drop(queue);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -328,6 +336,8 @@ mod tests {
             queue.next_batch(BATCH_SIZE, now + retry_delay(1)).unwrap(),
             events[1..]
         );
+        // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
+        drop(queue);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
