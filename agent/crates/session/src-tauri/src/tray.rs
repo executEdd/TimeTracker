@@ -3,8 +3,8 @@
 //! Clic izquierdo en el ícono: abre el panel junto al reloj (solo Windows; en Linux el clic
 //! no llega y se usa "Abrir" del menú). Clic derecho: Abrir, Pausar, Cerrar sesión, Salir.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -33,12 +33,22 @@ static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Si la captura está en pausa. La respetan el ciclo principal (D2.3) y la UI.
 #[derive(Default)]
-pub struct PauseState(AtomicBool);
+pub struct PauseState {
+    paused: AtomicBool,
+    /// "Pausar"/"Reanudar" del menú del ícono, para que siga al estado aunque se pause desde el
+    /// panel o con un botón rápido.
+    menu_item: OnceLock<MenuItem<tauri::Wry>>,
+}
 
 impl PauseState {
     pub fn get(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
+        self.paused.load(Ordering::Relaxed)
     }
+}
+
+/// Texto del menú para el estado `paused`.
+fn pause_label(paused: bool) -> &'static str {
+    if paused { "Reanudar" } else { "Pausar" }
 }
 
 /// Avisa a las ventanas que la captura se pausó o se reanudó.
@@ -49,7 +59,13 @@ pub struct PauseChanged {
 
 /// Pausa o reanuda la captura y avisa a la UI.
 pub fn set_paused(app: &AppHandle, paused: bool) {
-    app.state::<PauseState>().0.store(paused, Ordering::Relaxed);
+    let state = app.state::<PauseState>();
+    state.paused.store(paused, Ordering::Relaxed);
+    if let Some(item) = state.menu_item.get()
+        && let Err(e) = item.set_text(pause_label(paused))
+    {
+        tracing::warn!("no se pudo cambiar el texto del menú: {e}");
+    }
     if let Err(e) = (PauseChanged { paused }).emit(app) {
         tracing::warn!("no se pudo avisar la pausa a la UI: {e}");
     }
@@ -60,7 +76,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     app.manage(PauseState::default());
 
     let open = MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Pausar", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", pause_label(false), true, None::<&str>)?;
+    let _ = app.state::<PauseState>().menu_item.set(pause.clone());
     let logout = MenuItem::with_id(app, "logout", "Cerrar sesión", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &pause, &logout, &quit])?;
@@ -74,10 +91,6 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "pause" => {
                 let paused = !app.state::<PauseState>().get();
                 set_paused(app, paused);
-                let label = if paused { "Reanudar" } else { "Pausar" };
-                if let Err(e) = pause.set_text(label) {
-                    tracing::warn!("no se pudo cambiar el texto del menú: {e}");
-                }
             }
             "logout" => crate::auth::logout(app),
             "quit" => app.exit(0),

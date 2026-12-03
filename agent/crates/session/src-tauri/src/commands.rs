@@ -32,7 +32,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             finish_external,
             classify_now,
             today_summary,
-            save_manual
+            save_manual,
+            open_day
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
@@ -167,6 +168,13 @@ async fn today_summary(app: AppHandle) -> Result<TodaySummary, String> {
 #[specta::specta]
 async fn save_manual(app: AppHandle, activity: ManualActivity) -> Result<(), String> {
     manual::save(&app, activity).await
+}
+
+/// "Ver mi día": abre la revisión diaria de la web en el navegador.
+#[tauri::command]
+#[specta::specta]
+fn open_day(app: AppHandle) -> Result<(), String> {
+    panel::open_day(&app)
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

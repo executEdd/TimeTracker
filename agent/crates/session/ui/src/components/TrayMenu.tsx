@@ -127,9 +127,9 @@ function useSession() {
   return [user, setUser] as const;
 }
 
-// En el navegador, `?inactivo` muestra la pregunta por 25 minutos de ausencia.
+// En el navegador, `?inactivo` muestra la pregunta por 25 minutos de ausencia (y otra más).
 const previewIdle: IdleAsk | null = new URLSearchParams(location.search).has('inactivo')
-  ? { started_ms: Date.now() - 25 * 60_000, ended_ms: Date.now() }
+  ? { started_ms: Date.now() - 25 * 60_000, ended_ms: Date.now(), remaining: 2 }
   : null;
 
 // Tiempo inactivo que falta responder (D2.6): lo pide al abrirse y luego escucha los cambios.
@@ -166,6 +166,12 @@ const absentLabel: Record<ActivityNow['state'], string> = {
 // Un clic con el mouse no deja el botón enfocado: el contorno de foco (que WebKitGTK y a
 // veces WebView2 muestran también tras un clic) queda solo para quien navega con el teclado.
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
+
+// "Ver mi día": la revisión diaria en la web. La dirección sale de `config.json` (en Rust); si
+// falla, el motivo queda en el log del agente.
+function openDay() {
+  if (isTauri()) commands.openDay().catch((e) => console.error('Ver mi día:', e));
+}
 
 // Una sola curva y dos duraciones para todo el recuadro.
 const ease = [0.22, 1, 0.36, 1] as const;
@@ -591,13 +597,13 @@ export default function TrayMenu() {
             />
           </m.fieldset>
 
-          {/* Actividad manual (D2.9) y el enlace a la web (D2.8), pendientes. */}
+          {/* Actividad manual (D2.9) y la revisión del día en la web (D2.8). */}
           <m.footer
             variants={section}
             className="mt-3 flex justify-between border-white/6 border-t pt-3 text-xs"
           >
             <LinkButton icon={Plus} label="Actividad manual" onClick={() => setManualOpen(true)} />
-            <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter />
+            <LinkButton icon={ArrowUpRight} label="Ver mi día" iconAfter onClick={openDay} />
           </m.footer>
         </>
       )}

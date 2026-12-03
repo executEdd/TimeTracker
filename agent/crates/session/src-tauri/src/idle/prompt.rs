@@ -5,6 +5,7 @@
 //! respuesta del usuario, [`idle_event`] arma el evento `kind: idle` que va a la cola.
 
 use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
 use timetracker_common::event::{ActivityEvent, Assignment, EventKind, IdleResolution};
 use uuid::Uuid;
 
@@ -13,7 +14,7 @@ use uuid::Uuid;
 pub const MIN_AWAY: TimeDelta = TimeDelta::minutes(1);
 
 /// Tiempo en que el usuario no estuvo: desde su última entrada hasta que volvió.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AwayPeriod {
     pub started_at: DateTime<Utc>,
     pub ended_at: DateTime<Utc>,

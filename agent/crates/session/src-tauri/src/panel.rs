@@ -2,6 +2,7 @@
 //! - "Ahora": `POST /classification/preview` con la ventana activa → cliente y proceso detectados.
 //! - "Hoy": `GET /agent/summary` → total del día y bloques sin clasificar.
 //! - Carpetas de los clientes (`GET /catalog/clients`) para la captura de rutas, cada 10 min.
+//! - "Ver mi día": abre la revisión diaria de la web en el navegador.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -246,5 +247,65 @@ mod tests {
             .unwrap_err();
         assert_eq!(error, ApiError::Unauthorized);
         server.join().unwrap();
+    }
+}
+
+/// Abre la revisión diaria de la web (`{web_base_url}/revision`) en el navegador predeterminado.
+pub fn open_day(app: &AppHandle) -> Result<(), String> {
+    let url = day_url(app.state::<Auth>().web_base_url())?;
+    open_in_browser(&url).map_err(|e| {
+        tracing::error!("no se pudo abrir {url}: {e}");
+        "No se pudo abrir el navegador".to_string()
+    })
+}
+
+/// Solo `http(s)://`: la dirección sale de `config.json` y no debe abrir un archivo o programa.
+fn day_url(web_base_url: &str) -> Result<String, String> {
+    let base = web_base_url.trim().trim_end_matches('/');
+    if !(base.starts_with("https://") || base.starts_with("http://")) {
+        tracing::error!("web_base_url no es una dirección web: {base}");
+        return Err("La dirección de la web en config.json no es válida".into());
+    }
+    Ok(format!("{base}/revision"))
+}
+
+#[cfg(windows)]
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    // El Explorador abre la dirección con el navegador predeterminado del usuario.
+    std::process::Command::new("explorer")
+        .arg(url)
+        .spawn()
+        .map(drop)
+}
+
+/// Solo para desarrollar en Linux; el agente se instala únicamente en Windows.
+#[cfg(not(windows))]
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open")
+        .arg(url)
+        .spawn()
+        .map(drop)
+}
+
+#[cfg(test)]
+mod open_day_tests {
+    use super::day_url;
+
+    #[test]
+    fn ver_mi_dia_abre_la_revision_diaria() {
+        assert_eq!(
+            day_url("https://tt.despacho.mx/").unwrap(),
+            "https://tt.despacho.mx/revision"
+        );
+        assert_eq!(
+            day_url("http://localhost:5173").unwrap(),
+            "http://localhost:5173/revision"
+        );
+    }
+
+    #[test]
+    fn una_direccion_que_no_es_web_no_se_abre() {
+        assert!(day_url(r"C:\Windows\System32\calc.exe").is_err());
+        assert!(day_url("file:///C:/").is_err());
     }
 }

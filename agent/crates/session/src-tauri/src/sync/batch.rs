@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use timetracker_common::event::ActivityEvent;
 use timetracker_session_core::storage::{Queue, StorageError};
 
-use super::client::{IngestResult, SendError};
+use super::client::{self, IngestResult, SendError};
 
 /// Eventos por lote.
 pub const BATCH_SIZE: usize = 100;
@@ -25,9 +25,14 @@ pub fn retry_delay(failures: u32) -> Duration {
     RETRY_DELAYS[i.min(RETRY_DELAYS.len() - 1)]
 }
 
+/// Un evento que el backend rechaza aunque vaya solo se aparta este tiempo: no frena a los
+/// demás, y si el backend se corrige, llega en un reintento posterior.
+pub const REJECTED_DELAY: Duration = Duration::from_secs(6 * 60 * 60);
+
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
-    /// El backend recibió el lote; los eventos salieron de la cola.
+    /// El backend recibió el lote; los eventos salieron de la cola. Los que rechazó uno por
+    /// uno quedaron apartados por [`REJECTED_DELAY`].
     Sent(IngestResult),
     /// No llegó: los eventos esperan hasta `retry_at`.
     Failed,
@@ -35,25 +40,86 @@ pub enum Outcome {
     Unauthorized,
 }
 
-/// Aplica a la cola el resultado de enviar `events`.
+/// Lo que respondió el backend a un envío de `events`.
+#[derive(Debug)]
+pub struct Delivery<'a> {
+    pub events: &'a [ActivityEvent],
+    pub result: Result<IngestResult, SendError>,
+}
+
+/// Envía `events` en un lote. Si el backend rechaza el lote entero (por ejemplo, un evento que
+/// no cumple el esquema), los reenvía uno por uno para que solo se aparte el que no acepta.
+/// Deja de reenviar al primer 401 o fallo de conexión: lo que no se envió sigue en la cola.
+pub async fn send_batch<'a>(
+    http: &reqwest::Client,
+    base_url: &str,
+    token: &str,
+    events: &'a [ActivityEvent],
+) -> Vec<Delivery<'a>> {
+    let result = client::send(http, base_url, token, events).await;
+    if events.len() == 1 || !matches!(result, Err(SendError::Rejected(_))) {
+        return vec![Delivery { events, result }];
+    }
+    tracing::warn!(
+        "el backend rechazó un lote de {} eventos; se reenvían uno por uno",
+        events.len()
+    );
+    let mut deliveries = Vec::with_capacity(events.len());
+    for one in events.chunks(1) {
+        let result = client::send(http, base_url, token, one).await;
+        let stop = matches!(result, Err(SendError::Unauthorized | SendError::Failed(_)));
+        deliveries.push(Delivery {
+            events: one,
+            result,
+        });
+        if stop {
+            break;
+        }
+    }
+    deliveries
+}
+
+/// Aplica a la cola lo que respondió el backend. `now` es el momento del envío; un fallo
+/// espera `retry_delay` y un rechazo, [`REJECTED_DELAY`].
 pub fn record(
     queue: &Queue,
-    events: &[ActivityEvent],
-    result: Result<IngestResult, SendError>,
-    retry_at: DateTime<Utc>,
+    deliveries: &[Delivery<'_>],
+    now: DateTime<Utc>,
+    retry_delay: Duration,
 ) -> Result<Outcome, StorageError> {
-    let ids: Vec<_> = events.iter().map(|e| e.event_id).collect();
-    Ok(match result {
-        Ok(ingested) => {
-            queue.mark_sent(&ids)?;
-            Outcome::Sent(ingested)
+    let mut ingested = IngestResult::default();
+    let (mut failed, mut unauthorized) = (false, false);
+    for delivery in deliveries {
+        let ids: Vec<_> = delivery.events.iter().map(|e| e.event_id).collect();
+        match &delivery.result {
+            Ok(result) => {
+                queue.mark_sent(&ids)?;
+                ingested.accepted += result.accepted;
+                ingested.duplicates += result.duplicates;
+            }
+            Err(SendError::Unauthorized) => unauthorized = true,
+            // Lo rechaza aunque vaya solo: se aparta para no frenar a los demás.
+            Err(SendError::Rejected(reason)) if ids.len() == 1 => {
+                tracing::error!(
+                    "el backend rechazó el evento {}; se aparta {} h: {reason}",
+                    ids[0],
+                    REJECTED_DELAY.as_secs() / 3600
+                );
+                queue.mark_failed(&ids, now + REJECTED_DELAY)?;
+            }
+            Err(SendError::Failed(reason) | SendError::Rejected(reason)) => {
+                tracing::warn!("no se enviaron {} eventos: {reason}", ids.len());
+                queue.mark_failed(&ids, now + retry_delay)?;
+                failed = true;
+            }
         }
-        Err(SendError::Unauthorized) => Outcome::Unauthorized,
-        Err(SendError::Failed(reason)) => {
-            tracing::warn!("no se enviaron {} eventos: {reason}", ids.len());
-            queue.mark_failed(&ids, retry_at)?;
-            Outcome::Failed
-        }
+    }
+    Ok(if unauthorized {
+        Outcome::Unauthorized
+    } else if failed {
+        Outcome::Failed
+    } else {
+        Outcome::Sent(ingested)
     })
 }
 
@@ -66,8 +132,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::sync::client;
-    use crate::test_server::fake_backend;
+    use crate::test_server::{fake_backend, fake_backend_seq};
 
     fn temp_queue() -> (Queue, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("timetracker-sync-{}", Uuid::new_v4()));
@@ -98,8 +163,8 @@ mod tests {
         if events.is_empty() {
             return None;
         }
-        let result = client::send(&reqwest::Client::new(), base_url, "jwt", &events).await;
-        Some(record(queue, &events, result, now + retry_delay(1)).unwrap())
+        let deliveries = send_batch(&reqwest::Client::new(), base_url, "jwt", &events).await;
+        Some(record(queue, &deliveries, now, retry_delay(1)).unwrap())
     }
 
     fn closed_port_url() -> String {
@@ -193,6 +258,75 @@ mod tests {
                 .unwrap()
                 .len(),
             1
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn si_el_backend_rechaza_el_lote_solo_se_aparta_el_evento_que_no_acepta() {
+        let (queue, dir) = temp_queue();
+        let events = [event("bueno 1"), event("malo"), event("bueno 2")];
+        for e in &events {
+            queue.enqueue(e).unwrap();
+        }
+        let now = Utc::now();
+
+        // El lote completo: 400. Luego uno por uno: bien, 400, bien.
+        let ok = r#"{"accepted":1,"duplicates":0}"#;
+        let rejected = r#"{"message":"Lote inválido"}"#;
+        let (url, server) = fake_backend_seq(vec![
+            ("400 Bad Request", rejected),
+            ("200 OK", ok),
+            ("400 Bad Request", rejected),
+            ("200 OK", ok),
+        ]);
+        assert_eq!(
+            sync_once(&queue, &url, now).await,
+            Some(Outcome::Sent(IngestResult {
+                accepted: 2,
+                duplicates: 0
+            }))
+        );
+        let requests = server.join().unwrap();
+        assert_eq!(requests.len(), 4);
+
+        // Los buenos llegaron; el malo sigue en la cola, apartado sin frenar lo que venga.
+        assert_eq!(queue.len().unwrap(), 1);
+        assert!(
+            queue
+                .next_batch(BATCH_SIZE, now + retry_delay(4))
+                .unwrap()
+                .is_empty()
+        );
+        let later = now + REJECTED_DELAY;
+        assert_eq!(
+            queue.next_batch(BATCH_SIZE, later).unwrap(),
+            vec![events[1].clone()]
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn si_se_cae_la_conexion_al_reenviar_uno_por_uno_para_y_reintenta_despues() {
+        let (queue, dir) = temp_queue();
+        let events = [event("a"), event("b"), event("c")];
+        for e in &events {
+            queue.enqueue(e).unwrap();
+        }
+        let now = Utc::now();
+
+        // Lote rechazado, el primero llega y luego el backend responde con error: el resto no se
+        // intenta ahora y nada se aparta por 6 h.
+        let (url, server) = fake_backend_seq(vec![
+            ("400 Bad Request", "{}"),
+            ("200 OK", r#"{"accepted":1,"duplicates":0}"#),
+            ("503 Service Unavailable", "{}"),
+        ]);
+        assert_eq!(sync_once(&queue, &url, now).await, Some(Outcome::Failed));
+        assert_eq!(server.join().unwrap().len(), 3);
+        assert_eq!(
+            queue.next_batch(BATCH_SIZE, now + retry_delay(1)).unwrap(),
+            events[1..]
         );
         std::fs::remove_dir_all(dir).unwrap();
     }
