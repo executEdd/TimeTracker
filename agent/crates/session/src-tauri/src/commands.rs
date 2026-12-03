@@ -9,6 +9,7 @@ use crate::auth::{self, Auth, SessionChanged, SessionUser};
 use crate::catalog::{self, Catalog};
 use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, ExternalState};
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
+use crate::panel::{self, Detected, TodaySummary};
 use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
 
@@ -27,7 +28,9 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             resolve_idle,
             current_external,
             start_external,
-            finish_external
+            finish_external,
+            classify_now,
+            today_summary
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
@@ -141,6 +144,20 @@ fn start_external(
 #[specta::specta]
 fn finish_external(app: AppHandle) -> Result<(), String> {
     external::finish(&app)
+}
+
+/// Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel).
+#[tauri::command]
+#[specta::specta]
+async fn classify_now(app: AppHandle) -> Result<Option<Detected>, String> {
+    panel::classify_now(&app).await
+}
+
+/// Total del día y bloques sin clasificar (el "Hoy" del panel).
+#[tauri::command]
+#[specta::specta]
+async fn today_summary(app: AppHandle) -> Result<TodaySummary, String> {
+    panel::today(&app).await
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

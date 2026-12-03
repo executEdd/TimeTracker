@@ -10,6 +10,7 @@ mod catalog;
 mod commands;
 mod external;
 mod idle_prompt;
+mod panel;
 mod sync;
 #[cfg(test)]
 mod test_server;
@@ -40,6 +41,7 @@ fn main() {
             tray::create(app.handle())?;
             activity::start(app.handle())?;
             sync::start(app.handle());
+            panel::start_folder_refresh(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())

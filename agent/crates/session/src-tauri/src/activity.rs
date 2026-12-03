@@ -42,6 +42,8 @@ pub struct ActivityNow {
     pub window_title: Option<String>,
     pub tab_title: Option<String>,
     pub url: Option<String>,
+    /// Ruta del archivo abierto, para que el backend detecte la carpeta del cliente (D2.8).
+    pub file_path: Option<String>,
     /// Desde cuándo está en esta misma ventana, en milisegundos desde 1970 (UTC).
     pub since_ms: f64,
 }
@@ -61,12 +63,8 @@ impl CurrentActivity {
 /// El hilo de captura y el canal para pedirle que se detenga.
 struct CaptureThread(Mutex<Option<(mpsc::Sender<()>, thread::JoinHandle<()>)>>);
 
-/// Arranca el ciclo en su propio hilo.
-///
-/// TODO(D2.8): al recibir `GET /catalog/clients`, llamar `capture::set_client_folders` con los
-/// `folder_paths` de todos los clientes, en un hilo aparte (en una unidad de red puede tardar),
-/// y repetirlo cada 10 min. Sin eso, `file_path` sale vacío salvo en archivos abiertos en el
-/// navegador (`file:///…`).
+/// Arranca el ciclo en su propio hilo. Las carpetas de los clientes para la captura de rutas
+/// las carga `panel::start_folder_refresh`.
 pub fn start(app: &AppHandle) -> std::io::Result<()> {
     app.manage(CurrentActivity::default());
     let (stop_tx, stop_rx) = mpsc::channel();
@@ -216,6 +214,7 @@ fn now_of(state: ActivityState, window: Option<&WindowInfo>, since: DateTime<Utc
         window_title: window.and_then(|w| w.window_title.clone()),
         tab_title: window.and_then(|w| w.tab_title.clone()),
         url: window.and_then(|w| w.url.clone()),
+        file_path: window.and_then(|w| w.file_path.clone()),
         since_ms: since.timestamp_millis() as f64,
     }
 }

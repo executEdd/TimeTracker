@@ -8,20 +8,74 @@ import type { AuraCristalElement, AuraState } from '../aura/aura';
 import {
   type ActivityNow,
   commands,
+  type Detected,
   type ExternalKind,
   events,
   type IdleAsk,
   type SessionUser,
+  type TodaySummary,
 } from '../bindings';
 import { ExternalRunning, ExternalStart, externalLabel, useExternal } from './ExternalActivity';
 import IdleQuestion from './IdleQuestion';
 import LoginForm from './LoginForm';
 
-// Datos falsos hasta D2.8 (resumen del día desde el backend).
-const demo = {
-  todaySeconds: 5 * 3600 + 12 * 60,
-  unclassifiedBlocks: 3,
+// En el navegador (sin Tauri) se muestran datos de ejemplo para revisar el diseño.
+const previewToday: TodaySummary = { total_seconds: 5 * 3600 + 12 * 60, unclassified_blocks: 3 };
+const previewDetected: Detected = {
+  client_name: 'BS Ecológico',
+  process_name: 'NOMINA',
+  process_color: '#2563eb',
 };
+
+// "Hoy" (D2.8): total del día y bloques sin clasificar, cada minuto. `null` mientras no llega.
+function useTodaySummary(signedIn: boolean) {
+  const [today, setToday] = useState<TodaySummary | null>(isTauri() ? null : previewToday);
+  useEffect(() => {
+    if (!isTauri() || !signedIn) return;
+    const load = () =>
+      commands
+        .todaySummary()
+        .then(setToday)
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, [signedIn]);
+  return today;
+}
+
+// "Ahora" (D2.8): cliente y proceso que el backend detecta. Se pide al cambiar de ventana,
+// como máximo cada 5 s; si la ventana cambia antes, se pide al cumplirse los 5 s.
+function useDetected(windowKey: string, active: boolean) {
+  const [detected, setDetected] = useState<Detected | null>(isTauri() ? null : previewDetected);
+  const lastCall = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: windowKey es el disparador (cambió la ventana).
+  useEffect(() => {
+    if (!isTauri()) return;
+    if (!active) {
+      setDetected(null);
+      return;
+    }
+    let cancelled = false;
+    const wait = Math.max(0, lastCall.current + 5000 - Date.now());
+    const timer = setTimeout(() => {
+      lastCall.current = Date.now();
+      commands
+        .classifyNow()
+        .then((d) => {
+          if (!cancelled) setDetected(d);
+        })
+        .catch(() => {
+          if (!cancelled) setDetected(null);
+        });
+    }, wait);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [windowKey, active]);
+  return detected;
+}
 
 // Sin conexión, con tantos eventos sin enviar (varias horas de trabajo) el personaje avisa.
 const MANY_PENDING = 100;
@@ -33,6 +87,7 @@ const previewActivity: ActivityNow = {
   window_title: 'Prenomina_BS.xlsx - Excel',
   tab_title: null,
   url: null,
+  file_path: null,
   since_ms: Date.now() - (42 * 60 + 17) * 1000,
 };
 
@@ -203,6 +258,14 @@ export default function TrayMenu() {
     }
     lastWindowKey.current = windowKey;
   }, [windowKey, activity?.process_name]);
+
+  // Datos reales del panel (D2.8). El título cuenta para el "Ahora": en Excel cambia de libro
+  // sin cambiar de programa.
+  const today = useTodaySummary(!!user);
+  const detected = useDetected(
+    `${windowKey}|${activity?.window_title}|${activity?.tab_title}`,
+    activity?.state === 'active' && !!activity.process_name && !!user,
+  );
 
   // Sin nadie frente a la computadora (inactivo o sesión bloqueada) no se registra nada.
   const away = activity?.state === 'idle' || activity?.state === 'locked';
@@ -442,14 +505,30 @@ export default function TrayMenu() {
                   <p className="text-ink-3">Captura en pausa</p>
                 ) : activity?.state === 'active' && activity.process_name ? (
                   <>
-                    {/* Cliente y proceso llegan con la clasificación del backend (D2.8). */}
-                    <p className="w-full truncate font-medium">
-                      {activity.tab_title ?? activity.window_title}
+                    {/* Cliente y proceso que detecta el backend; si no, el título de la ventana. */}
+                    <p className="flex w-full items-center justify-center gap-1.5 font-medium">
+                      {detected?.process_color && (
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: detected.process_color }}
+                        />
+                      )}
+                      <span className="truncate">
+                        {detected?.client_name
+                          ? [detected.client_name, detected.process_name]
+                              .filter(Boolean)
+                              .join(' · ')
+                          : (activity.tab_title ?? activity.window_title)}
+                      </span>
                     </p>
                     <p className="mt-1 w-full truncate text-ink-3 text-xs">
                       {activity.process_name}
-                      {host(activity.url) && ` · ${host(activity.url)}`}
-                      <span className="text-amber-300/80"> · Sin clasificar</span>
+                      {detected?.client_name
+                        ? ` · ${activity.tab_title ?? activity.window_title ?? ''}`
+                        : host(activity.url) && ` · ${host(activity.url)}`}
+                      {!detected?.client_name && (
+                        <span className="text-amber-300/80"> · Sin clasificar</span>
+                      )}
                     </p>
                     <Ticker value={clock(elapsed)} className="mt-2 text-accent text-lg" />
                   </>
@@ -463,10 +542,13 @@ export default function TrayMenu() {
           <m.p variants={section} className="mt-3 text-center text-ink-3 text-xs">
             Hoy{' '}
             <span className="font-medium text-ink tabular-nums">
-              {hoursMinutes(demo.todaySeconds)}
+              {today ? hoursMinutes(today.total_seconds) : '—'}
             </span>
-            {demo.unclassifiedBlocks > 0 && (
-              <span className="text-amber-300/80"> · {demo.unclassifiedBlocks} sin clasificar</span>
+            {!!today?.unclassified_blocks && (
+              <span className="text-amber-300/80">
+                {' '}
+                · {today.unclassified_blocks} sin clasificar
+              </span>
             )}
           </m.p>
 
