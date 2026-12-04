@@ -108,13 +108,139 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Bloques de un día
+         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+         */
+        get: operations["listBlocks"];
         put?: never;
         /**
          * Registra una actividad manual del usuario del token
-         * @description Crea un bloque con origin MANUAL y status PENDING (lo usa el formulario del agente, D2.9).
+         * @description Crea un bloque con origin MANUAL y status PENDING (formulario de la web y del agente).
          */
         post: operations["createBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma unos bloques (`ids`) o todos los pendientes de un día (`date`)
+         * @description Un bloque confirmado ya no se modifica ni se recalcula.
+         */
+        post: operations["confirmBlocks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Une bloques del mismo usuario y día en el primero
+         * @description Suma los tiempos y junta los eventos; el resultado queda con el cliente y proceso del primero.
+         */
+        post: operations["mergeBlocks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
+         * @description Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a ADJUSTED, para que la consolidación ya no lo rehaga.
+         */
+        patch: operations["updateBlock"];
+        trace?: never;
+    };
+    "/blocks/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        /** Eventos que forman un bloque, en orden */
+        get: operations["blockEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separa parte del tiempo de un bloque en uno nuevo con otro cliente y proceso
+         * @description El total del día no cambia.
+         */
+        post: operations["splitBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Descarta un bloque pendiente (no cuenta en reportes) */
+        post: operations["discardBlock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -184,6 +310,7 @@ export interface components {
             /** @description Grupos [proceso] del día sin cliente, como "Sin clasificar" */
             unclassified_blocks: number;
         };
+        /** @description Duración en `seconds` (web) o `duration_seconds` (agente); una de las dos. */
         NewManualBlock: {
             /** Format: uuid */
             client_id: string;
@@ -194,26 +321,56 @@ export interface components {
              * @description Día local (America/Mexico_City), AAAA-MM-DD
              */
             date: string;
-            duration_seconds: number;
+            seconds?: number;
+            duration_seconds?: number;
             notes?: string;
         };
-        ManualBlock: {
+        Block: {
             /** Format: uuid */
             id: string;
-            /** Format: date */
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: date
+             * @description Día local (America/Mexico_City)
+             */
             date: string;
+            /**
+             * Format: uuid
+             * @description null = "Sin clasificar"
+             */
+            client_id: string | null;
+            client_name: string | null;
             /** Format: uuid */
-            client_id: string;
-            client_name: string;
-            /** Format: uuid */
-            process_id: string;
+            process_id: string | null;
+            /** @description "Sin proceso" si no se detectó */
             process_name: string;
+            process_color: string;
             measured_seconds: number;
+            /** @description Si no es null, es el tiempo que vale */
+            adjusted_seconds: number | null;
+            adjust_reason: string | null;
             /** @enum {string} */
             origin: "AUTO" | "ADJUSTED" | "MANUAL";
             /** @enum {string} */
             status: "PENDING" | "CONFIRMED" | "DISCARDED";
+            tools: string[];
             notes: string | null;
+            is_rework: boolean;
+            /** @enum {string|null} */
+            rework_cause: "CLIENT" | "FIRM" | null;
+        };
+        BlockPatch: {
+            /** Format: uuid */
+            client_id?: string;
+            /** Format: uuid */
+            process_id?: string;
+            adjusted_seconds?: number;
+            adjust_reason?: string;
+            is_rework?: boolean;
+            /** @enum {string|null} */
+            rework_cause?: "CLIENT" | "FIRM" | null;
+            notes?: string | null;
         };
         IngestResult: {
             accepted: number;
@@ -290,7 +447,9 @@ export interface components {
         } & (unknown & unknown & unknown & unknown);
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        BlockId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -459,6 +618,44 @@ export interface operations {
             };
         };
     };
+    listBlocks: {
+        parameters: {
+            query: {
+                /** @description Día local AAAA-MM-DD */
+                date: string;
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bloques del día */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description Fecha inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     createBlock: {
         parameters: {
             query?: never;
@@ -478,7 +675,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ManualBlock"];
+                    "application/json": components["schemas"]["Block"];
                 };
             };
             /** @description Datos inválidos, o cliente o proceso inexistente */
@@ -494,6 +691,212 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    confirmBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                } | {
+                    /** Format: date */
+                    date: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bloques confirmados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description Algún bloque ya estaba confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mergeBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Bloque resultante */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Bloques de distinto usuario o día */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Algún bloque ya estaba confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockPatch"];
+            };
+        };
+        responses: {
+            /** @description Bloque actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Falta el motivo del ajuste o la causa del reproceso */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque ya está confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    blockEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eventos con el formato del contrato del agente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["events.schema"][];
+                };
+            };
+        };
+    };
+    splitBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    seconds: number;
+                    /** Format: uuid */
+                    client_id: string;
+                    /** Format: uuid */
+                    process_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description El bloque original (con el tiempo que le queda) y el nuevo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description La parte nueva no es menor que el bloque */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discardBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bloque descartado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
             };
         };
     };

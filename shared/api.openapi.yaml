@@ -120,9 +120,40 @@ paths:
           description: Sin token válido
 
   /blocks:
+    get:
+      summary: Bloques de un día
+      description: OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+      operationId: listBlocks
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Día local AAAA-MM-DD
+          schema:
+            type: string
+            format: date
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Bloques del día
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
     post:
       summary: Registra una actividad manual del usuario del token
-      description: Crea un bloque con origin MANUAL y status PENDING (lo usa el formulario del agente, D2.9).
+      description: Crea un bloque con origin MANUAL y status PENDING (formulario de la web y del agente).
       operationId: createBlock
       requestBody:
         required: true
@@ -136,11 +167,174 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ManualBlock"
+                $ref: "#/components/schemas/Block"
         "400":
           description: Datos inválidos, o cliente o proceso inexistente
         "401":
           description: Sin token válido
+
+  /blocks/confirm:
+    post:
+      summary: Confirma unos bloques (`ids`) o todos los pendientes de un día (`date`)
+      description: Un bloque confirmado ya no se modifica ni se recalcula.
+      operationId: confirmBlocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [ids]
+                  properties:
+                    ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                - type: object
+                  required: [date]
+                  properties:
+                    date:
+                      type: string
+                      format: date
+      responses:
+        "200":
+          description: Bloques confirmados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "409":
+          description: Algún bloque ya estaba confirmado o descartado
+
+  /blocks/merge:
+    post:
+      summary: Une bloques del mismo usuario y día en el primero
+      description: Suma los tiempos y junta los eventos; el resultado queda con el cliente y proceso del primero.
+      operationId: mergeBlocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: Bloque resultante
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "400":
+          description: Bloques de distinto usuario o día
+        "409":
+          description: Algún bloque ya estaba confirmado o descartado
+
+  /blocks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    patch:
+      summary: Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
+      description: >-
+        Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a
+        ADJUSTED, para que la consolidación ya no lo rehaga.
+      operationId: updateBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockPatch"
+      responses:
+        "200":
+          description: Bloque actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "400":
+          description: Falta el motivo del ajuste o la causa del reproceso
+        "403":
+          description: El bloque es de otro usuario
+        "409":
+          description: El bloque ya está confirmado o descartado
+
+  /blocks/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    get:
+      summary: Eventos que forman un bloque, en orden
+      operationId: blockEvents
+      responses:
+        "200":
+          description: Eventos con el formato del contrato del agente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEvent"
+
+  /blocks/{id}/split:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Separa parte del tiempo de un bloque en uno nuevo con otro cliente y proceso
+      description: El total del día no cambia.
+      operationId: splitBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seconds, client_id, process_id]
+              properties:
+                seconds:
+                  type: integer
+                  minimum: 60
+                client_id:
+                  type: string
+                  format: uuid
+                process_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: El bloque original (con el tiempo que le queda) y el nuevo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "400":
+          description: La parte nueva no es menor que el bloque
+
+  /blocks/{id}/discard:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Descarta un bloque pendiente (no cuenta en reportes)
+      operationId: discardBlock
+      responses:
+        "200":
+          description: Bloque descartado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
 
 components:
   securitySchemes:
@@ -148,6 +342,15 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    BlockId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
 
   schemas:
     ActivityEvent:
@@ -275,7 +478,8 @@ components:
 
     NewManualBlock:
       type: object
-      required: [client_id, process_id, date, duration_seconds]
+      description: Duración en `seconds` (web) o `duration_seconds` (agente); una de las dos.
+      required: [client_id, process_id, date]
       properties:
         client_id:
           type: string
@@ -287,6 +491,10 @@ components:
           type: string
           format: date
           description: Día local (America/Mexico_City), AAAA-MM-DD
+        seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
         duration_seconds:
           type: integer
           minimum: 60
@@ -295,37 +503,100 @@ components:
           type: string
           maxLength: 500
 
-    ManualBlock:
+    Block:
       type: object
       required:
-        [id, date, client_id, client_name, process_id, process_name, measured_seconds, origin, status, notes]
+        - id
+        - user_id
+        - date
+        - client_id
+        - client_name
+        - process_id
+        - process_name
+        - process_color
+        - measured_seconds
+        - adjusted_seconds
+        - adjust_reason
+        - origin
+        - status
+        - tools
+        - notes
+        - is_rework
+        - rework_cause
       properties:
         id:
+          type: string
+          format: uuid
+        user_id:
           type: string
           format: uuid
         date:
           type: string
           format: date
+          description: Día local (America/Mexico_City)
         client_id:
-          type: string
+          type: [string, "null"]
           format: uuid
+          description: null = "Sin clasificar"
         client_name:
-          type: string
+          type: [string, "null"]
         process_id:
-          type: string
+          type: [string, "null"]
           format: uuid
         process_name:
           type: string
+          description: '"Sin proceso" si no se detectó'
+        process_color:
+          type: string
         measured_seconds:
           type: integer
+        adjusted_seconds:
+          type: [integer, "null"]
+          description: Si no es null, es el tiempo que vale
+        adjust_reason:
+          type: [string, "null"]
         origin:
           type: string
           enum: [AUTO, ADJUSTED, MANUAL]
         status:
           type: string
           enum: [PENDING, CONFIRMED, DISCARDED]
+        tools:
+          type: array
+          items:
+            type: string
         notes:
           type: [string, "null"]
+        is_rework:
+          type: boolean
+        rework_cause:
+          type: [string, "null"]
+          enum: [CLIENT, FIRM, null]
+
+    BlockPatch:
+      type: object
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        process_id:
+          type: string
+          format: uuid
+        adjusted_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        adjust_reason:
+          type: string
+          maxLength: 300
+        is_rework:
+          type: boolean
+        rework_cause:
+          type: [string, "null"]
+          enum: [CLIENT, FIRM, null]
+        notes:
+          type: [string, "null"]
+          maxLength: 500
 
     IngestResult:
       type: object
