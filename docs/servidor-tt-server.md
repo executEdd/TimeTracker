@@ -54,7 +54,7 @@ Condiciones:
 
 - **Internet**: sin conexión a Supabase el backend se queda reintentando.
 - **IP**: si el router le da otra IP al reiniciar, las laptops no lo encuentran. Revisar con `ipconfig` o reservar la IP en el router.
-- **Suspensión**: apagar y reiniciar está cubierto; si el equipo se suspende, todo se detiene mientras duerme. Está configurado para no suspenderse con el cargador conectado.
+- **Suspensión**: apagar y reiniciar está cubierto; si el equipo se suspende, todo se detiene mientras duerme. Está configurado para no suspenderse con el cargador conectado; ese ajuste se hizo a mano en Opciones de energía y ningún script lo aplica, así que hay que repetirlo si se reinstala el servidor.
 
 ## Cómo registra el agente
 
@@ -76,7 +76,9 @@ Hoy el servidor descarga el código y lo compila (`git pull` + `build`). Alterna
 
 ## Pendientes
 
-- [ ] Dev 1 une `feature/despliegue-servidor` a `develop`, con la corrección de `Get-Pnpm` en `comun.ps1` (la salida de `npm install -g` se mezclaba con la ruta de pnpm). Mientras tanto el servidor usa una rama local `servidor` (= `develop` + esos scripts) y **no** se debe correr `actualizar-sistema.ps1`.
+- [ ] Dev 1 une `feature/despliegue-servidor` a `develop`. La rama ya trae la corrección de `Get-Pnpm` en `comun.ps1` (la salida de `npm install -g` se mezclaba con la ruta de pnpm). Mientras tanto el servidor usa una rama local `servidor` (= `develop` + esos scripts) y **no** se debe correr `actualizar-sistema.ps1`.
+- [ ] Al unir esa rama, dejar un solo script para `Z:`: `develop` ya tiene `agent/packaging/windows/demo/preparar-unidad-z.ps1` y la rama trae `deploy/servidor/unidad-z.ps1` (el que creó `mapear-z.bat` en el servidor).
+- [ ] Unir `feature/docs-servidor` (este documento) a `develop`.
 - [ ] Actualización automática: una tarea que revise `develop` cada 5 min y, si hay commits nuevos, corra `actualizar-sistema.ps1`. Falta decidir el acceso al repo privado: llave de despliegue de solo lectura o la cuenta de Administrador.
 - [ ] Cambiar `JWT_SECRET` del `.env` del servidor por un valor aleatorio largo.
 - [ ] Cambiar la contraseña de la base de Supabase después de la demo.
