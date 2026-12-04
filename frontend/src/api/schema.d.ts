@@ -121,6 +121,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/agent/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login del agente; aparta la cuenta para su instalación (una cuenta, un agente)
+         * @description Revisa la contraseña y luego el apartado. Si la cuenta la tiene otra instalación del agente, responde 409 con dónde está abierta. La misma instalación siempre puede volver a entrar. El apartado no vence por tiempo: solo lo libera POST /auth/agent/logout.
+         */
+        post: operations["agentLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/agent/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión del agente y todas las de la web de esa cuenta
+         * @description Libera la cuenta si la tiene apartada esta instalación y sube la versión de los tokens: desde ese momento cualquier token anterior de la cuenta (web o agente) responde 401.
+         */
+        post: operations["agentLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/agent/web-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Código de un solo uso para abrir la web con la sesión del agente ("Ver mi día")
+         * @description Vence a los 60 s. Solo con el token de la instalación que tiene la cuenta.
+         */
+        post: operations["agentWebCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/web-code/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cambia el código de "Ver mi día" por una sesión de la web */
+        post: operations["exchangeWebCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -298,7 +375,7 @@ export interface paths {
         };
         /**
          * Bloques de un día
-         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`. Modificar, unir, dividir, descartar y confirmar solo se puede con los bloques propios (403).
          */
         get: operations["listBlocks"];
         put?: never;
@@ -325,6 +402,26 @@ export interface paths {
          * @description Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una división) no tienen tramos. Mismos permisos que GET /blocks.
          */
         get: operations["blocksTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuarios cuyo día se puede ver en la revisión (SUPERVISOR o superior)
+         * @description Solo id y nombre, para elegir de quién ver el día. El día de otro usuario solo se ve: cada quien modifica únicamente sus propios bloques.
+         */
+        get: operations["reviewUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -549,6 +646,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Si la IA está configurada en este servidor (decisión 010)
+         * @description Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+         */
+        get: operations["aiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/blocks/{id}/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cliente y proceso que sugiere la IA para un bloque
+         * @description Solo sugiere: para aplicarla, la web hace PATCH /blocks/{id}. A la IA solo llegan programas, títulos de ventana y dominios, con RFC, CURP y correos tapados.
+         */
+        post: operations["aiSuggestBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/blocks/{id}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nota corta de lo que se hizo en un bloque, escrita por la IA
+         * @description Solo sugiere el texto; para guardarlo, la web hace PATCH /blocks/{id} con `notes`.
+         */
+        post: operations["aiDescribeBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/profitability/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explicación de la rentabilidad de un cliente o de un periodo (ADMIN y SUPERUSER)
+         * @description A la IA solo llegan números ya sumados (horas, costos, tarifas, reprocesos).
+         */
+        post: operations["aiExplainProfitability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respuesta de la IA a una pregunta sobre los reportes
+         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y no tiene rentabilidad.
+         */
+        post: operations["aiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -621,6 +822,34 @@ export interface components {
             /** Format: email */
             email: string;
             role: components["schemas"]["Role"];
+        };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        AgentLoginInput: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /**
+             * Format: uuid
+             * @description Instalación del agente (%LOCALAPPDATA%\TimeTracker\agent_id), una por perfil de Windows
+             */
+            agent_id: string;
+            /** @description Nombre del equipo (COMPUTERNAME) */
+            machine: string;
+            /** @description Usuario de Windows (USERNAME) */
+            windows_user: string;
+        };
+        AgentSessionConflict: {
+            message: string;
+            held_by: {
+                machine: string;
+                windows_user: string;
+                /** Format: date-time */
+                since: string;
+            };
         };
         UserRow: components["schemas"]["SessionUser"] & {
             active: boolean;
@@ -794,6 +1023,54 @@ export interface components {
             client_name: string;
             client_caused: number;
             firm_caused: number;
+        };
+        AiStatus: {
+            enabled: boolean;
+            /** @example claude-haiku-5-5 */
+            model: string;
+        };
+        AiSuggestion: {
+            /** Format: uuid */
+            client_id: string | null;
+            client_name: string | null;
+            /** Format: uuid */
+            process_id: string | null;
+            process_name: string | null;
+            /** @enum {string} */
+            confidence: "alta" | "media" | "baja";
+            /** @description Una frase con lo que lo indica */
+            reason: string;
+        };
+        AiDescription: {
+            description: string;
+        };
+        AiExplainInput: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: uuid
+             * @description Sin cliente, explica el periodo completo
+             */
+            client_id?: string;
+        };
+        AiExplanation: {
+            /** @description Viñetas que empiezan con "- " */
+            explanation: string;
+        };
+        AiChatTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string;
+        };
+        AiAskInput: {
+            question: string;
+            /** @description Turnos anteriores de la misma conversación, del más viejo al más nuevo */
+            history?: components["schemas"]["AiChatTurn"][];
+        };
+        AiAnswer: {
+            answer: string;
         };
         /**
          * Format: date-time
@@ -1130,6 +1407,146 @@ export interface operations {
                 };
             };
             /** @description Correo o contraseña incorrectos */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentLoginInput"];
+            };
+        };
+        responses: {
+            /** @description Token JWT (12 h) del agente y el usuario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        access_token: string;
+                        user: components["schemas"]["SessionUser"];
+                    };
+                };
+            };
+            /** @description Correo o contraseña incorrectos */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La cuenta está abierta en el agente de otra sesión */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSessionConflict"];
+                };
+            };
+        };
+    };
+    agentLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesión cerrada (o la cuenta ya no era de esta instalación) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El token no es de un agente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentWebCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El código */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                    };
+                };
+            };
+            /** @description Sin token válido, o no es del agente que tiene la cuenta */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exchangeWebCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Token JWT (12 h) y el usuario, como POST /auth/login */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        access_token: string;
+                        user: components["schemas"]["SessionUser"];
+                    };
+                };
+            };
+            /** @description El código ya se usó o venció */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1589,6 +2006,40 @@ export interface operations {
             };
         };
     };
+    reviewUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuarios activos por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRef"][];
+                };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OPERATOR solo ve su propio día */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     confirmBlocks: {
         parameters: {
             query?: never;
@@ -1925,6 +2376,251 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReworkRow"][];
                 };
+            };
+        };
+    };
+    aiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado de la IA */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+        };
+    };
+    aiSuggestBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La sugerencia; un campo en null es que la IA no lo pudo saber */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bloque inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque no tiene actividad que analizar, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiDescribeBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La nota sugerida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDescription"];
+                };
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bloque inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque no tiene actividad que analizar, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiExplainProfitability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiExplainInput"];
+            };
+        };
+        responses: {
+            /** @description La explicación, en viñetas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiExplanation"];
+                };
+            };
+            /** @description Rango de fechas inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solo administración */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El cliente no tiene bloques confirmados en el periodo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No hay bloques confirmados en el periodo, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiAskInput"];
+            };
+        };
+        responses: {
+            /** @description La respuesta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            /** @description La IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -3,6 +3,7 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import { clearSession, getSession } from '../auth/session';
 import { mockMiddleware } from './mock';
 import { mockAdminMiddleware } from './mock-admin';
+import { mockAiMiddleware } from './mock-ai';
 import { mockCatalogMiddleware } from './mock-catalog';
 import { mockReportsMiddleware } from './mock-reports';
 import type { paths } from './schema';
@@ -14,8 +15,12 @@ export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? '/api';
 // Todas las rutas que usa la web están en el contrato: los tipos de `api` salen solo de él.
 export const api = createClient<paths>({ baseUrl: API_BASE_URL });
 
-// Agrega el token a cada llamada. Con un 401 la sesión ya no sirve: se borra y se va al login
-// (salvo en el propio login, donde un 401 solo significa contraseña incorrecta).
+// Con un 401 en estas rutas la sesión actual sigue sirviendo: en el login es una contraseña
+// incorrecta y en el canje de "Ver mi día", un enlace vencido.
+const NOT_A_SESSION_401 = new Set(['/auth/login', '/auth/web-code/exchange']);
+
+// Agrega el token a cada llamada. Con un 401 la sesión ya no sirve (por ejemplo, se cerró la
+// sesión en el agente de la bandeja): se borra y se va al login.
 export const authMiddleware: Middleware = {
   onRequest({ request }) {
     const session = getSession();
@@ -23,7 +28,7 @@ export const authMiddleware: Middleware = {
     return request;
   },
   onResponse({ response, schemaPath }) {
-    if (response.status === 401 && schemaPath !== '/auth/login') {
+    if (response.status === 401 && !NOT_A_SESSION_401.has(schemaPath)) {
       clearSession();
       window.location.assign('/login');
     }
@@ -46,6 +51,7 @@ if (import.meta.env.VITE_MOCK === '1') {
   api.use(
     mockLatencyMiddleware,
     mockAdminMiddleware,
+    mockAiMiddleware,
     mockCatalogMiddleware,
     mockReportsMiddleware,
     mockMiddleware,

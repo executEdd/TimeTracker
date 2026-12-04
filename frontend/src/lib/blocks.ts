@@ -22,3 +22,12 @@ export const colorOf = (block: Block) =>
 // Igual que la tabla: sin cliente es "Sin clasificar" y sin proceso, "Sin actividad".
 export const nameOf = (block: Block) =>
   `${block.client_name ?? 'Sin clasificar'} · ${block.process_id === null ? 'Sin actividad' : block.process_name}`;
+
+// Aviso antes de confirmar bloques sin cliente: se pueden confirmar, pero su tiempo no llega a
+// los reportes por cliente. null si todos tienen cliente.
+export function unclassifiedWarning(blocks: Block[]): string | null {
+  const count = blocks.filter((b) => b.client_id === null).length;
+  if (count === 0) return null;
+  const which = count === 1 ? '1 bloque sigue' : `${count} bloques siguen`;
+  return `${which} «Sin clasificar». Si ${count === 1 ? 'lo' : 'los'} confirmas así, su tiempo no aparecerá en los reportes por cliente.`;
+}
