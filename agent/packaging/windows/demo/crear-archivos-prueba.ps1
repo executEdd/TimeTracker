@@ -25,23 +25,44 @@ $clientes = @(
     @{ Carpeta = 'VERONICA_TELLEZ'; Alias = 'VERONICA_TELLEZ'; Razon = 'VERONICA TELLEZ' }
 )
 
-function New-Libro {
-    param($Excel, [string]$Ruta, [string[][]]$Filas, [string]$Pdf)
-    $libro = $Excel.Workbooks.Add()
-    $hoja = $libro.Worksheets.Item(1)
-    for ($i = 0; $i -lt $Filas.Count; $i++) {
-        for ($j = 0; $j -lt $Filas[$i].Count; $j++) {
-            $hoja.Cells.Item($i + 1, $j + 1) = $Filas[$i][$j]
+# Excel rechaza llamadas COM mientras sigue ocupado (p. ej. justo después de exportar un PDF):
+# RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER o VBA_E_IGNORE. Se reintenta unos segundos.
+function Invoke-Excel {
+    param([scriptblock]$Accion)
+    for ($intento = 1; ; $intento++) {
+        try { return & $Accion }
+        catch {
+            $ex = $_.Exception
+            while ($ex.InnerException) { $ex = $ex.InnerException }
+            if ($ex.HResult -notin @(0x80010001, 0x8001010A, 0x800AC472)) { throw }
+            if ($intento -ge 40) {
+                throw ('Excel no responde: casi siempre es un dialogo oculto de primer uso ("Acepte el contrato ' +
+                    'de licencia" o la activacion de Office). Abre Excel una vez con esta cuenta, acepta y vuelve a ejecutar.')
+            }
+            Start-Sleep -Milliseconds 500
         }
     }
-    $hoja.Columns.AutoFit() | Out-Null
+}
+
+function New-Libro {
+    param($Excel, [string]$Ruta, [string[][]]$Filas, [string]$Pdf)
+    # Todas las celdas en una sola llamada COM, con un arreglo 2D.
+    $columnas = ($Filas | ForEach-Object { $_.Count } | Measure-Object -Maximum).Maximum
+    $valores = New-Object 'object[,]' $Filas.Count, $columnas
+    for ($i = 0; $i -lt $Filas.Count; $i++) {
+        for ($j = 0; $j -lt $Filas[$i].Count; $j++) { $valores[$i, $j] = $Filas[$i][$j] }
+    }
+    $libro = Invoke-Excel { $Excel.Workbooks.Add() }
+    $hoja = Invoke-Excel { $libro.Worksheets.Item(1) }
+    Invoke-Excel { $hoja.Range('A1').Resize($Filas.Count, $columnas).Value2 = $valores }
+    Invoke-Excel { [void]$hoja.Columns.AutoFit() }
     if (Test-Path $Ruta) { Remove-Item $Ruta -Force }
-    $libro.SaveAs($Ruta, 51)                      # 51 = xlOpenXMLWorkbook (.xlsx)
+    Invoke-Excel { $libro.SaveAs($Ruta, 51) }                 # 51 = xlOpenXMLWorkbook (.xlsx)
     if ($Pdf) {
         if (Test-Path $Pdf) { Remove-Item $Pdf -Force }
-        $libro.ExportAsFixedFormat(0, $Pdf)       # 0 = xlTypePDF
+        Invoke-Excel { $libro.ExportAsFixedFormat(0, $Pdf) }  # 0 = xlTypePDF
     }
-    $libro.Close($false)
+    Invoke-Excel { $libro.Close($false) }
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($hoja)
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($libro)
 }
@@ -64,7 +85,10 @@ function New-FacturaXml {
     [IO.File]::WriteAllText($Ruta, $xml, (New-Object Text.UTF8Encoding($false)))
 }
 
+$previos = @(Get-Process EXCEL -ErrorAction SilentlyContinue).Id
 $excel = New-Object -ComObject Excel.Application
+# El Excel que abrió este script, para cerrarlo a la fuerza si se queda bloqueado.
+$propio = Get-Process EXCEL | Where-Object { $previos -notcontains $_.Id } | Select-Object -First 1
 $excel.Visible = $false
 $excel.DisplayAlerts = $false
 try {
@@ -118,7 +142,8 @@ try {
     Write-Host 'OK Pendientes (sin clasificar)'
 }
 finally {
-    $excel.Quit()
+    # Si Quit falla, que no tape el error real de arriba.
+    try { $excel.Quit() } catch { if ($propio) { Stop-Process -Id $propio.Id -Force -ErrorAction SilentlyContinue } }
     [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel)
     [GC]::Collect()
 }
