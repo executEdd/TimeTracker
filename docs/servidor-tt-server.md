@@ -76,9 +76,7 @@ Hoy el servidor descarga el código y lo compila (`git pull` + `build`). Alterna
 
 ## Pendientes
 
-- [ ] Dev 1 une `feature/despliegue-servidor` a `develop`. La rama ya trae la corrección de `Get-Pnpm` en `comun.ps1` (la salida de `npm install -g` se mezclaba con la ruta de pnpm). Mientras tanto el servidor usa una rama local `servidor` (= `develop` + esos scripts) y **no** se debe correr `actualizar-sistema.ps1`.
-- [ ] Al unir esa rama, dejar un solo script para `Z:`: `develop` ya tiene `agent/packaging/windows/demo/preparar-unidad-z.ps1` y la rama trae `deploy/servidor/unidad-z.ps1` (el que creó `mapear-z.bat` en el servidor).
-- [ ] Unir `feature/docs-servidor` (este documento) a `develop`.
+- [ ] En el servidor, dejar la rama local `servidor` y volver a `develop` (`git checkout develop`), que ya trae los scripts de `deploy/servidor/` con la corrección de `Get-Pnpm`. Desde ahí ya se puede correr `actualizar-sistema.ps1`.
 - [ ] Actualización automática: una tarea que revise `develop` cada 5 min y, si hay commits nuevos, corra `actualizar-sistema.ps1`. Falta decidir el acceso al repo privado: llave de despliegue de solo lectura o la cuenta de Administrador.
 - [ ] Cambiar `JWT_SECRET` del `.env` del servidor por un valor aleatorio largo.
 - [ ] Cambiar la contraseña de la base de Supabase después de la demo.
