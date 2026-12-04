@@ -16,7 +16,7 @@ import { Select } from '../components/ui/controls';
 import EmptyState, { Reveal } from '../components/ui/EmptyState';
 import Segmented from '../components/ui/Segmented';
 import useConfirm from '../components/ui/useConfirm';
-import { daySummary } from '../lib/blocks';
+import { daySummary, unclassifiedWarning } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
 import { todayInMexico } from '../lib/time';
 
@@ -122,13 +122,26 @@ export default function DailyReview() {
   const pending = (blocks ?? []).filter((b) => b.status === 'PENDING');
   const toSplit = ids.length === 1 ? blocks?.find((b) => b.id === ids[0]) : undefined;
 
-  const confirmSelected = () => run(() => api.POST('/blocks/confirm', { body: { ids } }));
+  // Confirmar bloques "Sin clasificar" se permite, pero antes se avisa.
+  async function confirmSelected() {
+    const warning = unclassifiedWarning(pending.filter((b) => selected.has(b.id)));
+    if (warning) {
+      const ok = await confirm({
+        title: 'Confirmar',
+        message: warning,
+        action: 'Confirmar de todos modos',
+      });
+      if (!ok) return;
+    }
+    run(() => api.POST('/blocks/confirm', { body: { ids } }));
+  }
 
   async function confirmDay() {
+    const warning = unclassifiedWarning(pending);
     const ok = await confirm({
       title: 'Confirmar el día',
-      message: 'Se confirman todos los bloques pendientes del día y ya no se podrán editar.',
-      action: 'Confirmar todo el día',
+      message: `Se confirman todos los bloques pendientes del día y ya no se podrán editar.${warning ? ` ${warning}` : ''}`,
+      action: warning ? 'Confirmar de todos modos' : 'Confirmar todo el día',
     });
     if (ok && (await run(() => api.POST('/blocks/confirm', { body: { date } }))))
       setDayConfirmed(true);
