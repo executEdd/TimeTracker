@@ -649,6 +649,104 @@ paths:
               schema:
                 $ref: "#/components/schemas/Block"
 
+  /reports/profitability:
+    get:
+      summary: Rentabilidad por cliente (SUPERVISOR o superior)
+      description: >-
+        Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del
+        cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
+      operationId: reportProfitability
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por cliente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfitabilityRow"
+        "403":
+          description: OPERATOR no ve la rentabilidad
+
+  /reports/hours:
+    get:
+      summary: Horas confirmadas por cliente, proceso o usuario
+      description: OPERATOR ve solo las suyas.
+      operationId: reportHours
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: group_by
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [client, process, user]
+      responses:
+        "200":
+          description: Totales, de mayor a menor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HoursRow"
+
+  /reports/top-activities:
+    get:
+      summary: Actividades con más horas confirmadas, con el desglose por usuario
+      operationId: reportTopActivities
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: De mayor a menor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopActivityRow"
+
+  /reports/unregistered:
+    get:
+      summary: Tiempo registrado contra la jornada, por usuario y día hábil
+      description: Cuenta todo lo no descartado. Incluye los días en cero. Rango máximo de tres meses.
+      operationId: reportUnregistered
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por usuario y día hábil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UnregisteredRow"
+
+  /reports/rework:
+    get:
+      summary: Reprocesos confirmados por cliente y causa
+      operationId: reportRework
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por cliente con reprocesos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReworkRow"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -657,6 +755,22 @@ components:
       bearerFormat: JWT
 
   parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: Primer día local, AAAA-MM-DD
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      required: true
+      description: Último día local (incluido), AAAA-MM-DD
+      schema:
+        type: string
+        format: date
     Id:
       name: id
       in: path
@@ -1057,4 +1171,92 @@ components:
         accepted:
           type: integer
         duplicates:
+          type: integer
+
+    ProfitabilityRow:
+      type: object
+      required: [client_id, client_name, seconds, cost, revenue, margin, margin_pct]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        seconds:
+          type: integer
+        cost:
+          type: number
+        revenue:
+          type: number
+        margin:
+          type: number
+        margin_pct:
+          type: number
+
+    HoursRow:
+      type: object
+      required: [id, name, seconds]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        seconds:
+          type: integer
+
+    TopActivityRow:
+      type: object
+      required: [process_id, process_name, process_color, seconds, by_user]
+      properties:
+        process_id:
+          type: string
+        process_name:
+          type: string
+        process_color:
+          type: string
+        seconds:
+          type: integer
+        by_user:
+          type: array
+          items:
+            type: object
+            required: [user_id, user_name, seconds]
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              user_name:
+                type: string
+              seconds:
+                type: integer
+
+    UnregisteredRow:
+      type: object
+      required: [user_id, user_name, date, registered_seconds, workday_seconds]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_name:
+          type: string
+        date:
+          type: string
+          format: date
+        registered_seconds:
+          type: integer
+        workday_seconds:
+          type: integer
+
+    ReworkRow:
+      type: object
+      required: [client_id, client_name, client_caused, firm_caused]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        client_caused:
+          type: integer
+        firm_caused:
           type: integer
