@@ -85,4 +85,15 @@ describe('login', () => {
     const router = await load('/login');
     expect(router.state.location.pathname).toBe('/');
   });
+
+  it('/acceso (Ver mi día desde la bandeja) no pide login aunque no haya sesión', async () => {
+    const router = await load('/acceso');
+    expect(router.state.location.pathname).toBe('/acceso');
+  });
+
+  it('/acceso tampoco lleva al inicio si ya hay otra sesión: la reemplaza', async () => {
+    loginAs('admin');
+    const router = await load('/acceso');
+    expect(router.state.location.pathname).toBe('/acceso');
+  });
 });

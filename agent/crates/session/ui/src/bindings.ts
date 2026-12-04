@@ -19,10 +19,10 @@ export const commands = {
 	openPanel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_panel", undefined, options),
 	/**  El usuario con la sesión iniciada, o `null` si hay que pedir correo y contraseña. */
 	sessionUser: (options?: InvokeOptions) => __TAURI_INVOKE<SessionUser | null>("session_user", undefined, options),
-	/**  Inicia sesión (`POST /auth/login`) y guarda el token cifrado. */
+	/**  Inicia sesión (`POST /auth/agent/login`, que aparta la cuenta) y guarda el token cifrado. */
 	login: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<SessionUser>("login", { email, password }, options),
-	/**  Cierra la sesión y borra el token guardado. */
-	logout: (options?: InvokeOptions) => __TAURI_INVOKE<void>("logout", undefined, options),
+	/**  Cierra la sesión (libera la cuenta y cierra la web) y borra el token guardado. */
+	logout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", undefined, options),
 	/**  Clientes y procesos activos para los selectores. */
 	catalog: (options?: InvokeOptions) => __TAURI_INVOKE<Catalog>("catalog", undefined, options),
 	/**  El tiempo inactivo que falta responder, si hay. */
@@ -30,27 +30,28 @@ export const commands = {
 	/**  Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`. */
 	resolveIdle: (choice: IdleChoice, clientId: string | null, processId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_idle", { choice, clientId, processId }, options),
 	/**  La reunión, llamada o visita en curso, si hay. */
-	currentExternal: (options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow | null>("current_external", undefined, options),
+	currentExternal: (options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow_Serialize | null>("current_external", undefined, options),
 	/**
 	 *  Empieza una reunión, llamada o visita de autoridad con el cliente y proceso elegidos.
 	 *  Pausa la captura hasta terminarla.
 	 */
-	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow>("start_external", { kind, clientId, clientName, processId }, options),
+	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow_Serialize>("start_external", { kind, clientId, clientName, processId }, options),
 	/**  Termina la actividad en curso: la guarda y reanuda la captura. */
 	finishExternal: (options?: InvokeOptions) => __TAURI_INVOKE<null>("finish_external", undefined, options),
+	/**
+	 *  Respuesta a "¿Sigues en la reunión?" (el usuario volvió a usar la computadora): `true` sigue
+	 *  en curso y no vuelve a preguntar en 30 min; `false` la termina a la hora en que volvió.
+	 */
+	answerExternalCheck: (stillThere: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("answer_external_check", { stillThere }, options),
 	/**  Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel). */
 	classifyNow: (options?: InvokeOptions) => __TAURI_INVOKE<Detected_Serialize | null>("classify_now", undefined, options),
 	/**  Total del día y bloques sin clasificar (el "Hoy" del panel). */
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
-	/**  "Ver mi día": abre la revisión diaria de la web en el navegador. */
+	/**  "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente. */
 	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
-	/**
-	 *  Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
-	 *  envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
-	 *  que no alcance queda en la cola y se envía al volver a abrirlo.
-	 */
+	/**  Cierra el agente por completo (botón Cerrar del panel) y su sesión: ver `crate::shutdown`. */
 	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 };
 
@@ -124,28 +125,58 @@ export type Detected_Serialize = {
 	process_color: string | null,
 };
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged = ExternalChanged_Serialize | ExternalChanged_Deserialize;
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged_Deserialize = {
-	running?: ExternalNow | null,
+	running?: ExternalNow_Deserialize | null,
 };
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged_Serialize = {
-	running: ExternalNow | null,
+	running: ExternalNow_Serialize | null,
 };
 
 /**  Qué botón se usó. */
 export type ExternalKind = "meeting" | "call" | "authority";
 
 /**  La actividad fuera de la computadora en curso, como la muestra el panel. */
-export type ExternalNow = {
+export type ExternalNow = ExternalNow_Serialize | ExternalNow_Deserialize;
+
+/**  La actividad fuera de la computadora en curso, como la muestra el panel. */
+export type ExternalNow_Deserialize = {
 	kind: ExternalKind,
 	client_name: string,
 	/**  Desde cuándo, en milisegundos desde 1970 (UTC). */
 	started_ms: number | null,
+	/**
+	 *  Si el usuario volvió a usar la computadora y se le pregunta si sigue en la actividad: desde
+	 *  cuándo la usa, en milisegundos desde 1970 (UTC).
+	 */
+	back_since_ms?: number | null,
+};
+
+/**  La actividad fuera de la computadora en curso, como la muestra el panel. */
+export type ExternalNow_Serialize = {
+	kind: ExternalKind,
+	client_name: string,
+	/**  Desde cuándo, en milisegundos desde 1970 (UTC). */
+	started_ms: number | null,
+	/**
+	 *  Si el usuario volvió a usar la computadora y se le pregunta si sigue en la actividad: desde
+	 *  cuándo la usa, en milisegundos desde 1970 (UTC).
+	 */
+	back_since_ms: number | null,
 };
 
 /**

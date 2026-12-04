@@ -1,15 +1,29 @@
 // Tabla de bloques del día (spec §6): una fila por bloque, con cliente, proceso, trazabilidad,
 // tiempo, origen y reproceso. La fila seleccionada lleva el filo dorado; los bloques confirmados
-// se ven atenuados, con candado, y no se editan.
-import { ChevronDown, Lock } from 'lucide-react';
-import { Fragment, useState } from 'react';
+// se ven atenuados, con candado, y no se editan. Con IA (decisión 010), un bloque sin cliente
+// puede pedir una sugerencia y cada bloque, una nota escrita por la IA.
+import { ChevronDown, Lock, Sparkles } from 'lucide-react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../../api/types';
+import type {
+  ActivityEvent,
+  AiSuggestion,
+  Block,
+  BlockPatch,
+  Client,
+  Process,
+} from '../../api/types';
+import { useAiEnabled } from '../../lib/ai';
 import { effectiveSeconds } from '../../lib/blocks';
+import { messageOf } from '../../lib/errors';
 import { formatHM } from '../../lib/time';
+import BlockAiSuggestion from '../ai/BlockAiSuggestion';
+import BlockNote from '../ai/BlockNote';
+import Alert from '../ui/Alert';
 import { Checkbox, Select } from '../ui/controls';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
+import IconButton from '../ui/IconButton';
 import ClientSelect from './ClientSelect';
 import TimeEditor from './TimeEditor';
 import ToolTags from './ToolTags';
@@ -19,6 +33,10 @@ interface Props {
   blocks: Block[];
   clients: Client[];
   processes: Process[];
+  /** El día de otro usuario: se ve, pero no se selecciona ni se edita. */
+  readOnly?: boolean;
+  /** Sube con cada "Sugerir con Conti": los bloques sin clasificar piden su sugerencia. */
+  suggestAll?: number;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onToggleAll: () => void;
@@ -32,7 +50,7 @@ const ORIGIN_LABELS: Record<Block['origin'], string> = {
 };
 
 export default function BlockTable(props: Props) {
-  const { blocks, selected, onToggleAll } = props;
+  const { blocks, readOnly, selected, onToggleAll } = props;
   const editable = blocks.filter((b) => b.status === 'PENDING');
   const allSelected = editable.length > 0 && editable.every((b) => selected.has(b.id));
 
@@ -41,7 +59,13 @@ export default function BlockTable(props: Props) {
       <thead>
         <tr>
           <th className="w-10">
-            <Checkbox aria-label="Seleccionar todos" checked={allSelected} onChange={onToggleAll} />
+            {!readOnly && (
+              <Checkbox
+                aria-label="Seleccionar todos"
+                checked={allSelected}
+                onChange={onToggleAll}
+              />
+            )}
           </th>
           <th>Cliente</th>
           <th>Actividad</th>
@@ -64,6 +88,8 @@ function BlockRow({
   block,
   clients,
   processes,
+  readOnly,
+  suggestAll = 0,
   selected,
   onToggle,
   onPatch,
@@ -72,8 +98,13 @@ function BlockRow({
   const [events, setEvents] = useState<ActivityEvent[] | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [askCause, setAskCause] = useState(false);
+  const aiEnabled = useAiEnabled();
+  const [suggestion, setSuggestion] = useState<AiSuggestion | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
-  const locked = block.status !== 'PENDING';
+  const confirmed = block.status !== 'PENDING';
+  const locked = confirmed || Boolean(readOnly);
   const isSelected = selected.has(block.id);
   const seconds = effectiveSeconds(block);
 
@@ -92,20 +123,37 @@ function BlockRow({
 
   const showCause = block.is_rework || askCause;
 
+  async function suggest() {
+    setSuggesting(true);
+    setAiError(null);
+    const { data, error } = await api.POST('/ai/blocks/{id}/suggestion', {
+      params: { path: { id: block.id } },
+    });
+    setSuggesting(false);
+    if (error || !data) return setAiError(messageOf(error, 'Conti no pudo sugerir'));
+    setSuggestion(data);
+  }
+
+  // "Sugerir con Conti" del aviso de la revisión: cada bloque sin clasificar pide la suya.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo reacciona al clic del aviso
+  useEffect(() => {
+    if (suggestAll > 0 && aiEnabled && !locked && block.client_id === null) suggest();
+  }, [suggestAll]);
+
   return (
     <Fragment>
       <tr
         data-locked={locked || undefined}
         className={cx(
           'align-middle',
-          locked && 'text-ink-3 [&_select]:opacity-60',
+          confirmed && 'text-ink-3 [&_select]:opacity-60',
           isSelected && 'bg-raised/70 shadow-[inset_2px_0_0_var(--color-accent)]',
         )}
       >
         <td>
-          {locked ? (
+          {confirmed ? (
             <Lock size={14} strokeWidth={1.75} aria-label="Confirmado" className="text-ink-3" />
-          ) : (
+          ) : readOnly ? null : (
             <Checkbox
               aria-label="Seleccionar bloque"
               checked={isSelected}
@@ -113,13 +161,28 @@ function BlockRow({
             />
           )}
         </td>
-        <td className="w-48">
-          <ClientSelect
-            clients={clients}
-            value={block.client_id}
-            disabled={locked}
-            onChange={(client_id) => onPatch(block.id, { client_id })}
-          />
+        {/* Ancho para "Sin clasificar" completo junto al botón de Conti. */}
+        <td className="w-56">
+          <div className="flex items-center gap-1">
+            <ClientSelect
+              clients={clients}
+              value={block.client_id}
+              disabled={locked}
+              onChange={(client_id) => onPatch(block.id, { client_id })}
+            />
+            {aiEnabled && !locked && block.client_id === null && (
+              <IconButton
+                icon={Sparkles}
+                label={
+                  suggesting ? 'Conti está pensando…' : 'Sugerir cliente y actividad con Conti'
+                }
+                disabled={suggesting}
+                onClick={suggest}
+                ai
+                className={suggesting ? 'animate-pulse' : undefined}
+              />
+            )}
+          </div>
         </td>
         <td className="w-80">
           <div className="flex items-center gap-2">
@@ -229,11 +292,41 @@ function BlockRow({
           </div>
         </td>
       </tr>
+      {!locked && (suggestion || aiError) && (
+        <tr className="bg-page/40">
+          <td />
+          <td colSpan={6}>
+            {aiError ? (
+              <Alert>{aiError}</Alert>
+            ) : (
+              suggestion && (
+                <BlockAiSuggestion
+                  suggestion={suggestion}
+                  onApply={(patch) => {
+                    setSuggestion(null);
+                    onPatch(block.id, patch);
+                  }}
+                  onClose={() => setSuggestion(null)}
+                />
+              )
+            )}
+          </td>
+        </tr>
+      )}
       {expanded && (
         <tr className="bg-page/40">
           <td />
           <td colSpan={6}>
-            <TraceList events={events} />
+            <div className="space-y-4">
+              <TraceList events={events} />
+              <BlockNote
+                key={block.notes ?? ''}
+                block={block}
+                locked={locked}
+                aiEnabled={aiEnabled}
+                onPatch={onPatch}
+              />
+            </div>
           </td>
         </tr>
       )}

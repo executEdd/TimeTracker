@@ -36,20 +36,25 @@ export class ClassificationService {
   }
 
   /**
-   * Clasifica los eventos de ventana de `userId` que aún no tienen cliente ni proceso. Los
-   * externos, manuales e inactivos ya traen lo que eligió el usuario.
+   * Clasifica los eventos de `userId` que aún no tienen cliente: los de ventana por su ventana, y
+   * los manuales y externos por su nota ("Reunión con BS"). Lo que eligió el usuario no se toca.
    */
   async classifyEvents(userId: string, eventIds: string[]): Promise<void> {
     if (eventIds.length === 0) return;
     const events = await this.prisma.event.findMany({
-      where: { id: { in: eventIds }, userId, kind: 'window', classifiedBy: 'NONE' },
+      where: {
+        id: { in: eventIds },
+        userId,
+        kind: { in: ['window', 'manual', 'external'] },
+        classifiedBy: 'NONE',
+      },
     });
     if (events.length === 0) return;
     const { clients, processes } = await this.hints();
 
     const pendingTemporal: typeof events = [];
     for (const e of events) {
-      const window = windowOf(e);
+      const window = e.kind === 'window' ? windowOf(e) : noteOf(e);
       const client = classifyClient(window, clients);
       const process = classifyProcess(window, processes);
       if (client || process) {
@@ -57,14 +62,14 @@ export class ClassificationService {
           where: { id: e.id },
           data: {
             clientId: client?.client.id ?? null,
-            processId: process?.id ?? null,
+            processId: e.processId ?? process?.id ?? null,
             classifiedBy: client?.by ?? 'NONE',
           },
         });
         e.clientId = client?.client.id ?? null;
-        e.processId = process?.id ?? null;
+        e.processId = e.processId ?? process?.id ?? null;
       }
-      if (!client && isCommunication(window)) pendingTemporal.push(e);
+      if (!client && e.kind === 'window' && isCommunication(window)) pendingTemporal.push(e);
     }
 
     // Los mensajes sin cliente que llegaron antes también se revisan: su vecino pudo llegar en
@@ -130,4 +135,9 @@ function windowOf(e: {
     url: e.url,
     tab_title: e.tabTitle,
   };
+}
+
+/** La nota de un evento manual o externo, leída como si fuera el título de una ventana. */
+function noteOf(e: { note: string | null }): WindowInput {
+  return { process_name: '', window_title: e.note };
 }

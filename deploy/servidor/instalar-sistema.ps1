@@ -48,6 +48,7 @@ if ($contenido -match '(?m)^\s*DATABASE_URL\s*=\s*"?[^@\s]+@([^:/\s]+):(\d+)') {
     }
     Write-Host "Base de datos alcanzable: ${servidorDb}:$puertoDb"
 }
+Test-Opcionales
 
 Write-Paso 'Deteniendo lo que este corriendo'
 Stop-Sistema

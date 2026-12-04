@@ -154,10 +154,13 @@ struct FirmSettings {
 
 /// Sin sesión, cada cuánto se revisa si ya se inició (para leer los Ajustes justo después).
 const WAIT_FOR_LOGIN: Duration = Duration::from_secs(30);
+/// Si algo faltó (sin conexión con el backend, o `Z:` todavía sin conectar al iniciar sesión),
+/// cada cuánto se reintenta en lugar de esperar los 10 min.
+const RETRY_SOON: Duration = Duration::from_secs(30);
 
 /// Cada 10 min, con sesión: lee los Ajustes del despacho (umbral de inactividad, spec §5.1) y pasa
 /// las carpetas de todos los clientes a la captura de rutas. Sin las carpetas, `file_path` sale
-/// vacío salvo en archivos abiertos en el navegador.
+/// vacío salvo en archivos abiertos en el navegador. Si algo faltó, reintenta a los 30 s.
 pub fn start_folder_refresh(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -166,45 +169,57 @@ pub fn start_folder_refresh(app: &AppHandle) {
                 tokio::time::sleep(WAIT_FOR_LOGIN).await;
                 continue;
             }
-            match call::<FirmSettings>(&app, |http, base| http.get(format!("{base}/settings")))
-                .await
-            {
-                Ok(settings) => {
-                    app.state::<Auth>()
-                        .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
-                    tracing::info!(
-                        "inactividad a los {} min (Ajustes del despacho)",
-                        settings.idle_threshold_minutes
-                    );
-                }
-                Err(e) => tracing::warn!("no se pudieron leer los Ajustes del despacho: {e}"),
-            }
-            {
-                match call::<Vec<ClientFolders>>(&app, |http, base| {
-                    http.get(format!("{base}/catalog/clients"))
-                })
-                .await
+            let settings_ok =
+                match call::<FirmSettings>(&app, |http, base| http.get(format!("{base}/settings")))
+                    .await
                 {
-                    Ok(clients) => {
-                        let roots: Vec<PathBuf> = clients
-                            .into_iter()
-                            .flat_map(|c| c.folder_paths)
-                            .map(PathBuf::from)
-                            .collect();
-                        // En una unidad de red puede tardar: fuera del hilo de la app.
-                        let indexed = tauri::async_runtime::spawn_blocking(move || {
-                            capture::set_client_folders(&roots)
-                        })
-                        .await
-                        .unwrap_or(0);
-                        tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    Ok(settings) => {
+                        app.state::<Auth>()
+                            .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
+                        tracing::info!(
+                            "inactividad a los {} min (Ajustes del despacho)",
+                            settings.idle_threshold_minutes
+                        );
+                        true
                     }
                     Err(e) => {
-                        tracing::warn!("no se pudieron leer las carpetas de los clientes: {e}")
+                        tracing::warn!("no se pudieron leer los Ajustes del despacho: {e}");
+                        false
                     }
+                };
+            let folders_ok = match call::<Vec<ClientFolders>>(&app, |http, base| {
+                http.get(format!("{base}/catalog/clients"))
+            })
+            .await
+            {
+                Ok(clients) => {
+                    let roots: Vec<PathBuf> = clients
+                        .into_iter()
+                        .flat_map(|c| c.folder_paths)
+                        .map(PathBuf::from)
+                        .collect();
+                    let has_roots = !roots.is_empty();
+                    // En una unidad de red puede tardar: fuera del hilo de la app.
+                    let indexed = tauri::async_runtime::spawn_blocking(move || {
+                        capture::set_client_folders(&roots)
+                    })
+                    .await
+                    .unwrap_or(0);
+                    tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    // Hay carpetas en el catálogo pero no se leyó ninguna: la unidad no está lista.
+                    indexed > 0 || !has_roots
                 }
-            }
-            tokio::time::sleep(FOLDERS_EVERY).await;
+                Err(e) => {
+                    tracing::warn!("no se pudieron leer las carpetas de los clientes: {e}");
+                    false
+                }
+            };
+            let wait = if settings_ok && folders_ok {
+                FOLDERS_EVERY
+            } else {
+                RETRY_SOON
+            };
+            tokio::time::sleep(wait).await;
         }
     });
 }
@@ -277,23 +292,51 @@ mod tests {
     }
 }
 
-/// Abre la revisión diaria de la web (`{web_base_url}/revision`) en el navegador predeterminado.
-pub fn open_day(app: &AppHandle) -> Result<(), String> {
-    let url = day_url(app.state::<Auth>().web_base_url())?;
+#[derive(Deserialize)]
+struct WebCode {
+    code: String,
+}
+
+/// Abre la revisión diaria de la web en el navegador predeterminado, ya con la sesión del agente:
+/// `{web_base_url}/acceso#code=…`, con un código de un solo uso que vence en 60 s. Si no se
+/// consigue el código (sin conexión), abre `/revision` y la web pide la contraseña.
+pub async fn open_day(app: &AppHandle) -> Result<(), String> {
+    let base = web_base(app.state::<Auth>().web_base_url())?;
+    let code = call::<WebCode>(app, |http, api| {
+        http.post(format!("{api}/auth/agent/web-code"))
+    })
+    .await;
+    let url = match code {
+        Ok(WebCode { code }) => access_url(&base, &code),
+        Err(e) => {
+            tracing::warn!("\"Ver mi día\" se abre sin la sesión del agente: {e}");
+            day_url(&base)
+        }
+    };
+    // El código no va al registro: solo la dirección base.
     open_in_browser(&url).map_err(|e| {
-        tracing::error!("no se pudo abrir {url}: {e}");
+        tracing::error!("no se pudo abrir {base}: {e}");
         "No se pudo abrir el navegador".to_string()
     })
 }
 
 /// Solo `http(s)://`: la dirección sale de `config.json` y no debe abrir un archivo o programa.
-fn day_url(web_base_url: &str) -> Result<String, String> {
+fn web_base(web_base_url: &str) -> Result<String, String> {
     let base = web_base_url.trim().trim_end_matches('/');
     if !(base.starts_with("https://") || base.starts_with("http://")) {
         tracing::error!("web_base_url no es una dirección web: {base}");
         return Err("La dirección de la web en config.json no es válida".into());
     }
-    Ok(format!("{base}/revision"))
+    Ok(base.to_owned())
+}
+
+fn day_url(base: &str) -> String {
+    format!("{base}/revision")
+}
+
+/// El código va en el fragmento (`#`), que el navegador no manda al servidor.
+fn access_url(base: &str, code: &str) -> String {
+    format!("{base}/acceso#code={code}")
 }
 
 #[cfg(windows)]
@@ -316,23 +359,31 @@ fn open_in_browser(url: &str) -> std::io::Result<()> {
 
 #[cfg(test)]
 mod open_day_tests {
-    use super::day_url;
+    use super::{access_url, day_url, web_base};
 
     #[test]
-    fn ver_mi_dia_abre_la_revision_diaria() {
+    fn ver_mi_dia_sin_sesion_abre_la_revision_diaria() {
         assert_eq!(
-            day_url("https://tt.despacho.mx/").unwrap(),
+            day_url(&web_base("https://tt.despacho.mx/").unwrap()),
             "https://tt.despacho.mx/revision"
         );
         assert_eq!(
-            day_url("http://localhost:5173").unwrap(),
+            day_url(&web_base("http://localhost:5173").unwrap()),
             "http://localhost:5173/revision"
         );
     }
 
     #[test]
+    fn ver_mi_dia_con_sesion_lleva_el_codigo_en_el_fragmento() {
+        assert_eq!(
+            access_url(&web_base("https://tt.despacho.mx/").unwrap(), "abc-_1"),
+            "https://tt.despacho.mx/acceso#code=abc-_1"
+        );
+    }
+
+    #[test]
     fn una_direccion_que_no_es_web_no_se_abre() {
-        assert!(day_url(r"C:\Windows\System32\calc.exe").is_err());
-        assert!(day_url("file:///C:/").is_err());
+        assert!(web_base(r"C:\Windows\System32\calc.exe").is_err());
+        assert!(web_base("file:///C:/").is_err());
     }
 }

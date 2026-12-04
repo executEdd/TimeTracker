@@ -49,4 +49,11 @@ describe('middleware de autenticación', () => {
     expect(getSession()).not.toBeNull();
     expect(assign).not.toHaveBeenCalled();
   });
+
+  it('un enlace de "Ver mi día" vencido no borra la sesión que ya había', async () => {
+    setSession(mockLogin('contador1') as Session);
+    await authMiddleware.onResponse?.(params('/auth/web-code/exchange', 401));
+    expect(getSession()).not.toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+  });
 });

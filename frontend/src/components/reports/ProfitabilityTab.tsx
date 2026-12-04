@@ -1,13 +1,33 @@
 // Rentabilidad por cliente: horas, costo, ingreso y margen. Lo primero de la demo: qué cliente
 // deja pérdida. Se ordena del peor margen al mejor; la pérdida va con ▼ y la palabra, no solo color.
-import type { ProfitabilityRow } from '../../api/types';
+// Con IA y rol ADMIN o SUPERUSER (decisión 010), cada cliente y el periodo se pueden explicar.
+import { Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import type { ProfitabilityRow, ReportRange } from '../../api/types';
+import { getSession } from '../../auth/session';
+import { useAiEnabled } from '../../lib/ai';
 import { formatHM } from '../../lib/time';
+import ProfitabilityExplanation, { type ExplainTarget } from '../ai/ProfitabilityExplanation';
+import Button from '../ui/Button';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
+import IconButton from '../ui/IconButton';
 import Stat from '../ui/Stat';
 import { Empty, formatMoney } from './charts';
 
-export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] }) {
+export default function ProfitabilityTab({
+  rows,
+  range,
+}: {
+  rows: ProfitabilityRow[];
+  /** El periodo del reporte; sin él no se ofrece la explicación de la IA. */
+  range?: ReportRange;
+}) {
+  const aiEnabled = useAiEnabled();
+  const canExplain =
+    aiEnabled && !!range && ['ADMIN', 'SUPERUSER'].includes(getSession()?.user.role ?? '');
+  const [target, setTarget] = useState<ExplainTarget | null>(null);
+
   if (rows.length === 0) return <Empty />;
   const sorted = [...rows].sort((a, b) => a.margin - b.margin);
   const totals = rows.reduce(
@@ -34,6 +54,22 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
         />
       </div>
 
+      {canExplain && (
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            variant="ai"
+            icon={Sparkles}
+            onClick={() => setTarget({ label: 'todo el periodo' })}
+          >
+            Explicar el periodo con Conti
+          </Button>
+        </div>
+      )}
+      {canExplain && target && range && (
+        <ProfitabilityExplanation range={range} target={target} onClose={() => setTarget(null)} />
+      )}
+
       <DataTable>
         <thead>
           <tr>
@@ -43,6 +79,7 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
             <th className="text-right">Ingreso</th>
             <th className="text-right">Margen</th>
             <th className="w-1/4">Ganancia o pérdida</th>
+            {canExplain && <th className="w-10" />}
           </tr>
         </thead>
         <tbody>
@@ -81,6 +118,16 @@ export default function ProfitabilityTab({ rows }: { rows: ProfitabilityRow[] })
                     />
                   </div>
                 </td>
+                {canExplain && (
+                  <td>
+                    <IconButton
+                      icon={Sparkles}
+                      label={`Explicar ${r.client_name} con Conti`}
+                      onClick={() => setTarget({ clientId: r.client_id, label: r.client_name })}
+                      ai
+                    />
+                  </td>
+                )}
               </tr>
             );
           })}

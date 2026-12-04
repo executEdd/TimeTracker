@@ -1,9 +1,14 @@
 //! Configuración y login del agente (D2.4).
 //!
 //! `%LOCALAPPDATA%\TimeTracker\config.json` (`AgentConfig`) se crea con los valores por
-//! defecto si no existe; de ahí sale la URL del backend. El token de `POST /auth/login` se
+//! defecto si no existe; de ahí sale la URL del backend. El token de `POST /auth/agent/login` se
 //! guarda cifrado con DPAPI de usuario en `token.bin`, así que la sesión sigue iniciada al
 //! cerrar y abrir el agente.
+//!
+//! Una cuenta, un agente: el login aparta la cuenta para esta instalación (`agent_id`, uno por
+//! perfil de Windows). Si otra sesión de Windows la tiene, el backend responde 409 y se dice
+//! dónde. Solo la libera esta instalación al cerrar sesión o cerrar el agente, y eso cierra
+//! también las sesiones de la web de esa cuenta.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -20,6 +25,7 @@ use timetracker_common::config::AgentConfig;
 use timetracker_session_core::storage::{protect, unprotect};
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
+const LOGOUT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// El usuario con la sesión iniciada, como lo muestra el panel.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Type)]
@@ -41,9 +47,36 @@ struct Session {
     user: SessionUser,
 }
 
+/// Quién pide entrar: la instalación del agente y dónde corre. Con esto el backend aparta la
+/// cuenta para esta sesión de Windows y, si otra la tiene, dice dónde está abierta.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+struct Device {
+    agent_id: String,
+    machine: String,
+    windows_user: String,
+}
+
+impl Device {
+    fn current(agent_id: &str) -> Self {
+        let env = |name: &str| {
+            std::env::var(name)
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .unwrap_or_else(|| "desconocido".into())
+        };
+        Self {
+            agent_id: agent_id.to_owned(),
+            machine: env("COMPUTERNAME"),
+            windows_user: env("USERNAME"),
+        }
+    }
+}
+
 /// Configuración y sesión del usuario de Windows actual.
 pub struct Auth {
     config: AgentConfig,
+    /// Esta instalación del agente (`agent_id`), con la que se aparta la cuenta.
+    agent_id: String,
     token_path: PathBuf,
     session: Mutex<Option<Session>>,
     /// Minutos de inactividad que fijó el administrador en Ajustes (`GET /settings`); 0 = aún no
@@ -55,10 +88,12 @@ impl Auth {
     /// Lee `config.json` (o lo crea) y la sesión guardada en `token.bin` de `dir`.
     fn load(dir: &Path) -> Self {
         let config = load_config(&dir.join("config.json"));
+        let agent_id = load_or_create_agent_id(&dir.join("agent_id"));
         let token_path = dir.join("token.bin");
         let session = read_session(&token_path);
         Self {
             config,
+            agent_id,
             token_path,
             session: Mutex::new(session),
             idle_minutes_from_settings: AtomicU64::new(0),
@@ -139,10 +174,16 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Inicia sesión con el correo y la contraseña del despacho.
+/// Inicia sesión con el correo y la contraseña del despacho y aparta la cuenta para esta sesión.
 pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<SessionUser, String> {
-    let base_url = app.state::<Auth>().config.api_base_url.clone();
-    let session = request_session(&base_url, email, password).await?;
+    let (base_url, device) = {
+        let auth = app.state::<Auth>();
+        (
+            auth.config.api_base_url.clone(),
+            Device::current(&auth.agent_id),
+        )
+    };
+    let session = request_session(&base_url, email, password, &device).await?;
     let user = session.user.clone();
     app.state::<Auth>().save(session);
     tracing::info!("sesión iniciada");
@@ -152,11 +193,21 @@ pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<Sessi
     Ok(user)
 }
 
-/// Cierra la sesión: borra el token y el panel vuelve a pedir correo y contraseña.
-pub fn logout(app: &AppHandle) {
+/// Cierra la sesión: el backend libera la cuenta para otra sesión de Windows y cierra las
+/// sesiones de la web; luego se borra el token y el panel vuelve a pedir correo y contraseña.
+/// Sin conexión no se borra nada: la cuenta seguiría apartada en el backend sin que se viera.
+pub async fn logout(app: &AppHandle) -> Result<(), String> {
+    let (token, base_url) = {
+        let auth = app.state::<Auth>();
+        (auth.token(), auth.config.api_base_url.clone())
+    };
+    if let Some(token) = token {
+        release_session(&base_url, &token).await?;
+    }
     app.state::<Auth>().clear();
     tracing::info!("sesión cerrada");
     notify(app, None);
+    Ok(())
 }
 
 /// El backend rechazó `token` (401): se borra y el panel vuelve a pedir login. Si mientras
@@ -177,13 +228,24 @@ fn notify(app: &AppHandle, user: Option<SessionUser>) {
     }
 }
 
-/// `POST {base_url}/auth/login`. El error ya viene en palabras para el contador.
-async fn request_session(base_url: &str, email: &str, password: &str) -> Result<Session, String> {
-    let url = format!("{}/auth/login", base_url.trim_end_matches('/'));
+/// `POST {base_url}/auth/agent/login`. El error ya viene en palabras para el contador.
+async fn request_session(
+    base_url: &str,
+    email: &str,
+    password: &str,
+    device: &Device,
+) -> Result<Session, String> {
+    let url = format!("{}/auth/agent/login", base_url.trim_end_matches('/'));
     let response = reqwest::Client::new()
         .post(&url)
         .timeout(LOGIN_TIMEOUT)
-        .json(&serde_json::json!({ "email": email.trim(), "password": password }))
+        .json(&serde_json::json!({
+            "email": email.trim(),
+            "password": password,
+            "agent_id": device.agent_id,
+            "machine": device.machine,
+            "windows_user": device.windows_user,
+        }))
         .send()
         .await
         .map_err(|e| {
@@ -198,11 +260,70 @@ async fn request_session(base_url: &str, email: &str, password: &str) -> Result<
         StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST => {
             Err("Correo o contraseña incorrectos".to_string())
         }
+        // Otra sesión de Windows tiene la cuenta: el backend dice dónde.
+        StatusCode::CONFLICT => {
+            #[derive(Deserialize)]
+            struct Conflict {
+                message: String,
+            }
+            Err(response
+                .json::<Conflict>()
+                .await
+                .map(|c| c.message)
+                .unwrap_or_else(|_| {
+                    "Esta cuenta ya está abierta en TimeTracker en otra sesión".to_string()
+                }))
+        }
         status => {
             tracing::warn!("login respondió {status}");
             Err(format!("El servidor respondió con un error ({status})"))
         }
     }
+}
+
+/// `POST {base_url}/auth/agent/logout`: libera la cuenta y cierra sus sesiones de la web.
+async fn release_session(base_url: &str, token: &str) -> Result<(), String> {
+    let url = format!("{}/auth/agent/logout", base_url.trim_end_matches('/'));
+    let response = reqwest::Client::new()
+        .post(&url)
+        .bearer_auth(token)
+        .timeout(LOGOUT_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| {
+            tracing::warn!("no se pudo conectar con {url}: {e}");
+            "No se pudo cerrar la sesión: sin conexión con el servidor".to_string()
+        })?;
+    match response.status() {
+        status if status.is_success() => Ok(()),
+        // El token ya no servía (venció o se cerró la sesión): no hay nada que liberar con él.
+        StatusCode::UNAUTHORIZED => Ok(()),
+        status => {
+            tracing::warn!("logout respondió {status}");
+            Err(format!(
+                "No se pudo cerrar la sesión: el servidor respondió con un error ({status})"
+            ))
+        }
+    }
+}
+
+/// El `agent_id` de esta instalación: se crea la primera vez y después se reutiliza. Si no se
+/// puede guardar, vale hasta cerrar el agente (y al volver a abrirlo será otra instalación).
+fn load_or_create_agent_id(path: &Path) -> String {
+    if let Ok(text) = fs::read_to_string(path)
+        && let Ok(id) = uuid::Uuid::parse_str(text.trim())
+    {
+        return id.to_string();
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    let written = path
+        .parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(path, &id));
+    if let Err(e) = written {
+        tracing::error!("no se pudo guardar {}: {e}", path.display());
+    }
+    id
 }
 
 /// Lee `config.json`; si no existe, lo crea con los valores por defecto para que se pueda
@@ -366,28 +487,113 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 
+    fn device() -> Device {
+        Device {
+            agent_id: "6f1c2b9e-0d2a-4f43-9f7e-2a1c3b4d5e6f".into(),
+            machine: "TT-SERVER".into(),
+            windows_user: "PEDRO".into(),
+        }
+    }
+
+    /// El cuerpo JSON de una petición recibida por el backend falso.
+    fn body_of(request: &str) -> serde_json::Value {
+        serde_json::from_str(request.split("\r\n\r\n").nth(1).unwrap()).unwrap()
+    }
+
     #[tokio::test]
-    async fn login_correcto_devuelve_el_token_y_el_usuario() {
+    async fn login_correcto_aparta_la_cuenta_y_devuelve_el_token_y_el_usuario() {
         let (url, server) = fake_backend(
-            "201 Created",
+            "200 OK",
             r#"{"access_token":"jwt","user":{"id":"u1","name":"Contador 1","email":"contador1@timetracker.test","role":"OPERATOR"}}"#,
         );
-        let session = request_session(&url, " contador1@timetracker.test ", "demo123")
+        let session = request_session(&url, " contador1@timetracker.test ", "demo123", &device())
             .await
             .unwrap();
         assert_eq!(session, super::tests::session());
 
         let request = server.join().unwrap();
-        assert!(request.starts_with("POST /auth/login HTTP/1.1"));
-        assert!(
-            request.ends_with(r#"{"email":"contador1@timetracker.test","password":"demo123"}"#)
+        assert!(request.starts_with("POST /auth/agent/login HTTP/1.1"));
+        assert_eq!(
+            body_of(&request),
+            serde_json::json!({
+                "email": "contador1@timetracker.test",
+                "password": "demo123",
+                "agent_id": "6f1c2b9e-0d2a-4f43-9f7e-2a1c3b4d5e6f",
+                "machine": "TT-SERVER",
+                "windows_user": "PEDRO",
+            })
         );
+    }
+
+    #[tokio::test]
+    async fn si_otra_sesion_tiene_la_cuenta_dice_donde() {
+        let (url, server) = fake_backend(
+            "409 Conflict",
+            r#"{"statusCode":409,"message":"Esta cuenta ya está abierta en TimeTracker en otra sesión (usuario de Windows LUISA en TT-SERVER, desde 4/12/26, 9:05).","held_by":{"machine":"TT-SERVER","windows_user":"LUISA","since":"2026-12-04T15:05:00Z"}}"#,
+        );
+        let error = request_session(&url, "contador1@timetracker.test", "demo123", &device())
+            .await
+            .unwrap_err();
+        assert!(error.starts_with("Esta cuenta ya está abierta"));
+        assert!(error.contains("LUISA en TT-SERVER"));
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn cerrar_sesion_libera_la_cuenta_en_el_backend() {
+        let (url, server) = fake_backend("204 No Content", "");
+        release_session(&url, "jwt").await.unwrap();
+        let request = server.join().unwrap();
+        assert!(request.starts_with("POST /auth/agent/logout HTTP/1.1"));
+        assert!(
+            request
+                .to_ascii_lowercase()
+                .contains("authorization: bearer jwt")
+        );
+    }
+
+    #[tokio::test]
+    async fn con_un_token_que_ya_no_sirve_se_puede_cerrar_igual() {
+        let (url, server) = fake_backend("401 Unauthorized", "{}");
+        assert_eq!(release_session(&url, "viejo").await, Ok(()));
+        server.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn sin_backend_no_se_cierra_la_sesion() {
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let error = release_session(&format!("http://127.0.0.1:{port}"), "jwt")
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error,
+            "No se pudo cerrar la sesión: sin conexión con el servidor"
+        );
+    }
+
+    #[test]
+    fn el_agent_id_se_crea_una_vez_y_se_reutiliza() {
+        let dir = temp_dir();
+        let first = Auth::load(&dir).agent_id;
+        assert!(uuid::Uuid::parse_str(&first).is_ok());
+        assert_eq!(Auth::load(&dir).agent_id, first);
+
+        // Si el archivo se daña, se crea otro.
+        fs::write(dir.join("agent_id"), "basura").unwrap();
+        let replaced = Auth::load(&dir).agent_id;
+        assert_ne!(replaced, first);
+        assert_eq!(Auth::load(&dir).agent_id, replaced);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[tokio::test]
     async fn contrasena_incorrecta_da_un_mensaje_claro() {
         let (url, server) = fake_backend("401 Unauthorized", r#"{"statusCode":401}"#);
-        let error = request_session(&url, "contador1@timetracker.test", "mala")
+        let error = request_session(&url, "contador1@timetracker.test", "mala", &device())
             .await
             .unwrap_err();
         assert_eq!(error, "Correo o contraseña incorrectos");
@@ -402,9 +608,14 @@ mod tests {
             .local_addr()
             .unwrap()
             .port();
-        let error = request_session(&format!("http://127.0.0.1:{port}"), "a@b.mx", "x")
-            .await
-            .unwrap_err();
+        let error = request_session(
+            &format!("http://127.0.0.1:{port}"),
+            "a@b.mx",
+            "x",
+            &device(),
+        )
+        .await
+        .unwrap_err();
         assert_eq!(error, "No se pudo conectar con el servidor");
     }
 }

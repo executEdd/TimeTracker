@@ -84,11 +84,14 @@ export const TIMELINE_MODES = [
 
 export default function DayTimeline({
   date,
+  userId,
   blocks,
   workdaySeconds,
   mode,
 }: {
   date: string;
+  /** De quién son los bloques (el usuario que entró). */
+  userId?: string;
   blocks: Block[];
   workdaySeconds: number;
   mode: TimelineMode;
@@ -109,7 +112,7 @@ export default function DayTimeline({
           {mode === 'activity' ? (
             <ActivityView blocks={blocks} workdaySeconds={workdaySeconds} />
           ) : (
-            <HourTimeline date={date} blocks={blocks} />
+            <HourTimeline date={date} userId={userId} blocks={blocks} />
           )}
         </m.div>
       </AnimatePresence>

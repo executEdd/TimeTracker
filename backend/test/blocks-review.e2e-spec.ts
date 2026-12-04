@@ -100,6 +100,29 @@ describe('conciliación de bloques (B6)', () => {
     expect(res.status).toBe(403);
   });
 
+  it('el admin ve el día de un contador pero no lo modifica ni lo confirma', async () => {
+    const other = await manual(900, BS, nomina, 'contador2');
+    const seen = await call('admin', 'GET', `/blocks?date=${DAY}&user_id=${userId.contador2}`);
+    expect((seen.body as Block[]).map((b) => b.id)).toEqual([other.id]);
+
+    expect(
+      (await call('admin', 'PATCH', `/blocks/${other.id}`, { client_id: PLANETA })).status,
+    ).toBe(403);
+    expect((await call('admin', 'POST', '/blocks/confirm', { ids: [other.id] })).status).toBe(403);
+    expect((await call('admin', 'POST', `/blocks/${other.id}/discard`)).status).toBe(403);
+    const kept = await prisma.block.findUniqueOrThrow({ where: { id: other.id } });
+    expect(kept).toMatchObject({ clientId: BS, status: 'PENDING' });
+  });
+
+  it('GET /blocks/users: solo id y nombre, y no para los contadores', async () => {
+    expect((await call('contador2', 'GET', '/blocks/users')).status).toBe(403);
+    const res = await call('admin', 'GET', '/blocks/users');
+    expect(res.status).toBe(200);
+    const users = res.body as Record<string, unknown>[];
+    expect(users.map((u) => u.id)).toContain(userId.contador2);
+    expect(users.every((u) => Object.keys(u).sort().join() === 'id,name')).toBe(true);
+  });
+
   it('cambiar el tiempo exige motivo y pasa el bloque automático a ADJUSTED', async () => {
     await call('contador2', 'POST', '/ingest/events', {
       batch_id: randomUUID(),

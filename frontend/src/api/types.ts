@@ -42,6 +42,8 @@ export type UserRow = Schemas['UserRow'];
 export type NewUserInput = Body<operations['createUser']>;
 export type UserPatch = Body<operations['updateUser']>;
 export type ClientRate = Schemas['ClientRate'];
+/** Un usuario cuyo día se puede ver en la revisión (GET /blocks/users). */
+export type UserRef = Schemas['UserRef'];
 export type NewRateInput = Body<operations['createRate']>;
 export type Settings = Schemas['Settings'];
 
@@ -57,3 +59,7 @@ export type HoursRow = Schemas['HoursRow'];
 export type TopActivityRow = Schemas['TopActivityRow'];
 export type UnregisteredRow = Schemas['UnregisteredRow'];
 export type ReworkRow = Schemas['ReworkRow'];
+
+// IA de la web (decisión 010).
+export type AiSuggestion = Schemas['AiSuggestion'];
+export type AiChatTurn = Schemas['AiChatTurn'];

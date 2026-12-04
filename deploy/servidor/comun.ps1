@@ -126,3 +126,37 @@ function Test-Sistema {
     }
     if (-not $todoBien) { throw "El sistema no quedo arriba: revisa los logs en $Logs" }
 }
+
+# Llaves opcionales de backend\.env (decisiones 010 y 011): la IA de la web (Conti), el bot de
+# Telegram y las notas de voz con Gemini. Solo avisa: sin ellas el sistema funciona igual.
+function Test-Opcionales {
+    $archivo = Join-Path $Repo 'backend\.env'
+    if (-not (Test-Path $archivo)) { return }
+    $contenido = Get-Content $archivo -Raw
+    $valor = {
+        param([string]$Nombre)
+        if ($contenido -match "(?m)^\s*$Nombre\s*=\s*`"?([^`"\r\n]*)`"?") { return $Matches[1].Trim() }
+        return ''
+    }
+    $alcanza = {
+        param([string]$Servidor)
+        Test-NetConnection $Servidor -Port 443 -InformationLevel Quiet -WarningAction SilentlyContinue
+    }
+
+    if (& $valor 'ANTHROPIC_API_KEY') {
+        if (& $alcanza 'api.anthropic.com') { Write-Host 'OK   IA (Conti): llave puesta y api.anthropic.com alcanzable' -ForegroundColor Green }
+        else { Write-Warning 'IA (Conti): la llave esta puesta pero no se alcanza api.anthropic.com:443. Conti respondera "Sin conexion".' }
+    }
+    else { Write-Host '--   IA (Conti): sin ANTHROPIC_API_KEY, la web no muestra a Conti' }
+
+    if (& $valor 'TELEGRAM_BOT_TOKEN') {
+        if (& $alcanza 'api.telegram.org') { Write-Host 'OK   Bot de Telegram: token puesto y api.telegram.org alcanzable' -ForegroundColor Green }
+        else { Write-Warning 'Bot de Telegram: el token esta puesto pero no se alcanza api.telegram.org:443.' }
+        Write-Host '     Ese token solo debe estar en ESTE backend: si otro equipo lo usa, se reparten los mensajes.'
+    }
+    else { Write-Host '--   Bot de Telegram: sin TELEGRAM_BOT_TOKEN, el bot no arranca' }
+
+    if (& $valor 'GEMINI_API_KEY') {
+        Write-Warning 'GEMINI_API_KEY esta puesta: las notas de voz del bot se mandan a Google. Con datos reales de clientes dejala vacia (decision 011).'
+    }
+}
