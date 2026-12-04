@@ -26,6 +26,8 @@ export type BlockPatch = Schemas['BlockPatch'];
 export type ManualBlockInput = Schemas['NewManualBlock'];
 export type ConfirmInput = Body<operations['confirmBlocks']>;
 export type SplitInput = Body<operations['splitBlock']>;
+/** Un tramo con hora de un bloque (GET /blocks/timeline), para la línea por hora. */
+export type TimelineSpan = Schemas['TimelineSpan'];
 /** Un evento del agente, como lo devuelve GET /blocks/{id}/events. */
 export type ActivityEvent = Ok<operations['blockEvents']>[number];
 

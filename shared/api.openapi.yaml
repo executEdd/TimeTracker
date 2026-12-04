@@ -486,6 +486,42 @@ paths:
         "401":
           description: Sin token válido
 
+  /blocks/timeline:
+    get:
+      summary: Tramos con hora de los bloques de un día, para la línea de la jornada por hora
+      description: >-
+        Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un
+        tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una
+        división) no tienen tramos. Mismos permisos que GET /blocks.
+      operationId: blocksTimeline
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Día local AAAA-MM-DD
+          schema:
+            type: string
+            format: date
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Tramos del día en orden de inicio
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineSpan"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
+
   /blocks/confirm:
     post:
       summary: Confirma unos bloques (`ids`) o todos los pendientes de un día (`date`)
@@ -1138,6 +1174,22 @@ components:
         rework_cause:
           type: [string, "null"]
           enum: [CLIENT, FIRM, null]
+
+    TimelineSpan:
+      type: object
+      required: [block_id, started_at, ended_at]
+      properties:
+        block_id:
+          type: string
+          format: uuid
+        started_at:
+          type: string
+          format: date-time
+          description: UTC (RFC 3339 terminado en Z)
+        ended_at:
+          type: string
+          format: date-time
+          description: UTC (RFC 3339 terminado en Z)
 
     BlockPatch:
       type: object

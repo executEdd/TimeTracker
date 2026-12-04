@@ -448,6 +448,25 @@ export function mockBlockEvents(block: MockBlock): ActivityEvent[] {
   });
 }
 
+// Tramos con hora del día: los bloques no manuales uno tras otro desde las 9:00 (hora del
+// despacho), con 10 minutos entre ellos.
+export function mockTimeline(
+  date: string,
+): { block_id: string; started_at: string; ended_at: string }[] {
+  let start = Date.parse(`${date}T15:00:00Z`);
+  return blocksOf(date)
+    .filter((b) => b.status !== 'DISCARDED' && b.origin !== 'MANUAL')
+    .map((b) => {
+      const span = {
+        block_id: b.id,
+        started_at: new Date(start).toISOString().replace('.000Z', 'Z'),
+        ended_at: new Date(start + b.measured_seconds * 1000).toISOString().replace('.000Z', 'Z'),
+      };
+      start += (b.measured_seconds + 600) * 1000;
+      return span;
+    });
+}
+
 // Ajustes del despacho, en memoria. Los mismos límites que el agente (AgentConfig::idle_threshold).
 const settings: Settings = { idle_threshold_minutes: 5, workday_hours: 8 };
 
@@ -487,6 +506,8 @@ export const mockMiddleware: Middleware = {
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
       case 'GET /blocks':
         return json(blocksOf(query.get('date') ?? todayInMexico()));
+      case 'GET /blocks/timeline':
+        return json(mockTimeline(query.get('date') ?? todayInMexico()));
       case 'PATCH /blocks/{id}':
         return reply(patchMockBlock(id, await request.json()));
       case 'POST /blocks':

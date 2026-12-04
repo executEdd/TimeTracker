@@ -1,11 +1,11 @@
 // Encabezado de la revisión: el día (con flechas para el anterior y el siguiente) y cuánto se
-// lleva frente a la jornada, en grande, con una barra fina en dorado. Lo sin clasificar, en ámbar.
+// lleva frente a la jornada, en grande. Lo sin clasificar, en ámbar. El detalle por bloque va en
+// la línea de la jornada (DayTimeline), debajo.
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { m } from 'motion/react';
+import type { ReactNode } from 'react';
 import { formatHM } from '../../lib/time';
 import { Input } from '../ui/controls';
 import IconButton from '../ui/IconButton';
-import { base } from '../ui/motion';
 
 interface Props {
   date: string;
@@ -13,6 +13,8 @@ interface Props {
   totalSeconds: number;
   workdaySeconds: number;
   unclassified: number;
+  /** Junto a la fecha: el selector de la vista de la línea de la jornada. */
+  actions?: ReactNode;
 }
 
 // Suma días a una fecha YYYY-MM-DD sin pasar por la zona horaria del navegador.
@@ -28,9 +30,8 @@ export default function DayHeader({
   totalSeconds,
   workdaySeconds,
   unclassified,
+  actions,
 }: Props) {
-  const progress = Math.min(100, (totalSeconds / workdaySeconds) * 100);
-
   return (
     <header className="flex flex-wrap items-end justify-between gap-6">
       <div className="space-y-3">
@@ -53,6 +54,7 @@ export default function DayHeader({
             label="Día siguiente"
             onClick={() => onDateChange(shift(date, 1))}
           />
+          {actions && <div className="ml-3">{actions}</div>}
         </div>
       </div>
 
@@ -71,14 +73,6 @@ export default function DayHeader({
             {formatHM(totalSeconds)}
           </span>
           <span className="text-ink-3 text-sm tabular-nums">de {formatHM(workdaySeconds)}</span>
-        </div>
-        <div className="h-1 overflow-hidden rounded-full bg-raised">
-          <m.div
-            className="h-full origin-left rounded-full bg-accent"
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: progress / 100 }}
-            transition={{ ...base, duration: 0.6 }}
-          />
         </div>
       </div>
     </header>

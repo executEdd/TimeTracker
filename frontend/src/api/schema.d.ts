@@ -313,6 +313,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/blocks/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tramos con hora de los bloques de un día, para la línea de la jornada por hora
+         * @description Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una división) no tienen tramos. Mismos permisos que GET /blocks.
+         */
+        get: operations["blocksTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/blocks/confirm": {
         parameters: {
             query?: never;
@@ -701,6 +721,20 @@ export interface components {
             is_rework: boolean;
             /** @enum {string|null} */
             rework_cause: "CLIENT" | "FIRM" | null;
+        };
+        TimelineSpan: {
+            /** Format: uuid */
+            block_id: string;
+            /**
+             * Format: date-time
+             * @description UTC (RFC 3339 terminado en Z)
+             */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description UTC (RFC 3339 terminado en Z)
+             */
+            ended_at: string;
         };
         BlockPatch: {
             /** Format: uuid */
@@ -1502,6 +1536,44 @@ export interface operations {
                 };
             };
             /** @description Datos inválidos, o cliente o proceso inexistente */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    blocksTimeline: {
+        parameters: {
+            query: {
+                /** @description Día local AAAA-MM-DD */
+                date: string;
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tramos del día en orden de inicio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineSpan"][];
+                };
+            };
+            /** @description Fecha inválida */
             400: {
                 headers: {
                     [name: string]: unknown;
