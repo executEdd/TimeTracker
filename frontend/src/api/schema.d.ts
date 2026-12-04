@@ -435,6 +435,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/profitability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rentabilidad por cliente (SUPERVISOR o superior)
+         * @description Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
+         */
+        get: operations["reportProfitability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Horas confirmadas por cliente, proceso o usuario
+         * @description OPERATOR ve solo las suyas.
+         */
+        get: operations["reportHours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/top-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actividades con más horas confirmadas, con el desglose por usuario */
+        get: operations["reportTopActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/unregistered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tiempo registrado contra la jornada, por usuario y día hábil
+         * @description Cuenta todo lo no descartado. Incluye los días en cero. Rango máximo de tres meses.
+         */
+        get: operations["reportUnregistered"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/rework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reprocesos confirmados por cliente y causa */
+        get: operations["reportRework"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -624,6 +718,49 @@ export interface components {
             accepted: number;
             duplicates: number;
         };
+        ProfitabilityRow: {
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            seconds: number;
+            cost: number;
+            revenue: number;
+            margin: number;
+            margin_pct: number;
+        };
+        HoursRow: {
+            id: string;
+            name: string;
+            seconds: number;
+        };
+        TopActivityRow: {
+            process_id: string;
+            process_name: string;
+            process_color: string;
+            seconds: number;
+            by_user: {
+                /** Format: uuid */
+                user_id: string;
+                user_name: string;
+                seconds: number;
+            }[];
+        };
+        UnregisteredRow: {
+            /** Format: uuid */
+            user_id: string;
+            user_name: string;
+            /** Format: date */
+            date: string;
+            registered_seconds: number;
+            workday_seconds: number;
+        };
+        ReworkRow: {
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            client_caused: number;
+            firm_caused: number;
+        };
         /**
          * Format: date-time
          * @description RFC 3339 en UTC (termina en Z).
@@ -696,6 +833,10 @@ export interface components {
     };
     responses: never;
     parameters: {
+        /** @description Primer día local, AAAA-MM-DD */
+        From: string;
+        /** @description Último día local (incluido), AAAA-MM-DD */
+        To: string;
         Id: string;
         BlockId: string;
     };
@@ -1578,6 +1719,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Block"];
+                };
+            };
+        };
+    };
+    reportProfitability: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por cliente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitabilityRow"][];
+                };
+            };
+            /** @description OPERATOR no ve la rentabilidad */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportHours: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+                group_by: "client" | "process" | "user";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totales, de mayor a menor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoursRow"][];
+                };
+            };
+        };
+    };
+    reportTopActivities: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De mayor a menor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopActivityRow"][];
+                };
+            };
+        };
+    };
+    reportUnregistered: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por usuario y día hábil */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnregisteredRow"][];
+                };
+            };
+        };
+    };
+    reportRework: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por cliente con reprocesos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReworkRow"][];
                 };
             };
         };
