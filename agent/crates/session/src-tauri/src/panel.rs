@@ -154,10 +154,13 @@ struct FirmSettings {
 
 /// Sin sesión, cada cuánto se revisa si ya se inició (para leer los Ajustes justo después).
 const WAIT_FOR_LOGIN: Duration = Duration::from_secs(30);
+/// Si algo faltó (sin conexión con el backend, o `Z:` todavía sin conectar al iniciar sesión),
+/// cada cuánto se reintenta en lugar de esperar los 10 min.
+const RETRY_SOON: Duration = Duration::from_secs(30);
 
 /// Cada 10 min, con sesión: lee los Ajustes del despacho (umbral de inactividad, spec §5.1) y pasa
 /// las carpetas de todos los clientes a la captura de rutas. Sin las carpetas, `file_path` sale
-/// vacío salvo en archivos abiertos en el navegador.
+/// vacío salvo en archivos abiertos en el navegador. Si algo faltó, reintenta a los 30 s.
 pub fn start_folder_refresh(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -166,45 +169,57 @@ pub fn start_folder_refresh(app: &AppHandle) {
                 tokio::time::sleep(WAIT_FOR_LOGIN).await;
                 continue;
             }
-            match call::<FirmSettings>(&app, |http, base| http.get(format!("{base}/settings")))
-                .await
-            {
-                Ok(settings) => {
-                    app.state::<Auth>()
-                        .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
-                    tracing::info!(
-                        "inactividad a los {} min (Ajustes del despacho)",
-                        settings.idle_threshold_minutes
-                    );
-                }
-                Err(e) => tracing::warn!("no se pudieron leer los Ajustes del despacho: {e}"),
-            }
-            {
-                match call::<Vec<ClientFolders>>(&app, |http, base| {
-                    http.get(format!("{base}/catalog/clients"))
-                })
-                .await
+            let settings_ok =
+                match call::<FirmSettings>(&app, |http, base| http.get(format!("{base}/settings")))
+                    .await
                 {
-                    Ok(clients) => {
-                        let roots: Vec<PathBuf> = clients
-                            .into_iter()
-                            .flat_map(|c| c.folder_paths)
-                            .map(PathBuf::from)
-                            .collect();
-                        // En una unidad de red puede tardar: fuera del hilo de la app.
-                        let indexed = tauri::async_runtime::spawn_blocking(move || {
-                            capture::set_client_folders(&roots)
-                        })
-                        .await
-                        .unwrap_or(0);
-                        tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    Ok(settings) => {
+                        app.state::<Auth>()
+                            .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
+                        tracing::info!(
+                            "inactividad a los {} min (Ajustes del despacho)",
+                            settings.idle_threshold_minutes
+                        );
+                        true
                     }
                     Err(e) => {
-                        tracing::warn!("no se pudieron leer las carpetas de los clientes: {e}")
+                        tracing::warn!("no se pudieron leer los Ajustes del despacho: {e}");
+                        false
                     }
+                };
+            let folders_ok = match call::<Vec<ClientFolders>>(&app, |http, base| {
+                http.get(format!("{base}/catalog/clients"))
+            })
+            .await
+            {
+                Ok(clients) => {
+                    let roots: Vec<PathBuf> = clients
+                        .into_iter()
+                        .flat_map(|c| c.folder_paths)
+                        .map(PathBuf::from)
+                        .collect();
+                    let has_roots = !roots.is_empty();
+                    // En una unidad de red puede tardar: fuera del hilo de la app.
+                    let indexed = tauri::async_runtime::spawn_blocking(move || {
+                        capture::set_client_folders(&roots)
+                    })
+                    .await
+                    .unwrap_or(0);
+                    tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    // Hay carpetas en el catálogo pero no se leyó ninguna: la unidad no está lista.
+                    indexed > 0 || !has_roots
                 }
-            }
-            tokio::time::sleep(FOLDERS_EVERY).await;
+                Err(e) => {
+                    tracing::warn!("no se pudieron leer las carpetas de los clientes: {e}");
+                    false
+                }
+            };
+            let wait = if settings_ok && folders_ok {
+                FOLDERS_EVERY
+            } else {
+                RETRY_SOON
+            };
+            tokio::time::sleep(wait).await;
         }
     });
 }

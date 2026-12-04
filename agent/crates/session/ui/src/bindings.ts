@@ -30,14 +30,19 @@ export const commands = {
 	/**  Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`. */
 	resolveIdle: (choice: IdleChoice, clientId: string | null, processId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_idle", { choice, clientId, processId }, options),
 	/**  La reunión, llamada o visita en curso, si hay. */
-	currentExternal: (options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow | null>("current_external", undefined, options),
+	currentExternal: (options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow_Serialize | null>("current_external", undefined, options),
 	/**
 	 *  Empieza una reunión, llamada o visita de autoridad con el cliente y proceso elegidos.
 	 *  Pausa la captura hasta terminarla.
 	 */
-	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow>("start_external", { kind, clientId, clientName, processId }, options),
+	startExternal: (kind: ExternalKind, clientId: string, clientName: string, processId: string, options?: InvokeOptions) => __TAURI_INVOKE<ExternalNow_Serialize>("start_external", { kind, clientId, clientName, processId }, options),
 	/**  Termina la actividad en curso: la guarda y reanuda la captura. */
 	finishExternal: (options?: InvokeOptions) => __TAURI_INVOKE<null>("finish_external", undefined, options),
+	/**
+	 *  Respuesta a "¿Sigues en la reunión?" (el usuario volvió a usar la computadora): `true` sigue
+	 *  en curso y no vuelve a preguntar en 30 min; `false` la termina a la hora en que volvió.
+	 */
+	answerExternalCheck: (stillThere: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("answer_external_check", { stillThere }, options),
 	/**  Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel). */
 	classifyNow: (options?: InvokeOptions) => __TAURI_INVOKE<Detected_Serialize | null>("classify_now", undefined, options),
 	/**  Total del día y bloques sin clasificar (el "Hoy" del panel). */
@@ -120,28 +125,58 @@ export type Detected_Serialize = {
 	process_color: string | null,
 };
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged = ExternalChanged_Serialize | ExternalChanged_Deserialize;
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged_Deserialize = {
-	running?: ExternalNow | null,
+	running?: ExternalNow_Deserialize | null,
 };
 
-/**  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa. */
+/**
+ *  Avisa a las ventanas que empezó (`running`) o terminó (`null`) una actividad externa, o que
+ *  se pregunta si sigue (`running.back_since_ms`).
+ */
 export type ExternalChanged_Serialize = {
-	running: ExternalNow | null,
+	running: ExternalNow_Serialize | null,
 };
 
 /**  Qué botón se usó. */
 export type ExternalKind = "meeting" | "call" | "authority";
 
 /**  La actividad fuera de la computadora en curso, como la muestra el panel. */
-export type ExternalNow = {
+export type ExternalNow = ExternalNow_Serialize | ExternalNow_Deserialize;
+
+/**  La actividad fuera de la computadora en curso, como la muestra el panel. */
+export type ExternalNow_Deserialize = {
 	kind: ExternalKind,
 	client_name: string,
 	/**  Desde cuándo, en milisegundos desde 1970 (UTC). */
 	started_ms: number | null,
+	/**
+	 *  Si el usuario volvió a usar la computadora y se le pregunta si sigue en la actividad: desde
+	 *  cuándo la usa, en milisegundos desde 1970 (UTC).
+	 */
+	back_since_ms?: number | null,
+};
+
+/**  La actividad fuera de la computadora en curso, como la muestra el panel. */
+export type ExternalNow_Serialize = {
+	kind: ExternalKind,
+	client_name: string,
+	/**  Desde cuándo, en milisegundos desde 1970 (UTC). */
+	started_ms: number | null,
+	/**
+	 *  Si el usuario volvió a usar la computadora y se le pregunta si sigue en la actividad: desde
+	 *  cuándo la usa, en milisegundos desde 1970 (UTC).
+	 */
+	back_since_ms: number | null,
 };
 
 /**
