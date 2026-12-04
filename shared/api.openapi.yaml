@@ -908,6 +908,129 @@ paths:
                 items:
                   $ref: "#/components/schemas/ReworkRow"
 
+  /ai/status:
+    get:
+      summary: Si la IA está configurada en este servidor (decisión 010)
+      description: Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+      operationId: aiStatus
+      responses:
+        "200":
+          description: Estado de la IA
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiStatus"
+
+  /ai/blocks/{id}/suggestion:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Cliente y proceso que sugiere la IA para un bloque
+      description: >-
+        Solo sugiere: para aplicarla, la web hace PATCH /blocks/{id}. A la IA solo llegan
+        programas, títulos de ventana y dominios, con RFC, CURP y correos tapados.
+      operationId: aiSuggestBlock
+      responses:
+        "200":
+          description: La sugerencia; un campo en null es que la IA no lo pudo saber
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSuggestion"
+        "403":
+          description: El bloque es de otro usuario
+        "404":
+          description: Bloque inexistente
+        "422":
+          description: El bloque no tiene actividad que analizar, o la IA no quiso responder
+        "502":
+          description: El servicio de IA respondió con un error
+        "503":
+          description: La IA no está configurada, no hay conexión o está ocupada
+
+  /ai/blocks/{id}/description:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Nota corta de lo que se hizo en un bloque, escrita por la IA
+      description: Solo sugiere el texto; para guardarlo, la web hace PATCH /blocks/{id} con `notes`.
+      operationId: aiDescribeBlock
+      responses:
+        "200":
+          description: La nota sugerida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiDescription"
+        "403":
+          description: El bloque es de otro usuario
+        "404":
+          description: Bloque inexistente
+        "422":
+          description: El bloque no tiene actividad que analizar, o la IA no quiso responder
+        "502":
+          description: El servicio de IA respondió con un error
+        "503":
+          description: La IA no está configurada, no hay conexión o está ocupada
+
+  /ai/profitability/explanation:
+    post:
+      summary: Explicación de la rentabilidad de un cliente o de un periodo (ADMIN y SUPERUSER)
+      description: A la IA solo llegan números ya sumados (horas, costos, tarifas, reprocesos).
+      operationId: aiExplainProfitability
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiExplainInput"
+      responses:
+        "200":
+          description: La explicación, en viñetas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiExplanation"
+        "400":
+          description: Rango de fechas inválido
+        "403":
+          description: Solo administración
+        "404":
+          description: El cliente no tiene bloques confirmados en el periodo
+        "422":
+          description: No hay bloques confirmados en el periodo, o la IA no quiso responder
+        "502":
+          description: El servicio de IA respondió con un error
+        "503":
+          description: La IA no está configurada, no hay conexión o está ocupada
+
+  /ai/ask:
+    post:
+      summary: Respuesta de la IA a una pregunta sobre los reportes
+      description: >-
+        La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo
+        ve sus datos y no tiene rentabilidad.
+      operationId: aiAsk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiAskInput"
+      responses:
+        "200":
+          description: La respuesta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAnswer"
+        "422":
+          description: La IA no quiso responder
+        "502":
+          description: El servicio de IA respondió con un error
+        "503":
+          description: La IA no está configurada, no hay conexión o está ocupada
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1485,3 +1608,98 @@ components:
           type: integer
         firm_caused:
           type: integer
+
+    AiStatus:
+      type: object
+      required: [enabled, model]
+      properties:
+        enabled:
+          type: boolean
+        model:
+          type: string
+          example: claude-haiku-5-5
+
+    AiSuggestion:
+      type: object
+      required: [client_id, client_name, process_id, process_name, confidence, reason]
+      properties:
+        client_id:
+          type: [string, "null"]
+          format: uuid
+        client_name:
+          type: [string, "null"]
+        process_id:
+          type: [string, "null"]
+          format: uuid
+        process_name:
+          type: [string, "null"]
+        confidence:
+          type: string
+          enum: [alta, media, baja]
+        reason:
+          type: string
+          description: Una frase con lo que lo indica
+
+    AiDescription:
+      type: object
+      required: [description]
+      properties:
+        description:
+          type: string
+          maxLength: 500
+
+    AiExplainInput:
+      type: object
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        client_id:
+          type: string
+          format: uuid
+          description: Sin cliente, explica el periodo completo
+
+    AiExplanation:
+      type: object
+      required: [explanation]
+      properties:
+        explanation:
+          type: string
+          description: Viñetas que empiezan con "- "
+
+    AiChatTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          maxLength: 4000
+
+    AiAskInput:
+      type: object
+      required: [question]
+      properties:
+        question:
+          type: string
+          minLength: 2
+          maxLength: 500
+        history:
+          type: array
+          maxItems: 20
+          description: Turnos anteriores de la misma conversación, del más viejo al más nuevo
+          items:
+            $ref: "#/components/schemas/AiChatTurn"
+
+    AiAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer:
+          type: string

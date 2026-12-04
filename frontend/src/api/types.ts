@@ -59,3 +59,7 @@ export type HoursRow = Schemas['HoursRow'];
 export type TopActivityRow = Schemas['TopActivityRow'];
 export type UnregisteredRow = Schemas['UnregisteredRow'];
 export type ReworkRow = Schemas['ReworkRow'];
+
+// IA de la web (decisión 010).
+export type AiSuggestion = Schemas['AiSuggestion'];
+export type AiChatTurn = Schemas['AiChatTurn'];

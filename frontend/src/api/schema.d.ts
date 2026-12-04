@@ -646,6 +646,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Si la IA está configurada en este servidor (decisión 010)
+         * @description Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+         */
+        get: operations["aiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/blocks/{id}/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cliente y proceso que sugiere la IA para un bloque
+         * @description Solo sugiere: para aplicarla, la web hace PATCH /blocks/{id}. A la IA solo llegan programas, títulos de ventana y dominios, con RFC, CURP y correos tapados.
+         */
+        post: operations["aiSuggestBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/blocks/{id}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nota corta de lo que se hizo en un bloque, escrita por la IA
+         * @description Solo sugiere el texto; para guardarlo, la web hace PATCH /blocks/{id} con `notes`.
+         */
+        post: operations["aiDescribeBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/profitability/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explicación de la rentabilidad de un cliente o de un periodo (ADMIN y SUPERUSER)
+         * @description A la IA solo llegan números ya sumados (horas, costos, tarifas, reprocesos).
+         */
+        post: operations["aiExplainProfitability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Respuesta de la IA a una pregunta sobre los reportes
+         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y no tiene rentabilidad.
+         */
+        post: operations["aiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -919,6 +1023,54 @@ export interface components {
             client_name: string;
             client_caused: number;
             firm_caused: number;
+        };
+        AiStatus: {
+            enabled: boolean;
+            /** @example claude-haiku-5-5 */
+            model: string;
+        };
+        AiSuggestion: {
+            /** Format: uuid */
+            client_id: string | null;
+            client_name: string | null;
+            /** Format: uuid */
+            process_id: string | null;
+            process_name: string | null;
+            /** @enum {string} */
+            confidence: "alta" | "media" | "baja";
+            /** @description Una frase con lo que lo indica */
+            reason: string;
+        };
+        AiDescription: {
+            description: string;
+        };
+        AiExplainInput: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /**
+             * Format: uuid
+             * @description Sin cliente, explica el periodo completo
+             */
+            client_id?: string;
+        };
+        AiExplanation: {
+            /** @description Viñetas que empiezan con "- " */
+            explanation: string;
+        };
+        AiChatTurn: {
+            /** @enum {string} */
+            role: "user" | "assistant";
+            content: string;
+        };
+        AiAskInput: {
+            question: string;
+            /** @description Turnos anteriores de la misma conversación, del más viejo al más nuevo */
+            history?: components["schemas"]["AiChatTurn"][];
+        };
+        AiAnswer: {
+            answer: string;
         };
         /**
          * Format: date-time
@@ -2224,6 +2376,251 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReworkRow"][];
                 };
+            };
+        };
+    };
+    aiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Estado de la IA */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+        };
+    };
+    aiSuggestBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La sugerencia; un campo en null es que la IA no lo pudo saber */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSuggestion"];
+                };
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bloque inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque no tiene actividad que analizar, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiDescribeBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La nota sugerida */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiDescription"];
+                };
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bloque inexistente */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque no tiene actividad que analizar, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiExplainProfitability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiExplainInput"];
+            };
+        };
+        responses: {
+            /** @description La explicación, en viñetas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiExplanation"];
+                };
+            };
+            /** @description Rango de fechas inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solo administración */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El cliente no tiene bloques confirmados en el periodo */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No hay bloques confirmados en el periodo, o la IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    aiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiAskInput"];
+            };
+        };
+        responses: {
+            /** @description La respuesta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            /** @description La IA no quiso responder */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El servicio de IA respondió con un error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La IA no está configurada, no hay conexión o está ocupada */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
