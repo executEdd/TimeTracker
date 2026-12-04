@@ -12,9 +12,13 @@ export default defineConfig({
     },
   },
   server: {
-    // En desarrollo, /api va al backend de NestJS.
+    // En desarrollo, /api va al backend de NestJS. API_URL lo cambia (en TT-SERVER, la copia de
+    // desarrollo usa el 3001 porque producción ocupa el 3000).
     proxy: {
-      '/api': { target: 'http://localhost:3000', rewrite: (path) => path.replace(/^\/api/, '') },
+      '/api': {
+        target: process.env.API_URL ?? 'http://localhost:3000',
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
     },
   },
 });
