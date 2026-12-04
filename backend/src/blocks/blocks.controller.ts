@@ -143,6 +143,12 @@ export class BlocksController {
     return this.blocks.list(req.user, date ?? '', userId);
   }
 
+  /** Tramos con hora del día, para la línea de la jornada por hora. Mismos permisos que list. */
+  @Get('timeline')
+  timeline(@Req() req: AuthReq, @Query('date') date: string, @Query('user_id') userId?: string) {
+    return this.blocks.timeline(req.user, date ?? '', userId);
+  }
+
   @Post()
   create(@Req() req: AuthReq, @Body() dto: CreateBlockDto) {
     const seconds = dto.seconds ?? dto.duration_seconds;

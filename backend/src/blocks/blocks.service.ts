@@ -22,6 +22,11 @@ export const canSeeAll = (user: AuthUser) => user.role !== 'OPERATOR';
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const dateOf = (s: string) => new Date(`${s}T00:00:00Z`);
 
+// Dos eventos del mismo bloque separados por menos de esto son un solo tramo de la línea por hora.
+const TIMELINE_GAP_MS = 60_000;
+// RFC 3339 en UTC terminado en Z, sin milisegundos si son cero (como los eventos del agente).
+const utc = (d: Date) => d.toISOString().replace('.000Z', 'Z');
+
 export type BlockPatch = {
   client_id?: string;
   process_id?: string;
@@ -45,6 +50,44 @@ export class BlocksService {
       orderBy: [{ status: 'asc' }, { measuredSeconds: 'desc' }],
     });
     return blocks.map(toBlockDto);
+  }
+
+  /**
+   * Tramos con hora del día (línea de la jornada por hora): los eventos seguidos de un mismo
+   * bloque, con menos de TIMELINE_GAP_MS entre ellos, forman un tramo. Sin descartados.
+   */
+  async timeline(user: AuthUser, date: string, userId?: string) {
+    if (!isDate(date)) throw new BadRequestException('date debe ser AAAA-MM-DD');
+    const owner = canSeeAll(user) ? userId : user.sub;
+    const events = await this.prisma.event.findMany({
+      where: {
+        block: {
+          date: dateOf(date),
+          status: { not: 'DISCARDED' },
+          ...(owner ? { userId: owner } : {}),
+        },
+      },
+      select: { blockId: true, startedAt: true, endedAt: true },
+      orderBy: { startedAt: 'asc' },
+    });
+    const spans: { block_id: string; started_at: Date; ended_at: Date }[] = [];
+    for (const e of events) {
+      if (!e.blockId) continue;
+      const last = spans.at(-1);
+      if (
+        last?.block_id === e.blockId &&
+        e.startedAt.getTime() - last.ended_at.getTime() < TIMELINE_GAP_MS
+      ) {
+        if (e.endedAt > last.ended_at) last.ended_at = e.endedAt;
+      } else {
+        spans.push({ block_id: e.blockId, started_at: e.startedAt, ended_at: e.endedAt });
+      }
+    }
+    return spans.map((s) => ({
+      block_id: s.block_id,
+      started_at: utc(s.started_at),
+      ended_at: utc(s.ended_at),
+    }));
   }
 
   /** El bloque, si el usuario puede verlo. */
