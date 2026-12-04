@@ -6,9 +6,11 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { readSettings } from '../admin/admin.controller';
 import type { AuthUser } from '../auth/roles';
 import { effectiveSeconds, UNCLASSIFIED_COLOR } from '../blocks/block.dto';
+import { localToday } from '../common/local-day';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma } from '../generated/prisma/client';
 import * as compute from './compute';
+import * as summary from './summary';
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 const dateOf = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -97,6 +99,47 @@ export class ReportsService {
 
   async rework(user: AuthUser, from: string, to: string) {
     return compute.rework(await this.confirmed(user, from, to));
+  }
+
+  /**
+   * Tarjetas y alertas de arriba de los reportes: totales del periodo, los del periodo anterior
+   * y lo que hay que mirar. El dinero, solo para supervisión y administración.
+   */
+  async summary(user: AuthUser, from: string, to: string) {
+    const previous = summary.previousRange(from, to);
+    const [current, before, unregistered, previousUnregistered, ratesAndCosts] = await Promise.all([
+      this.confirmed(user, from, to),
+      this.confirmed(user, previous.from, previous.to),
+      this.pastUnregistered(user, from, to),
+      this.pastUnregistered(user, previous.from, previous.to),
+      user.role === 'OPERATOR' ? null : this.ratesAndCosts(user),
+    ]);
+    const profitOf = (blocks: compute.ReportBlock[]) =>
+      ratesAndCosts && compute.profitability(blocks, ratesAndCosts.rates, ratesAndCosts.costs);
+    const profit = profitOf(current);
+    const previousProfit = profitOf(before);
+    return {
+      from,
+      to,
+      previous_from: previous.from,
+      previous_to: previous.to,
+      current: summary.periodTotals(current, profit, unregistered),
+      previous: summary.periodTotals(before, previousProfit, previousUnregistered),
+      alerts: summary.alerts({ current, previous: before, profit, previousProfit, unregistered }),
+    };
+  }
+
+  /**
+   * Tiempo no registrado solo de los días que ya terminaron (hoy todavía se está trabajando).
+   * null si no queda ningún día o si el rango pasa de tres meses.
+   */
+  private async pastUnregistered(user: AuthUser, from: string, to: string) {
+    const yesterday = new Date(Date.parse(`${localToday()}T00:00:00Z`) - 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const until = to < yesterday ? to : yesterday;
+    if (until < from || compute.workdays(from, until).length > 93) return null;
+    return this.unregistered(user, from, until);
   }
 
   async unregistered(user: AuthUser, from: string, to: string) {

@@ -13,6 +13,12 @@ type AuthReq = { user: AuthUser };
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
+  @Get('summary')
+  summary(@Req() req: AuthReq, @Query('from') f?: string, @Query('to') t?: string) {
+    const { from, to } = range(f, t);
+    return this.reports.summary(req.user, from, to);
+  }
+
   @Get('profitability')
   profitability(@Req() req: AuthReq, @Query('from') f?: string, @Query('to') t?: string) {
     const { from, to } = range(f, t);

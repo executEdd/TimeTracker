@@ -31,6 +31,30 @@ En las laptops se construye el sistema; en el servidor se usa. Un cambio llega a
 
 Como la base es la misma, las pruebas de las laptops aparecen en los datos del servidor (por ejemplo, actividad de `Code.exe` en `contador1`).
 
+## Desarrollar en el servidor
+
+Desde diciembre de 2026 también se desarrolla en TT-SERVER, en una copia aparte del repo para no tocar lo que usan los contadores:
+
+| | Producción | Desarrollo |
+|---|---|---|
+| Carpeta | `C:\TimeTracker` (solo `develop`) | `C:\Dev\TimeTracker` (ramas `feature/...`) |
+| Backend | Puerto 3000 | Puerto **3001** (`PORT=3001` en su `backend\.env`) |
+| Web | Puerto 5173 | Puerto **5174** |
+| Bot de Telegram | Activo | Apagado: `TELEGRAM_BOT_TOKEN` comentado en su `.env` (solo un backend puede tenerlo) |
+
+Arrancar la copia de desarrollo (en dos terminales, desde `C:\Dev\TimeTracker`):
+
+```bash
+pnpm dev:backend                                                     # http://localhost:3001
+cd frontend && API_URL=http://localhost:3001 pnpm exec vite --port 5174 --strictPort
+```
+
+La web de desarrollo queda en `http://localhost:5174`. `API_URL` le dice a la web a qué backend mandar `/api`; sin ella, usa el 3000 (producción).
+
+Para compilar el agente ya están instalados Rust (la versión de `agent/rust-toolchain.toml`) y Visual Studio Build Tools 2022 con C++. `pnpm build:agent` deja el `.exe` en `agent\target\release\`; se instala con `deploy\servidor\instalar-agente.ps1 -Exe <ruta>`.
+
+Cuidado: la base de datos es la misma de producción. Lo que se pruebe en desarrollo (confirmar bloques, cambiar tarifas) cambia los datos reales.
+
 ## Arranque automático
 
 Al encender o reiniciar el equipo todo se levanta solo, sin iniciar sesión:
@@ -76,7 +100,6 @@ Hoy el servidor descarga el código y lo compila (`git pull` + `build`). Alterna
 
 ## Pendientes
 
-- [ ] En el servidor, dejar la rama local `servidor` y volver a `develop` (`git checkout develop`), que ya trae los scripts de `deploy/servidor/` con la corrección de `Get-Pnpm`. Desde ahí ya se puede correr `actualizar-sistema.ps1`.
 - [ ] Actualización automática: una tarea que revise `develop` cada 5 min y, si hay commits nuevos, corra `actualizar-sistema.ps1`. Falta decidir el acceso al repo privado: llave de despliegue de solo lectura o la cuenta de Administrador.
 - [ ] Cambiar `JWT_SECRET` del `.env` del servidor por un valor aleatorio largo.
 - [ ] Cambiar la contraseña de la base de Supabase después de la demo.

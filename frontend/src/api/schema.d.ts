@@ -572,6 +572,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totales del periodo, los del periodo anterior y alertas
+         * @description Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos y sin dinero (campos en null, sin alertas de pérdida).
+         */
+        get: operations["reportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/profitability": {
         parameters: {
             query?: never;
@@ -1000,6 +1020,45 @@ export interface components {
         IngestResult: {
             accepted: number;
             duplicates: number;
+        };
+        ReportSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            previous_from: string;
+            /** Format: date */
+            previous_to: string;
+            current: components["schemas"]["PeriodTotals"];
+            previous: components["schemas"]["PeriodTotals"];
+            /** @description De lo más grave a lo menos, máximo 8 */
+            alerts: components["schemas"]["ReportAlert"][];
+        };
+        PeriodTotals: {
+            /** @description Horas confirmadas, en segundos */
+            seconds: number;
+            rework_count: number;
+            /** @description Lo registrado en días hábiles ya terminados, sin pasar de la jornada de cada día. null si no hay días terminados o el rango pasa de tres meses. */
+            registered_seconds: number | null;
+            /** @description La jornada de esos mismos días */
+            workday_seconds: number | null;
+            /** @description null para OPERATOR */
+            revenue: number | null;
+            cost: number | null;
+            margin: number | null;
+        };
+        ReportAlert: {
+            /** @enum {string} */
+            kind: "turned_loss" | "loss" | "unregistered" | "rework_up" | "hours_up";
+            /** @enum {string} */
+            severity: "high" | "medium";
+            /** @description El aviso, ya redactado en español */
+            message: string;
+            /** Format: uuid */
+            client_id: string | null;
+            /** Format: uuid */
+            user_id: string | null;
         };
         ProfitabilityRow: {
             /** Format: uuid */
@@ -2287,6 +2346,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Block"];
+                };
+            };
+        };
+    };
+    reportSummary: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El resumen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
                 };
             };
         };

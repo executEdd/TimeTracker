@@ -7,8 +7,10 @@ import { mockClients, mockProcesses, mockUsers } from './mock';
 import type {
   HoursGroup,
   HoursRow,
+  PeriodTotals,
   ProfitabilityRow,
   ReportRange,
+  ReportSummary,
   ReworkRow,
   TopActivityRow,
   UnregisteredRow,
@@ -198,6 +200,43 @@ export function rework(range: ReportRange): ReworkRow[] {
   return [...rows.values()];
 }
 
+function totals(range: ReportRange): PeriodTotals {
+  const blocks = historyBlocks(range);
+  const money = profitability(range);
+  const days = unregistered(range);
+  const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((s, x) => s + f(x), 0);
+  const revenue = round2(sum(money, (r) => r.revenue));
+  const cost = round2(sum(money, (r) => r.cost));
+  return {
+    seconds: sum(blocks, (b) => b.seconds),
+    rework_count: blocks.filter((b) => b.rework_cause).length,
+    registered_seconds: sum(days, (d) => Math.min(d.registered_seconds, d.workday_seconds)),
+    workday_seconds: sum(days, (d) => d.workday_seconds),
+    revenue,
+    cost,
+    margin: round2(revenue - cost),
+  };
+}
+
+// La simulación compara con los mismos días justo antes y no arma alertas (esas reglas están
+// en el backend, backend/src/reports/summary.ts).
+export function summary(range: ReportRange): ReportSummary {
+  const day = 86400_000;
+  const from = Date.parse(`${range.from}T00:00:00Z`);
+  const days = (Date.parse(`${range.to}T00:00:00Z`) - from) / day + 1;
+  const iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const previous = { from: iso(from - days * day), to: iso(from - day) };
+  return {
+    from: range.from,
+    to: range.to,
+    previous_from: previous.from,
+    previous_to: previous.to,
+    current: totals(range),
+    previous: totals(previous),
+    alerts: [],
+  };
+}
+
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
 
@@ -209,6 +248,8 @@ export const mockReportsMiddleware: Middleware = {
     const range = { from: query.get('from') ?? '', to: query.get('to') ?? '' };
 
     switch (schemaPath) {
+      case '/reports/summary':
+        return json(summary(range));
       case '/reports/profitability':
         return json(profitability(range));
       case '/reports/hours':
