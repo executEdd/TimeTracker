@@ -17,7 +17,16 @@ mod sync;
 mod test_server;
 mod tray;
 
-use tauri::Manager;
+use tauri::{AppHandle, Manager};
+
+/// Guarda en la cola la reunión o llamada en curso y el tramo abierto. Se llama al salir, y antes
+/// en el botón Cerrar del panel para alcanzar a enviarlos; la segunda vez no hace nada.
+fn save_open_work(app: &AppHandle) {
+    if app.state::<external::ExternalState>().get().is_some() {
+        let _ = external::finish(app);
+    }
+    activity::stop(app);
+}
 
 fn main() {
     timetracker_common::logging::init("info");
@@ -54,12 +63,7 @@ fn main() {
                 code: None, api, ..
             } => api.prevent_exit(),
             // Al salir, se guarda la actividad externa en curso y la captura guarda el tramo abierto.
-            tauri::RunEvent::Exit => {
-                if app.state::<external::ExternalState>().get().is_some() {
-                    let _ = external::finish(app);
-                }
-                activity::stop(app);
-            }
+            tauri::RunEvent::Exit => save_open_work(app),
             _ => {}
         });
 }

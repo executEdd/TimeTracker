@@ -68,6 +68,23 @@ pub fn wake(app: &AppHandle) {
     }
 }
 
+/// Al cerrar el agente: envía lo pendiente hasta vaciar la cola, fallar o pasar `limit`. Lo que
+/// no alcance a llegar se queda en la cola y se envía al volver a abrirlo.
+pub async fn flush(app: &AppHandle, limit: Duration) {
+    let Some(queue) = activity::open_queue(app) else {
+        return;
+    };
+    let queue = Mutex::new(queue);
+    let http = reqwest::Client::new();
+    let mut failures = 0u32;
+    let send_all = async {
+        while let Some(Outcome::Sent(_)) = sync_once(app, &queue, &http, &mut failures).await {}
+    };
+    if tokio::time::timeout(limit, send_all).await.is_err() {
+        tracing::warn!("no alcanzó a enviarse todo al cerrar; lo demás queda en la cola");
+    }
+}
+
 async fn run(app: AppHandle, queue: Queue, mut wake: mpsc::UnboundedReceiver<()>) {
     // La conexión de SQLite no se comparte entre hilos: se usa con el candado y nunca a
     // través de un `await`.

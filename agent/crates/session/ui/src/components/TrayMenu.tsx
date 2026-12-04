@@ -1,7 +1,7 @@
 // Mini panel del ícono en la bandeja (ventana `tray`).
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Users } from 'lucide-react';
+import { ArrowUpRight, Landmark, type LucideIcon, Phone, Plus, Power, Users } from 'lucide-react';
 import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuraCristalElement, AuraState } from '../aura/aura';
@@ -19,6 +19,7 @@ import { ExternalRunning, ExternalStart, externalLabel, useExternal } from './Ex
 import IdleQuestion from './IdleQuestion';
 import LoginForm from './LoginForm';
 import { ManualForm } from './ManualActivity';
+import QuitConfirm from './QuitConfirm';
 
 // En el navegador (sin Tauri) se muestran datos de ejemplo para revisar el diseño.
 const previewToday: TodaySummary = { total_seconds: 5 * 3600 + 12 * 60, unclassified_blocks: 3 };
@@ -226,6 +227,9 @@ function usePaused() {
   return [paused, toggle] as const;
 }
 
+// Cuánto se despide Aura antes de cerrar el agente.
+const GOODBYE_MS = 1200;
+
 function useElapsed(since: number) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -254,6 +258,8 @@ export default function TrayMenu() {
   const [startingKind, setStartingKind] = useState<ExternalKind | null>(null);
   // Formulario de actividad manual (D2.9).
   const [manualOpen, setManualOpen] = useState(false);
+  // "Cerrar TimeTracker": la pregunta ocupa el panel hasta confirmar o volver.
+  const [quitting, setQuitting] = useState(false);
   const externalElapsed = useElapsed(external?.started_ms ?? Date.now());
   const aura = useRef<AuraCristalElement>(null);
 
@@ -322,17 +328,19 @@ export default function TrayMenu() {
     previewState ??
     (intro
       ? introState
-      : signingIn
-        ? 'think'
-        : signedOut || (idleAsk && !away) || startingKind || manualOpen
-          ? 'listen'
-          : external
-            ? 'idle'
-            : paused || away
-              ? 'sleep'
-              : listening
-                ? 'listen'
-                : 'idle');
+      : quitting
+        ? 'sleep'
+        : signingIn
+          ? 'think'
+          : signedOut || (idleAsk && !away) || startingKind || manualOpen
+            ? 'listen'
+            : external
+              ? 'idle'
+              : paused || away
+                ? 'sleep'
+                : listening
+                  ? 'listen'
+                  : 'idle');
 
   // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
   // presentación (que ya empieza saludando).
@@ -345,6 +353,7 @@ export default function TrayMenu() {
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
       // Al ocultarse queda listo para repetir la entrada la próxima vez que se abra.
       setOpen(focused);
+      if (!focused) setQuitting(false);
       if (focused && !pausedRef.current && !introRef.current) aura.current?.play('hello', 2500);
     });
     return () => {
@@ -430,29 +439,65 @@ export default function TrayMenu() {
         >
           <PlayPauseIcon paused={paused} />
         </m.button>
+        <m.button
+          onMouseDown={noFocusOnClick}
+          type="button"
+          onClick={() => setQuitting(true)}
+          whileTap={{ scale: 0.92 }}
+          title="Cerrar TimeTracker"
+          aria-label="Cerrar TimeTracker"
+          className={`grid size-8 place-items-center rounded-lg transition-colors hover:text-red-400 focus-visible:outline-2 focus-visible:outline-accent ${
+            quitting ? 'text-red-400' : 'text-ink-2'
+          }`}
+        >
+          <Power size={16} strokeWidth={1.75} />
+        </m.button>
       </m.header>
 
       {/* Durante la presentación está al centro y más grande; al terminar sube a su lugar. */}
       <div ref={slotRef} className="relative z-10 grid flex-1 place-items-center">
-        <m.div
-          initial={false}
-          animate={intro ? { y: lift, scale: INTRO_SCALE } : { y: 0, scale: 1 }}
-          transition={intro ? { duration: 0 } : { duration: 0.8, ease }}
-        >
-          <button
-            onMouseDown={noFocusOnClick}
-            type="button"
-            aria-label="Agente de TimeTracker"
-            onClick={() => aura.current?.play('happy', 2000)}
-            className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+        {/* Cuando el contenido de abajo cambia de alto (la pregunta de cerrar, los formularios),
+            el personaje se desliza a su nuevo centro en vez de saltar. */}
+        <m.div layout="position" transition={{ duration: 0.5, ease }}>
+          <m.div
+            initial={false}
+            animate={intro ? { y: lift, scale: INTRO_SCALE } : { y: 0, scale: 1 }}
+            transition={intro ? { duration: 0 } : { duration: 0.8, ease }}
           >
-            {/* Más chica con el formulario manual abierto, para que quepan sus campos. */}
-            <aura-cristal ref={aura} state={state} size={manualOpen ? '88px' : '144px'} follow="" />
-          </button>
+            <button
+              onMouseDown={noFocusOnClick}
+              type="button"
+              aria-label="Agente de TimeTracker"
+              onClick={() => aura.current?.play('happy', 2000)}
+              className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              {/* Más chica con el formulario manual abierto, para que quepan sus campos. */}
+              <aura-cristal
+                ref={aura}
+                state={state}
+                size={manualOpen ? '88px' : '144px'}
+                follow=""
+              />
+            </button>
+          </m.div>
         </m.div>
       </div>
 
-      {signedOut ? (
+      {quitting ? (
+        <m.div variants={section}>
+          <QuitConfirm
+            onCancel={() => setQuitting(false)}
+            onConfirm={() => {
+              // Aura se despide y después se cierra el agente (en el navegador solo se despide).
+              aura.current?.play('hello', GOODBYE_MS);
+              setTimeout(() => {
+                if (isTauri()) commands.quit();
+                else setQuitting(false);
+              }, GOODBYE_MS);
+            }}
+          />
+        </m.div>
+      ) : signedOut ? (
         <m.div variants={section}>
           <LoginForm
             onBusy={setSigningIn}
