@@ -4,7 +4,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { compare } from 'bcryptjs';
 import { IsEmail, IsString } from 'class-validator';
 import { PrismaService } from '../common/prisma.service';
-import { AuthUser, JwtAuthGuard, Roles, RolesGuard } from './roles';
+import { AuthUser, JwtAuthGuard } from './roles';
 
 class LoginDto {
   @IsEmail()
@@ -41,16 +41,5 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   me(@Req() req: { user: AuthUser }) {
     return this.prisma.user.findUniqueOrThrow({ where: { id: req.user.sub }, select: publicUser });
-  }
-
-  @Get('users')
-  @ApiBearerAuth()
-  @Roles('ADMIN', 'SUPERUSER')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  users() {
-    return this.prisma.user.findMany({
-      select: { ...publicUser, active: true },
-      orderBy: { name: 'asc' },
-    });
   }
 }
