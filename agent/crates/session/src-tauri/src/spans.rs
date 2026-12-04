@@ -11,6 +11,11 @@ pub const MIN_SPAN: TimeDelta = TimeDelta::seconds(3);
 /// cierra en la última muestra vista: el tiempo que no se observó no se cuenta.
 pub const MAX_GAP: TimeDelta = TimeDelta::seconds(10);
 
+/// Un tramo se guarda a más tardar a los 5 min y sigue en uno nuevo con la misma ventana. Si el
+/// agente se cierra de golpe (falla, Administrador de tareas, apagón), se pierde como mucho eso. El
+/// backend suma los tramos por cliente y proceso, así que cortarlos no cambia los bloques.
+pub const MAX_SPAN: TimeDelta = TimeDelta::minutes(5);
+
 /// Si dos muestras son la misma actividad. Compara el título sin lo que cambia solo: el
 /// indicador animado de una terminal ("◐ npm run…" → "◑ npm run…"), los contadores de
 /// mensajes ("(3) WhatsApp") y las marcas de cambios sin guardar ("*", "●").
@@ -66,7 +71,8 @@ impl SpanBuilder {
         Self::default()
     }
 
-    /// Agrega una muestra. Si la ventana cambió (o ya no hay), devuelve el tramo que se cerró.
+    /// Agrega una muestra. Si la ventana cambió (o ya no hay), o el tramo llegó a [`MAX_SPAN`],
+    /// devuelve el tramo que se cerró.
     pub fn push(
         &mut self,
         sample: Option<WindowInfo>,
@@ -74,6 +80,7 @@ impl SpanBuilder {
     ) -> Option<ActivityEvent> {
         if let Some(open) = &mut self.open
             && now - open.last_seen <= MAX_GAP
+            && now - open.started_at < MAX_SPAN
             && sample
                 .as_ref()
                 .is_some_and(|s| same_activity(s, &open.window))
@@ -189,6 +196,29 @@ mod tests {
         // El equipo se suspendió 10 min: el tramo termina en la última muestra, no al despertar.
         let event = spans.push(excel, at(610)).expect("cerró antes del hueco");
         assert_eq!(event.ended_at, at(10));
+    }
+
+    #[test]
+    fn un_tramo_largo_se_guarda_cada_5_minutos_y_sigue_sin_huecos() {
+        let mut spans = SpanBuilder::new();
+        let excel = win("EXCEL.EXE", "Prenomina_BS.xlsx - Excel");
+        let mut closed = Vec::new();
+        // 12 minutos en el mismo libro, una muestra cada 2 s.
+        for secs in (0..=720).step_by(2) {
+            closed.extend(spans.push(excel.clone(), at(secs)));
+        }
+        closed.extend(spans.flush(at(720)));
+
+        let limits: Vec<_> = closed.iter().map(|e| (e.started_at, e.ended_at)).collect();
+        assert_eq!(
+            limits,
+            [(at(0), at(300)), (at(300), at(600)), (at(600), at(720))]
+        );
+        assert!(
+            closed
+                .iter()
+                .all(|e| window_of(e) == excel.as_ref().unwrap())
+        );
     }
 
     #[test]

@@ -4,7 +4,11 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { Role } from '../generated/prisma/enums';
 
-export type AuthUser = { sub: string; email: string; role: Role };
+/**
+ * Payload del JWT. `ver` es la versión de los tokens de la cuenta (sube al cerrar sesión en el
+ * agente); `aid`, solo en el token del agente, es su instalación.
+ */
+export type AuthUser = { sub: string; email: string; role: Role; ver: number; aid?: string };
 
 const ROLES_KEY = 'roles';
 export const Roles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);

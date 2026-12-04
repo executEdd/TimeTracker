@@ -6,6 +6,7 @@ import type {
   HoursGroup,
   HoursRow,
   ProfitabilityRow,
+  ReportRange,
   ReworkRow,
   TopActivityRow,
   UnregisteredRow,
@@ -143,16 +144,16 @@ export default function Reports() {
 
       {error && <Alert>{error}</Alert>}
       <Reveal loading={!error && !report} message="Estoy sacando las cuentas">
-        {report && <ReportView report={report} />}
+        {report && <ReportView report={report} range={{ from, to }} />}
       </Reveal>
     </div>
   );
 }
 
-function ReportView({ report }: { report: ReportData }) {
+function ReportView({ report, range }: { report: ReportData; range: ReportRange }) {
   switch (report.tab) {
     case 'profitability':
-      return <ProfitabilityTab rows={report.rows} />;
+      return <ProfitabilityTab rows={report.rows} range={range} />;
     case 'top':
       return <TopActivitiesTab rows={report.rows} />;
     case 'hours':

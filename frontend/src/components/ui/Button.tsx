@@ -1,18 +1,20 @@
 // Botón de la web. Primario en marfil con texto oscuro (como "Reanudar" del agente); secundario
-// sobre la superficie elevada; fantasma solo texto; peligro con el texto en rojo tenue.
+// sobre la superficie elevada; fantasma solo texto; peligro con el texto en rojo tenue; IA (Conti)
+// en dorado con el halo `ai-glow`.
 import type { LucideIcon } from 'lucide-react';
 import { type HTMLMotionProps, m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cx } from './cx';
 import { fast } from './motion';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'ai';
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-ink font-medium text-page hover:bg-white',
   secondary: 'border border-line bg-raised text-ink hover:bg-raised-hover',
   ghost: 'text-ink-2 hover:bg-raised hover:text-ink',
   danger: 'border border-line bg-raised text-negative hover:bg-raised-hover',
+  ai: 'ai-glow bg-accent/10 font-medium text-accent hover:bg-accent/20',
 };
 
 interface Props extends Omit<HTMLMotionProps<'button'>, 'children'> {

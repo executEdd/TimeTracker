@@ -2,8 +2,6 @@
 //! `ui/src/bindings.ts`, que va en el repo: se regenera con `pnpm dev:agent` o `cargo test`,
 //! y la CI falla si quedó desactualizado.
 
-use std::time::Duration;
-
 use tauri::{AppHandle, State};
 
 use crate::activity::{ActivityNow, CurrentActivity};
@@ -13,11 +11,8 @@ use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, External
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
 use crate::manual::{self, ManualActivity};
 use crate::panel::{self, Detected, TodaySummary};
-use crate::sync::{self, SyncChanged};
+use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
-
-/// Cuánto espera el botón Cerrar a que llegue lo pendiente al backend.
-const QUIT_SEND_LIMIT: Duration = Duration::from_secs(3);
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -35,6 +30,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             current_external,
             start_external,
             finish_external,
+            answer_external_check,
             classify_now,
             today_summary,
             save_manual,
@@ -66,15 +62,11 @@ fn open_panel(app: AppHandle) {
     tray::show_panel(&app, None);
 }
 
-/// Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
-/// envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
-/// que no alcance queda en la cola y se envía al volver a abrirlo.
+/// Cierra el agente por completo (botón Cerrar del panel) y su sesión: ver `crate::shutdown`.
 #[tauri::command]
 #[specta::specta]
 async fn quit(app: AppHandle) {
-    crate::save_open_work(&app);
-    sync::flush(&app, QUIT_SEND_LIMIT).await;
-    app.exit(0);
+    crate::shutdown(&app).await;
 }
 
 /// Si la captura está en pausa.
@@ -98,18 +90,18 @@ fn session_user(state: State<'_, Auth>) -> Option<SessionUser> {
     state.user()
 }
 
-/// Inicia sesión (`POST /auth/login`) y guarda el token cifrado.
+/// Inicia sesión (`POST /auth/agent/login`, que aparta la cuenta) y guarda el token cifrado.
 #[tauri::command]
 #[specta::specta]
 async fn login(app: AppHandle, email: String, password: String) -> Result<SessionUser, String> {
     auth::login(&app, &email, &password).await
 }
 
-/// Cierra la sesión y borra el token guardado.
+/// Cierra la sesión (libera la cuenta y cierra la web) y borra el token guardado.
 #[tauri::command]
 #[specta::specta]
-fn logout(app: AppHandle) {
-    auth::logout(&app);
+async fn logout(app: AppHandle) -> Result<(), String> {
+    auth::logout(&app).await
 }
 
 /// Clientes y procesos activos para los selectores.
@@ -166,6 +158,14 @@ fn finish_external(app: AppHandle) -> Result<(), String> {
     external::finish(&app)
 }
 
+/// Respuesta a "¿Sigues en la reunión?" (el usuario volvió a usar la computadora): `true` sigue
+/// en curso y no vuelve a preguntar en 30 min; `false` la termina a la hora en que volvió.
+#[tauri::command]
+#[specta::specta]
+fn answer_external_check(app: AppHandle, still_there: bool) -> Result<(), String> {
+    external::answer_check(&app, still_there)
+}
+
 /// Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel).
 #[tauri::command]
 #[specta::specta]
@@ -187,11 +187,11 @@ async fn save_manual(app: AppHandle, activity: ManualActivity) -> Result<(), Str
     manual::save(&app, activity).await
 }
 
-/// "Ver mi día": abre la revisión diaria de la web en el navegador.
+/// "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente.
 #[tauri::command]
 #[specta::specta]
-fn open_day(app: AppHandle) -> Result<(), String> {
-    panel::open_day(&app)
+async fn open_day(app: AppHandle) -> Result<(), String> {
+    panel::open_day(&app).await
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

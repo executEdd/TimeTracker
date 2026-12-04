@@ -3,12 +3,14 @@
 //! Las aplicaciones muestran el nombre del archivo en el título (`Prenomina_BS.xlsx - Excel`),
 //! pero no la carpeta. Para encontrar la ruta completa se indexan los nombres de las carpetas
 //! de los clientes (solo nombres, nunca el contenido) y se busca ahí. Si el mismo nombre está
-//! en varios lugares, no se adivina: la ruta queda vacía y el cliente lo decide otra regla.
+//! en varios lugares, se elige el que se abrió al último según los Recientes de Windows; si
+//! tampoco ahí se sabe, no se adivina: la ruta queda vacía y el cliente lo decide otra regla.
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
+use std::time::SystemTime;
 
 /// Hasta qué profundidad se recorren las carpetas de los clientes.
 const MAX_DEPTH: usize = 8;
@@ -101,8 +103,21 @@ impl FolderIndex {
         self.entries == 0
     }
 
-    /// Ruta del archivo (o carpeta, en el Explorador) que muestra el título de la ventana.
+    /// Ruta del archivo (o carpeta, en el Explorador) que muestra el título de la ventana. Si el
+    /// nombre se repite en varias carpetas, la del que se abrió al último según los Recientes de
+    /// Windows.
     pub fn resolve(&self, process_name: &str, title: &str) -> Option<PathBuf> {
+        self.resolve_with(process_name, title, recent::last_opened)
+    }
+
+    /// Como [`resolve`](Self::resolve), con `last_opened(nombre)` en lugar de los Recientes de
+    /// Windows: a dónde apunta el último archivo o carpeta abierto con ese nombre, y cuándo.
+    fn resolve_with(
+        &self,
+        process_name: &str,
+        title: &str,
+        last_opened: impl Fn(&str) -> Option<(PathBuf, SystemTime)>,
+    ) -> Option<PathBuf> {
         let process = process_name.to_lowercase();
         let is_document_app = DOCUMENT_APPS.contains(&process.as_str());
         let is_explorer = process == "explorer.exe";
@@ -125,14 +140,148 @@ impl FolderIndex {
                 }
             });
             if let Some(paths) = found {
-                // Varios con el mismo nombre (p. ej. "Prenomina.xlsx" en cada cliente): no se adivina.
                 return match paths.as_slice() {
                     [only] => Some(only.clone()),
-                    _ => None,
+                    // Varios con el mismo nombre (p. ej. "Prenomina.xlsx" en cada cliente).
+                    many => most_recent(many, &last_opened),
                 };
             }
         }
         None
+    }
+}
+
+/// Entre varios archivos con el mismo nombre, el que se abrió al último. Si los Recientes no
+/// apuntan a ninguno de ellos, no se adivina.
+fn most_recent(
+    paths: &[PathBuf],
+    last_opened: impl Fn(&str) -> Option<(PathBuf, SystemTime)>,
+) -> Option<PathBuf> {
+    // Sin extensión ("Prenomina - Excel") pueden ser varios nombres: Prenomina.xlsx, Prenomina.xls…
+    let mut names: Vec<String> = Vec::new();
+    for name in paths.iter().filter_map(|p| p.file_name()) {
+        let name = name.to_string_lossy().into_owned();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
+        .iter()
+        .filter_map(|name| last_opened(name))
+        .filter_map(|(target, when)| matching(paths, &target).map(|path| (when, path)))
+        .max_by_key(|(when, _)| *when)
+        .map(|(_, path)| path.clone())
+}
+
+/// La ruta de `paths` que es `target`. Se compara sin la unidad ni el servidor, porque el mismo
+/// archivo se ve como `Z:\Clientes\…` o como `\\TT-SERVER\Despacho\Clientes\…`.
+fn matching<'a>(paths: &'a [PathBuf], target: &Path) -> Option<&'a PathBuf> {
+    let target = normalized(target);
+    paths
+        .iter()
+        .filter_map(|path| {
+            let path_text = normalized(path);
+            let rest = without_root(&path_text);
+            (!rest.is_empty() && target.ends_with(rest)).then_some((rest.len(), path))
+        })
+        .max_by_key(|(len, _)| *len)
+        .map(|(_, path)| path)
+}
+
+fn normalized(path: &Path) -> String {
+    path.to_string_lossy().replace('/', "\\").to_lowercase()
+}
+
+/// `z:\clientes\x.xlsx` → `\clientes\x.xlsx`; `\\servidor\recurso\clientes\x.xlsx` → `\clientes\x.xlsx`.
+fn without_root(path: &str) -> &str {
+    if let Some(unc) = path.strip_prefix(r"\\") {
+        // Salta el servidor y el recurso compartido.
+        let after_server = unc.find('\\').map_or("", |at| &unc[at + 1..]);
+        return after_server.find('\\').map_or("", |at| &after_server[at..]);
+    }
+    match path.as_bytes() {
+        [_, b':', ..] => &path[2..],
+        _ => path,
+    }
+}
+
+/// Los Recientes de Windows: al abrir un archivo o una carpeta, Windows crea (o reemplaza)
+/// `%APPDATA%\Microsoft\Windows\Recent\<nombre>.lnk`, que apunta al último abierto con ese nombre.
+/// Solo se lee a dónde apunta el acceso directo, nunca el archivo.
+mod recent {
+    use std::path::PathBuf;
+    use std::time::SystemTime;
+
+    /// A dónde apunta el acceso directo de `name` en los Recientes y cuándo se actualizó.
+    pub(super) fn last_opened(name: &str) -> Option<(PathBuf, SystemTime)> {
+        #[cfg(windows)]
+        {
+            use std::cell::RefCell;
+            use std::collections::HashMap;
+
+            type Cache = HashMap<PathBuf, (SystemTime, Option<PathBuf>)>;
+            thread_local! {
+                /// Se consulta en cada muestra (cada 2 s): el acceso directo solo se vuelve a leer
+                /// si cambió.
+                static CACHE: RefCell<Cache> = RefCell::new(HashMap::new());
+            }
+
+            let lnk = PathBuf::from(std::env::var_os("APPDATA")?)
+                .join(r"Microsoft\Windows\Recent")
+                .join(format!("{name}.lnk"));
+            let modified = std::fs::metadata(&lnk).ok()?.modified().ok()?;
+            let target = CACHE.with_borrow_mut(|cache| match cache.get(&lnk) {
+                Some((at, target)) if *at == modified => target.clone(),
+                _ => {
+                    let target = shell::link_target(&lnk);
+                    cache.insert(lnk, (modified, target.clone()));
+                    target
+                }
+            })?;
+            Some((target, modified))
+        }
+
+        #[cfg(not(windows))]
+        {
+            let _ = name;
+            None
+        }
+    }
+
+    #[cfg(windows)]
+    pub(super) mod shell {
+        use std::os::windows::ffi::OsStrExt;
+        use std::path::{Path, PathBuf};
+
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+            IPersistFile, STGM_READ,
+        };
+        use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+        use windows::core::{Interface, PCWSTR};
+
+        pub(crate) fn wide(path: &Path) -> Vec<u16> {
+            path.as_os_str().encode_wide().chain(Some(0)).collect()
+        }
+
+        /// A dónde apunta el acceso directo `lnk`. No abre ni comprueba el destino.
+        pub(crate) fn link_target(lnk: &Path) -> Option<PathBuf> {
+            // Si el hilo ya tenía COM (UI Automation en la captura), CoInitializeEx avisa y sigue.
+            // SAFETY: sin punteros; inicia COM para este hilo.
+            let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+            // SAFETY: CLSID y contexto válidos para los accesos directos del Shell.
+            let link: IShellLinkW =
+                unsafe { CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER) }.ok()?;
+            let file: IPersistFile = link.cast().ok()?;
+            let name = wide(lnk);
+            // SAFETY: `name` termina en nulo y vive durante la llamada.
+            unsafe { file.Load(PCWSTR(name.as_ptr()), STGM_READ) }.ok()?;
+            let mut buf = vec![0u16; 32_768];
+            // SAFETY: el búfer vive durante la llamada; sin datos de búsqueda (puntero nulo).
+            unsafe { link.GetPath(&mut buf, std::ptr::null_mut(), 0) }.ok()?;
+            let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+            (len > 0).then(|| PathBuf::from(String::from_utf16_lossy(&buf[..len])))
+        }
     }
 }
 
@@ -274,8 +423,33 @@ mod tests {
         root
     }
 
+    /// Sin Recientes: las pruebas no dependen de lo que se abrió en esta máquina.
     fn resolved(index: &FolderIndex, process: &str, title: &str) -> Option<String> {
-        index.resolve(process, title).map(|p| shown(&p))
+        index
+            .resolve_with(process, title, |_| None)
+            .map(|p| shown(&p))
+    }
+
+    /// Con unos Recientes de prueba: `(nombre, a dónde apunta, segundos desde 1970)`.
+    fn resolved_with_recent(
+        index: &FolderIndex,
+        process: &str,
+        title: &str,
+        recent: &[(&str, PathBuf, u64)],
+    ) -> Option<String> {
+        index
+            .resolve_with(process, title, |name| {
+                recent
+                    .iter()
+                    .find(|(n, ..)| *n == name)
+                    .map(|(_, target, secs)| {
+                        (
+                            target.clone(),
+                            SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(*secs),
+                        )
+                    })
+            })
+            .map(|p| shown(&p))
     }
 
     #[test]
@@ -344,6 +518,131 @@ mod tests {
             resolved(&index, "EXCEL.EXE", "Prenomina.xlsx - Excel"),
             None
         );
+    }
+
+    #[test]
+    fn si_el_nombre_se_repite_elige_el_ultimo_abierto_segun_los_recientes() {
+        let root = fixture("recientes");
+        let index = FolderIndex::build(std::slice::from_ref(&root));
+        let renacido = root.join("RENACIDO/2026/12_Diciembre/Prenomina.xlsx");
+        let path = resolved_with_recent(
+            &index,
+            "EXCEL.EXE",
+            "Prenomina.xlsx - Excel",
+            &[("Prenomina.xlsx", renacido, 100)],
+        )
+        .unwrap();
+        assert!(
+            path.ends_with("RENACIDO/2026/12_Diciembre/Prenomina.xlsx"),
+            "{path}"
+        );
+
+        // También con la extensión oculta y en el Explorador (carpetas repetidas).
+        let planeta = root.join("PLANETA/2026/12_Diciembre/Prenomina.xlsx");
+        let path = resolved_with_recent(
+            &index,
+            "EXCEL.EXE",
+            "Prenomina - Excel",
+            &[("Prenomina.xlsx", planeta, 100)],
+        )
+        .unwrap();
+        assert!(
+            path.ends_with("PLANETA/2026/12_Diciembre/Prenomina.xlsx"),
+            "{path}"
+        );
+        let path = resolved_with_recent(
+            &index,
+            "explorer.exe",
+            "12_Diciembre",
+            &[("12_Diciembre", root.join("PLANETA/2026/12_Diciembre"), 100)],
+        )
+        .unwrap();
+        assert!(path.ends_with("PLANETA/2026/12_Diciembre"), "{path}");
+    }
+
+    #[test]
+    fn si_los_recientes_apuntan_a_otra_carpeta_no_adivina() {
+        let index = FolderIndex::build(&[fixture("recientes-otro")]);
+        assert_eq!(
+            resolved_with_recent(
+                &index,
+                "EXCEL.EXE",
+                "Prenomina.xlsx - Excel",
+                &[(
+                    "Prenomina.xlsx",
+                    PathBuf::from(r"C:\Users\ana\Descargas\Prenomina.xlsx"),
+                    100
+                )],
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn el_mismo_archivo_por_la_unidad_o_por_la_ruta_de_red_coincide() {
+        let paths = [
+            PathBuf::from(r"Z:\Clientes\PLANETA\Prenomina.xlsx"),
+            PathBuf::from(r"Z:\Clientes\RENACIDO\Prenomina.xlsx"),
+        ];
+        let by_network = PathBuf::from(r"\\TT-SERVER\Despacho\Clientes\RENACIDO\Prenomina.xlsx");
+        assert_eq!(matching(&paths, &by_network), Some(&paths[1]));
+        let by_drive = PathBuf::from(r"z:\clientes\planeta\PRENOMINA.xlsx");
+        assert_eq!(matching(&paths, &by_drive), Some(&paths[0]));
+        assert_eq!(
+            matching(&paths, Path::new(r"C:\Clientes\BS\Prenomina.xlsx")),
+            None
+        );
+    }
+
+    #[test]
+    fn sin_extension_gana_el_que_se_abrio_al_ultimo() {
+        let paths = [
+            PathBuf::from(r"Z:\Clientes\PLANETA\Prenomina.xlsx"),
+            PathBuf::from(r"Z:\Clientes\RENACIDO\Prenomina.xls"),
+        ];
+        let recent = |name: &str| {
+            let (target, secs) = match name {
+                "Prenomina.xlsx" => (&paths[0], 100),
+                "Prenomina.xls" => (&paths[1], 200),
+                _ => return None,
+            };
+            Some((
+                target.clone(),
+                SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(secs),
+            ))
+        };
+        assert_eq!(most_recent(&paths, recent), Some(paths[1].clone()));
+    }
+
+    /// Un acceso directo real, como los que crea Windows en los Recientes.
+    #[cfg(windows)]
+    #[test]
+    fn lee_a_donde_apunta_un_acceso_directo() {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+            IPersistFile,
+        };
+        use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+        use windows::core::{Interface, PCWSTR};
+
+        use super::recent::shell::{link_target, wide};
+
+        let dir = std::env::temp_dir().join(format!("tt-recientes-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("Prenomina.xlsx");
+        fs::write(&target, b"").unwrap();
+        let lnk = dir.join("Prenomina.xlsx.lnk");
+        // SAFETY: COM para este hilo; rutas terminadas en nulo que viven durante cada llamada.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).unwrap();
+            link.SetPath(PCWSTR(wide(&target).as_ptr())).unwrap();
+            let file: IPersistFile = link.cast().unwrap();
+            file.Save(PCWSTR(wide(&lnk).as_ptr()), true).unwrap();
+        }
+        assert_eq!(link_target(&lnk), Some(target));
+        assert_eq!(link_target(&dir.join("no-existe.lnk")), None);
     }
 
     #[test]

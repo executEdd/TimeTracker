@@ -67,7 +67,7 @@ export default function LoginForm({
         disabled={busy}
         className={field}
       />
-      <p role="alert" className="h-4 text-center text-red-300/90 text-xs">
+      <p role="alert" className="min-h-4 text-center text-red-300/90 text-xs leading-snug">
         {error}
       </p>
       <m.button

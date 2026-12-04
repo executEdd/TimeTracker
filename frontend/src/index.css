@@ -56,3 +56,31 @@
     scrollbar-color: #2e2e32 transparent;
   }
 }
+
+/* Botones de IA (Conti, decisión 010): borde dorado y un halo amarillo que respira, para que se
+   distingan de un vistazo. Al pasar el mouse el halo crece; con "reducir movimiento" se queda fijo. */
+@utility ai-glow {
+  border: 1px solid #e2c88f99;
+  box-shadow: 0 0 12px -2px #e2c88f59;
+  animation: ai-aura 3.2s ease-in-out infinite;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 20px 0 #e2c88f8c;
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes ai-aura {
+  0%,
+  100% {
+    box-shadow: 0 0 10px -3px #e2c88f4d;
+  }
+  50% {
+    box-shadow: 0 0 18px 0 #e2c88f80;
+  }
+}

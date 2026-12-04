@@ -83,13 +83,17 @@ model User {
   role         Role     @default(OPERATOR)
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
+  // Sube al cerrar sesión en el agente: invalida todos los tokens de la cuenta (web y agente).
+  tokenVersion Int      @default(0)
 
   // Bot de Telegram: chat vinculado y código de un solo uso para vincularlo.
   telegramChatId        String?   @unique
   telegramLinkCode      String?   @unique
   telegramLinkExpiresAt DateTime?
 
-  cost            UserCost?
+  cost               UserCost?
+  agentSession       AgentSession?
+  webLoginCodes      WebLoginCode[]
   clientsResponsible Client[]
   events             Event[]
   blocks             Block[]
@@ -203,4 +207,28 @@ model Block {
 model Setting {
   key   String @id
   value String
+}
+
+// La instalación del agente que tiene abierta la cuenta: una sola a la vez. Solo la libera esa
+// misma instalación al cerrar sesión o cerrar el agente (no vence por tiempo).
+model AgentSession {
+  userId      String   @id @db.Uuid
+  agentId     String   @db.Uuid // %LOCALAPPDATA%\TimeTracker\agent_id, uno por perfil de Windows
+  machine     String
+  windowsUser String
+  since       DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+// Código de un solo uso para que "Ver mi día" abra la web con la sesión del agente. Se guarda su
+// hash SHA-256, nunca el código.
+model WebLoginCode {
+  codeHash  String   @id
+  userId    String   @db.Uuid
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
 }

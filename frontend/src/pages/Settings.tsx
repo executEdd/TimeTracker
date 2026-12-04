@@ -4,6 +4,7 @@ import { m } from 'motion/react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Settings as SettingsData } from '../api/types';
+import { getSession, isAdmin } from '../auth/session';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -17,6 +18,8 @@ export default function Settings() {
   const [form, setForm] = useState<SettingsData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // Solo Administrador y Superusuario los cambian (el backend rechaza a los demás).
+  const admin = isAdmin(getSession()?.user);
 
   useEffect(() => {
     api.GET('/settings').then(({ data }) => {
@@ -64,6 +67,7 @@ export default function Settings() {
                   step={1}
                   value={form.idle_threshold_minutes}
                   onChange={change('idle_threshold_minutes')}
+                  disabled={!admin}
                   className="w-28 tabular-nums"
                 />
               </Field>
@@ -79,6 +83,7 @@ export default function Settings() {
                   step={0.5}
                   value={form.workday_hours}
                   onChange={change('workday_hours')}
+                  disabled={!admin}
                   className="w-28 tabular-nums"
                 />
               </Field>
@@ -94,9 +99,15 @@ export default function Settings() {
                     Guardado
                   </m.span>
                 )}
-                <Button type="submit" variant="primary">
-                  Guardar
-                </Button>
+                {admin ? (
+                  <Button type="submit" variant="primary">
+                    Guardar
+                  </Button>
+                ) : (
+                  <span className="text-ink-3 text-sm">
+                    Solo consulta: los ajustes los cambia administración
+                  </span>
+                )}
               </div>
             </form>
           </Card>
