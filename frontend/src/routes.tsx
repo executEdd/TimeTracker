@@ -2,11 +2,14 @@ import { Navigate, type RouteObject, redirect } from 'react-router';
 import App from './App';
 import { canSee, getSession } from './auth/session';
 import { pages } from './pages';
+import AgentAccess from './pages/AgentAccess';
 import Login from './pages/Login';
 
 export const routes: RouteObject[] = [
   // Con sesión, /login lleva al inicio; sin sesión, todo lo demás lleva a /login.
   { path: '/login', element: <Login />, loader: () => (getSession() ? redirect('/') : null) },
+  // "Ver mi día" desde la bandeja: entra con la sesión del agente, haya o no sesión aquí.
+  { path: '/acceso', element: <AgentAccess /> },
   {
     path: '/',
     element: <App />,
