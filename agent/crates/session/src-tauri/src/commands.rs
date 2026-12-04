@@ -30,6 +30,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             current_external,
             start_external,
             finish_external,
+            answer_external_check,
             classify_now,
             today_summary,
             save_manual,
@@ -155,6 +156,14 @@ fn start_external(
 #[specta::specta]
 fn finish_external(app: AppHandle) -> Result<(), String> {
     external::finish(&app)
+}
+
+/// Respuesta a "¿Sigues en la reunión?" (el usuario volvió a usar la computadora): `true` sigue
+/// en curso y no vuelve a preguntar en 30 min; `false` la termina a la hora en que volvió.
+#[tauri::command]
+#[specta::specta]
+fn answer_external_check(app: AppHandle, still_there: bool) -> Result<(), String> {
+    external::answer_check(&app, still_there)
 }
 
 /// Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel).

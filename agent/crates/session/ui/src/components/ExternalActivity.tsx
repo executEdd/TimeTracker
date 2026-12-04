@@ -19,6 +19,16 @@ const runningLabel: Record<ExternalKind, string> = {
   authority: 'Visita de autoridad de',
 };
 
+// Cuando el usuario lleva 5 min usando la computadora durante la actividad (`back_since_ms`).
+export const stillThereLabel: Record<ExternalKind, string> = {
+  meeting: '¿Sigues en la reunión?',
+  call: '¿Sigues en la llamada?',
+  authority: '¿Sigue la visita de autoridad?',
+};
+
+const hourOf = (ms: number) =>
+  new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
 // Proceso elegido de entrada: atención a cliente para reunión y llamada; medios de defensa para
 // la visita de la autoridad. El usuario lo puede cambiar.
 const defaultProcess: Record<ExternalKind, RegExp> = {
@@ -27,10 +37,18 @@ const defaultProcess: Record<ExternalKind, RegExp> = {
   authority: /defensa/i,
 };
 
-// En el navegador, `?externo` muestra una reunión en curso de 12 minutos.
-const previewRunning: ExternalNow | null = new URLSearchParams(location.search).has('externo')
-  ? { kind: 'meeting', client_name: 'BS Ecológico', started_ms: Date.now() - 12 * 60_000 }
-  : null;
+// En el navegador, `?externo` muestra una reunión en curso de 12 minutos, y `?externo=volvio`
+// la pregunta de si sigue en ella.
+const previewParam = new URLSearchParams(location.search).get('externo');
+const previewRunning: ExternalNow | null =
+  previewParam === null
+    ? null
+    : {
+        kind: 'meeting',
+        client_name: 'BS Ecológico',
+        started_ms: Date.now() - 12 * 60_000,
+        back_since_ms: previewParam === 'volvio' ? Date.now() - 5 * 60_000 : null,
+      };
 
 /** La actividad externa en curso: la pide al abrirse y luego escucha los cambios. */
 export function useExternal() {
@@ -156,7 +174,10 @@ export function ExternalStart({
   );
 }
 
-/** "En reunión con X", el cronómetro y Terminar. */
+/**
+ * "En reunión con X", el cronómetro y Terminar. Si el usuario volvió a usar la computadora,
+ * pregunta si sigue: "Sí, sigo" o "Terminó a las 11:42" (la hora en que volvió).
+ */
 export function ExternalRunning({
   running,
   clock,
@@ -168,16 +189,31 @@ export function ExternalRunning({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const backSince = running.back_since_ms ?? null;
 
-  async function finish() {
+  async function finish(atReturn: boolean) {
     setBusy(true);
     setError(null);
     try {
-      if (isTauri()) await commands.finishExternal();
-      else await wait(300);
+      if (!isTauri()) await wait(300);
+      else if (atReturn) await commands.answerExternalCheck(false);
+      else await commands.finishExternal();
       onFinished();
     } catch (err) {
       setError(message(err, 'No se pudo guardar la actividad'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function stillThere() {
+    setBusy(true);
+    setError(null);
+    try {
+      // El agente avisa con `externalChanged` y la pregunta se quita sola.
+      if (isTauri()) await commands.answerExternalCheck(true);
+    } catch (err) {
+      setError(message(err, 'No se pudo responder'));
     } finally {
       setBusy(false);
     }
@@ -190,16 +226,47 @@ export function ExternalRunning({
         <p className="mt-0.5 truncate font-medium">{running.client_name}</p>
         <p className="mt-2 font-mono text-accent text-lg tabular-nums">{clock}</p>
       </div>
-      <m.button
-        type="button"
-        onMouseDown={noFocusOnClick}
-        whileTap={{ scale: 0.97 }}
-        disabled={busy}
-        onClick={finish}
-        className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
-      >
-        {busy ? 'Guardando…' : 'Terminar'}
-      </m.button>
+      {backSince !== null ? (
+        <>
+          <p role="status" className="text-center text-sm">
+            <span className="font-medium">{stillThereLabel[running.kind]}</span>{' '}
+            <span className="text-ink-3">Usas la computadora desde las {hourOf(backSince)}.</span>
+          </p>
+          <div className="flex flex-col gap-2">
+            <m.button
+              type="button"
+              onMouseDown={noFocusOnClick}
+              whileTap={{ scale: 0.97 }}
+              disabled={busy}
+              onClick={() => finish(true)}
+              className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+            >
+              {busy ? 'Guardando…' : `Terminó a las ${hourOf(backSince)}`}
+            </m.button>
+            <m.button
+              type="button"
+              onMouseDown={noFocusOnClick}
+              whileTap={{ scale: 0.97 }}
+              disabled={busy}
+              onClick={stillThere}
+              className="h-9 rounded-lg border border-white/8 bg-raised font-medium focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+            >
+              Sí, sigo
+            </m.button>
+          </div>
+        </>
+      ) : (
+        <m.button
+          type="button"
+          onMouseDown={noFocusOnClick}
+          whileTap={{ scale: 0.97 }}
+          disabled={busy}
+          onClick={() => finish(false)}
+          className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+        >
+          {busy ? 'Guardando…' : 'Terminar'}
+        </m.button>
+      )}
       <p role="alert" className="h-4 text-center text-red-300/90 text-xs">
         {error}
       </p>
