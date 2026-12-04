@@ -1,6 +1,6 @@
 // Actividad manual: tiempo que no capturó el agente (visitas, viajes, llamadas desde el celular).
 import { type FormEvent, useState } from 'react';
-import type { Client, ManualBlockInput, Process } from '../../api/provisional';
+import type { Client, ManualBlockInput, Process } from '../../api/types';
 import { parseHM } from '../../lib/time';
 import Button from '../ui/Button';
 import { Field, Input, Select, Textarea } from '../ui/controls';

@@ -2,7 +2,7 @@
 import { Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/provisional';
+import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/types';
 import { Chips } from '../components/catalog/ChipsInput';
 import ClientDialog from '../components/catalog/ClientDialog';
 import ProcessDialog from '../components/catalog/ProcessDialog';

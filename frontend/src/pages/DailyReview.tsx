@@ -2,7 +2,7 @@
 // confirma. Nada llega a los reportes sin confirmarse.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Block, BlockPatch, Client, Process } from '../api/provisional';
+import type { Block, BlockPatch, Client, Process } from '../api/types';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';

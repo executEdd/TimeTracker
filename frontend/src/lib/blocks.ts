@@ -1,5 +1,5 @@
 // Cálculos sobre los bloques de un día.
-import type { Block } from '../api/provisional';
+import type { Block } from '../api/types';
 
 // El tiempo que cuenta: el ajustado si lo hay; si no, el medido.
 export const effectiveSeconds = (block: Block): number =>

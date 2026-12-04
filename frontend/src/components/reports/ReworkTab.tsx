@@ -1,7 +1,7 @@
 // Reprocesos por cliente: cuántos causó el cliente y cuántos el despacho. Barra apilada de dos
 // tonos: lo causado por el despacho (lo que el despacho puede corregir) en dorado, lo del cliente
 // en neutro, con leyenda y los números también en columnas.
-import type { ReworkRow } from '../../api/provisional';
+import type { ReworkRow } from '../../api/types';
 import DataTable from '../ui/DataTable';
 import { Empty } from './charts';
 

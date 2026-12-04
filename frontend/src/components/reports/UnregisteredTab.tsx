@@ -1,6 +1,6 @@
 // Tiempo no registrado: por contador y día, lo registrado frente a la jornada.
 import { TriangleAlert } from 'lucide-react';
-import type { UnregisteredRow } from '../../api/provisional';
+import type { UnregisteredRow } from '../../api/types';
 import { formatHM } from '../../lib/time';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';

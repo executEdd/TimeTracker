@@ -3,7 +3,7 @@
 import type { Middleware } from 'openapi-fetch';
 import { mockClients, mockUsers } from './mock';
 import { mockClientRates, mockUserCosts } from './mock-reports';
-import type { ClientRate, NewRateInput, NewUserInput, UserPatch, UserRow } from './provisional';
+import type { ClientRate, NewRateInput, NewUserInput, UserPatch, UserRow } from './types';
 
 type Result<T> = { data: T } | { status: number; message: string };
 const fail = (status: number, message: string) => ({ status, message });

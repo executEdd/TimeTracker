@@ -1,5 +1,5 @@
 // Eventos de un bloque: a qué hora, con qué programa y en qué archivo o página.
-import type { ActivityEvent } from '../../api/provisional';
+import type { ActivityEvent } from '../../api/types';
 
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString('es-MX', {

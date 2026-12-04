@@ -1,6 +1,6 @@
 // Actividad top: horas por proceso, de todo el despacho o de un contador (su especialidad).
 import { useState } from 'react';
-import type { TopActivityRow } from '../../api/provisional';
+import type { TopActivityRow } from '../../api/types';
 import { Select } from '../ui/controls';
 import { BarList } from './charts';
 

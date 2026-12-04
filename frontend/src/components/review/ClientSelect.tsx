@@ -1,6 +1,6 @@
 // Selector de cliente. Sin cliente se marca en ámbar como "Sin clasificar" (lo que falta revisar).
 // Al escribir con el selector enfocado, el navegador salta al cliente que empieza con esas letras.
-import type { Client } from '../../api/provisional';
+import type { Client } from '../../api/types';
 import { Select } from '../ui/controls';
 import { cx } from '../ui/cx';
 

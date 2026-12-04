@@ -4,7 +4,7 @@
 import { ChevronDown, Lock } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { api } from '../../api/client';
-import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../../api/provisional';
+import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../../api/types';
 import { effectiveSeconds } from '../../lib/blocks';
 import { formatHM } from '../../lib/time';
 import { Checkbox, Select } from '../ui/controls';
@@ -129,12 +129,18 @@ function BlockRow({
             />
             <Select
               aria-label="Actividad"
-              value={block.process_id}
+              value={block.process_id ?? ''}
               disabled={locked}
               onChange={(e) => onPatch(block.id, { process_id: e.target.value })}
               title={block.process_name}
               className="w-full min-w-64"
             >
+              {/* El backend manda process_id null cuando no detectó la actividad. */}
+              {block.process_id === null && (
+                <option value="" disabled>
+                  Sin actividad
+                </option>
+              )}
               {processes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}

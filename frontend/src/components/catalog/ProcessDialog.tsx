@@ -1,6 +1,6 @@
 // Alta o edición de una actividad con sus reglas (spec §3): ejecutables, palabras clave y URLs.
 import { type FormEvent, useState } from 'react';
-import type { Process, ProcessInput } from '../../api/provisional';
+import type { Process, ProcessInput } from '../../api/types';
 import Alert from '../ui/Alert';
 import Button from '../ui/Button';
 import { Field, Input } from '../ui/controls';
