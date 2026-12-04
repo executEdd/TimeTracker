@@ -1,0 +1,138 @@
+// Catálogo, usuarios, tarifas y ajustes (B7). Requiere la base migrada y con el seed.
+import 'dotenv/config';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/common/prisma.service';
+
+describe('administración (B7)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let base: string;
+  const token: Record<string, string> = {};
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.listen(0);
+    base = await app.getUrl();
+    prisma = app.get(PrismaService);
+    for (const who of ['contador1', 'admin']) {
+      const res = await fetch(`${base}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: `${who}@timetracker.test`, password: 'demo123' }),
+      });
+      token[who] = ((await res.json()) as { access_token: string }).access_token;
+    }
+  });
+
+  afterAll(async () => {
+    await prisma.client.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
+    await prisma.process.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
+    await prisma.user.deleteMany({ where: { email: { startsWith: 'e2e-' } } });
+    await prisma.setting.deleteMany();
+    await app.close();
+  });
+
+  const call = async (who: string, method: string, path: string, body?: unknown) => {
+    const res = await fetch(`${base}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token[who]}` },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+
+  const client = {
+    name: 'E2E Cliente',
+    rfc: 'xaxx010101000',
+    type: 'MORAL',
+    active: true,
+    responsible_user_id: null,
+    aliases: ['E2EC', ' E2EC ', ''],
+    folder_paths: ['Z:ClientesE2E'],
+    aspel_companies: [],
+  };
+
+  it('un contador no puede dar de alta clientes', async () => {
+    expect((await call('contador1', 'POST', '/catalog/clients', client)).status).toBe(403);
+  });
+
+  it('el admin da de alta y desactiva un cliente; el contador deja de verlo', async () => {
+    const created = await call('admin', 'POST', '/catalog/clients', client);
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ rfc: 'XAXX010101000', aliases: ['E2EC'], active: true });
+    const id = created.body.id as string;
+    await call('admin', 'PATCH', `/catalog/clients/${id}`, { active: false });
+    const seen = (await call('contador1', 'GET', '/catalog/clients')).body as unknown as {
+      id: string;
+    }[];
+    expect(seen.some((c) => c.id === id)).toBe(false);
+  });
+
+  it('un proceso nuevo toma el siguiente número', async () => {
+    const res = await call('admin', 'POST', '/catalog/processes', {
+      name: 'E2E Proceso',
+      color: '#123456',
+      executables: [],
+      keywords: ['e2e'],
+      url_patterns: [],
+      is_external: false,
+      active: true,
+    });
+    expect(res.body.code).toBe(15);
+  });
+
+  it('usuarios: alta, costo y correo repetido', async () => {
+    const res = await call('admin', 'POST', '/users', {
+      name: 'E2E Usuario',
+      email: 'e2e-user@timetracker.test',
+      role: 'OPERATOR',
+      password: 'secreta',
+    });
+    expect(res.body).toMatchObject({ active: true, hourly_cost: null });
+    const withCost = await call('admin', 'PUT', `/users/${res.body.id}/cost`, { hourly_cost: 180 });
+    expect(withCost.body.hourly_cost).toBe(180);
+    const dup = await call('admin', 'POST', '/users', {
+      name: 'Otro',
+      email: 'E2E-user@timetracker.test',
+      role: 'OPERATOR',
+      password: 'secreta',
+    });
+    expect(dup.status).toBe(409);
+    expect((await call('contador1', 'GET', '/users')).status).toBe(403);
+  });
+
+  it('tarifas: no se traslapan', async () => {
+    const own = (
+      await call('admin', 'POST', '/catalog/clients', { ...client, name: 'E2E Tarifas' })
+    ).body;
+    const first = await call('admin', 'POST', '/rates', {
+      client_id: own.id,
+      hourly_rate: 200,
+      valid_from: '2030-01-01',
+      valid_to: '2030-06-30',
+    });
+    expect(first.status).toBe(201);
+    const overlap = await call('admin', 'POST', '/rates', {
+      client_id: own.id,
+      hourly_rate: 220,
+      valid_from: '2030-06-01',
+    });
+    expect(overlap.status).toBe(409);
+    expect((await call('admin', 'DELETE', `/rates/${first.body.id}`)).status).toBe(200);
+  });
+
+  it('ajustes: valores por omisión, validación y guardado', async () => {
+    expect((await call('contador1', 'GET', '/settings')).body).toEqual({
+      idle_threshold_minutes: 5,
+      workday_hours: 8,
+    });
+    const bad = { idle_threshold_minutes: 2, workday_hours: 8 };
+    expect((await call('admin', 'PUT', '/settings', bad)).status).toBe(400);
+    const ok = { idle_threshold_minutes: 7, workday_hours: 7.5 };
+    expect((await call('admin', 'PUT', '/settings', ok)).body).toEqual(ok);
+  });
+});

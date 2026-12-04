@@ -48,6 +48,24 @@ paths:
                   $ref: "#/components/schemas/Client"
         "401":
           description: Sin token válido
+    post:
+      summary: Alta de cliente (ADMIN o SUPERUSER)
+      operationId: createClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201":
+          description: Cliente creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "403":
+          description: Sin permiso
 
   /catalog/processes:
     get:
@@ -64,6 +82,301 @@ paths:
                   $ref: "#/components/schemas/Process"
         "401":
           description: Sin token válido
+    post:
+      summary: Alta de proceso (ADMIN o SUPERUSER); su número es el siguiente libre
+      operationId: createProcess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessInput"
+      responses:
+        "201":
+          description: Proceso creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Process"
+        "403":
+          description: Sin permiso
+        "409":
+          description: Ya existe un proceso con ese nombre
+
+  /catalog/processes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia un proceso (ADMIN o SUPERUSER)
+      operationId: updateProcess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessInput"
+      responses:
+        "200":
+          description: Proceso actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Process"
+        "404":
+          description: No existe
+
+  /catalog/clients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia un cliente (ADMIN o SUPERUSER)
+      description: Todos los campos son opcionales.
+      operationId: updateClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "200":
+          description: Cliente actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "404":
+          description: No existe
+
+  /auth/login:
+    post:
+      summary: Inicia sesión con correo y contraseña
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Token JWT (12 h) y el usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, user]
+                properties:
+                  access_token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/SessionUser"
+        "401":
+          description: Correo o contraseña incorrectos
+
+  /me:
+    get:
+      summary: Usuario del token
+      operationId: me
+      responses:
+        "200":
+          description: Usuario
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionUser"
+
+  /users:
+    get:
+      summary: Usuarios con su costo por hora (ADMIN o SUPERUSER)
+      operationId: listUsers
+      responses:
+        "200":
+          description: Usuarios por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRow"
+    post:
+      summary: Alta de usuario (ADMIN o SUPERUSER)
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role, password]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                role:
+                  $ref: "#/components/schemas/Role"
+                password:
+                  type: string
+                  minLength: 6
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+        "409":
+          description: Ya existe un usuario con ese correo
+
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia nombre, rol o si está activo (ADMIN o SUPERUSER)
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                role:
+                  $ref: "#/components/schemas/Role"
+                active:
+                  type: boolean
+      responses:
+        "200":
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+
+  /users/{id}/cost:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      summary: Fija el costo por hora del usuario (ADMIN o SUPERUSER)
+      operationId: setUserCost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hourly_cost]
+              properties:
+                hourly_cost:
+                  type: number
+                  exclusiveMinimum: 0
+      responses:
+        "200":
+          description: Usuario con su costo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+
+  /rates:
+    get:
+      summary: Tarifas por hora de los clientes (ADMIN o SUPERUSER)
+      operationId: listRates
+      responses:
+        "200":
+          description: Tarifas por cliente, la más reciente primero
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClientRate"
+    post:
+      summary: Alta de tarifa con vigencia
+      operationId: createRate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, hourly_rate, valid_from]
+              properties:
+                client_id:
+                  type: string
+                  format: uuid
+                hourly_rate:
+                  type: number
+                  exclusiveMinimum: 0
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  type: [string, "null"]
+                  format: date
+      responses:
+        "201":
+          description: Tarifa creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientRate"
+        "409":
+          description: Se traslapa con otra tarifa del cliente
+
+  /rates/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Borra una tarifa
+      operationId: deleteRate
+      responses:
+        "200":
+          description: La tarifa borrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientRate"
+
+  /settings:
+    get:
+      summary: Ajustes del despacho (cualquier usuario)
+      operationId: getSettings
+      responses:
+        "200":
+          description: Ajustes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      summary: Guarda los ajustes (ADMIN o SUPERUSER)
+      operationId: saveSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: Ajustes guardados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
 
   /classification/preview:
     post:
@@ -344,6 +657,13 @@ components:
       bearerFormat: JWT
 
   parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     BlockId:
       name: id
       in: path
@@ -370,7 +690,8 @@ components:
 
     Client:
       type: object
-      required: [id, name, rfc, type, aliases, folder_paths, aspel_companies]
+      required:
+        [id, name, rfc, type, active, responsible_user_id, aliases, folder_paths, aspel_companies]
       properties:
         id:
           type: string
@@ -378,10 +699,16 @@ components:
         name:
           type: string
         rfc:
-          type: [string, "null"]
+          type: string
+          description: Vacío si no se capturó
         type:
           type: string
           enum: [FISICA, MORAL]
+        active:
+          type: boolean
+        responsible_user_id:
+          type: [string, "null"]
+          format: uuid
         aliases:
           type: array
           items:
@@ -399,7 +726,7 @@ components:
 
     Process:
       type: object
-      required: [id, code, name, color, executables, keywords, url_patterns, is_external]
+      required: [id, code, name, color, executables, keywords, url_patterns, is_external, active]
       properties:
         id:
           type: string
@@ -427,6 +754,131 @@ components:
         is_external:
           type: boolean
           description: Actividad fuera de la computadora (reunión, llamada)
+        active:
+          type: boolean
+
+    ClientInput:
+      type: object
+      required: [name, rfc, type, active, responsible_user_id, aliases, folder_paths, aspel_companies]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        rfc:
+          type: string
+          maxLength: 13
+        type:
+          type: string
+          enum: [FISICA, MORAL]
+        active:
+          type: boolean
+        responsible_user_id:
+          type: [string, "null"]
+          format: uuid
+        aliases:
+          type: array
+          items:
+            type: string
+        folder_paths:
+          type: array
+          items:
+            type: string
+        aspel_companies:
+          type: array
+          items:
+            type: string
+
+    ProcessInput:
+      type: object
+      required: [name, color, executables, keywords, url_patterns, is_external, active]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        color:
+          type: string
+        executables:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        url_patterns:
+          type: array
+          items:
+            type: string
+        is_external:
+          type: boolean
+        active:
+          type: boolean
+
+    Role:
+      type: string
+      enum: [OPERATOR, SUPERVISOR, ADMIN, SUPERUSER]
+
+    SessionUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/Role"
+
+    UserRow:
+      allOf:
+        - $ref: "#/components/schemas/SessionUser"
+        - type: object
+          required: [active, hourly_cost]
+          properties:
+            active:
+              type: boolean
+            hourly_cost:
+              type: [number, "null"]
+              description: Costo por hora en MXN; null si no se ha capturado
+
+    ClientRate:
+      type: object
+      required: [id, client_id, client_name, hourly_rate, valid_from, valid_to]
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        hourly_rate:
+          type: number
+        valid_from:
+          type: string
+          format: date
+        valid_to:
+          type: [string, "null"]
+          format: date
+          description: null = vigente
+
+    Settings:
+      type: object
+      required: [idle_threshold_minutes, workday_hours]
+      properties:
+        idle_threshold_minutes:
+          type: number
+          minimum: 3
+          maximum: 10
+        workday_hours:
+          type: number
+          minimum: 1
+          maximum: 12
 
     ClassificationPreview:
       type: object
