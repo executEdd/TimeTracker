@@ -25,6 +25,9 @@ try {
 }
 finally { Pop-Location }
 
+Write-Paso 'Llaves opcionales de backend\.env (IA y bot)'
+Test-Opcionales
+
 Write-Paso 'Deteniendo el backend y la web'
 Stop-Sistema
 
