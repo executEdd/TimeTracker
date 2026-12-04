@@ -53,7 +53,8 @@ function Get-Pnpm {
     $actual = if (Test-Path $pnpm) { ((& $pnpm -v) | Out-String).Trim() } else { '' }
     if ($actual -ne $version) {
         Write-Host "Instalando pnpm $version..."
-        Invoke-Comando $npm install -g "pnpm@$version"
+        # Out-Host: si no, la salida de npm se suma al valor que devuelve la función.
+        Invoke-Comando $npm install -g "pnpm@$version" | Out-Host
     }
     return $pnpm
 }
