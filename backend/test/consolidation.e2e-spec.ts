@@ -102,6 +102,34 @@ describe('consolidación al recibir eventos', () => {
     ]);
   });
 
+  it('un reproceso y una nota del contador sobreviven al siguiente lote del agente', async () => {
+    await send([excel('15:00', '15:30', 'Prenomina_BS.xlsx - Excel')]);
+    const [first] = await blocks();
+    const patch = await fetch(`${base}/blocks/${first.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        is_rework: true,
+        rework_cause: 'CLIENT',
+        notes: 'Incidencias tardías',
+      }),
+    });
+    expect(patch.status).toBe(200);
+
+    // El agente sigue trabajando: llega otro lote del mismo día.
+    await send([excel('17:00', '17:10', 'Factura PLANETA.xlsx - Excel')]);
+    const kept = await prisma.block.findUnique({ where: { id: first.id } });
+    expect(kept).toMatchObject({
+      origin: 'AUTO',
+      status: 'PENDING',
+      isRework: true,
+      reworkCause: 'CLIENT',
+      notes: 'Incidencias tardías',
+      measuredSeconds: 30 * 60,
+    });
+    expect((await blocks()).map((b) => b.client?.name).sort()).toEqual(['BS Ecológico', 'Planeta']);
+  });
+
   it('reenviar el mismo lote no cambia los bloques', async () => {
     const events = [excel('15:00', '15:30', 'Prenomina_BS.xlsx - Excel')];
     await send(events);

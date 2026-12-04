@@ -1,8 +1,10 @@
 // Conciliación (spec §6): el usuario revisa sus bloques, los ajusta, une, divide, descarta y
 // confirma. OPERATOR solo ve y toca lo suyo; SUPERVISOR o superior, todo.
 //
-// Cualquier cambio a un bloque automático lo pasa a ADJUSTED: así la consolidación ya no lo
-// rehace cuando llegan eventos nuevos. Un bloque confirmado o descartado ya no se modifica.
+// Cambiar el cliente, el proceso o el tiempo de un bloque automático lo pasa a ADJUSTED. Marcar
+// reproceso o poner una nota no cambia su origen, pero la consolidación tampoco lo rehace (ver
+// untouchedAutoBlocks): nada de lo que hizo el usuario se pierde cuando llegan eventos nuevos.
+// Un bloque confirmado o descartado ya no se modifica.
 import {
   BadRequestException,
   ConflictException,

@@ -1,10 +1,12 @@
 // Rehace los bloques automáticos de un usuario en los días que tocaron sus eventos nuevos.
-// Los bloques confirmados, ajustados o manuales no se recalculan: sus eventos se quedan donde
-// están, y un evento tardío abre un bloque pendiente nuevo (spec §4).
+// Los bloques confirmados, ajustados o manuales no se recalculan, ni los automáticos que el
+// contador ya marcó como reproceso o les puso una nota: sus eventos se quedan donde están, y un
+// evento tardío abre un bloque pendiente nuevo (spec §4).
 import { Injectable } from '@nestjs/common';
 import { localDayRange, localToday } from '../common/local-day';
 import { PrismaService } from '../common/prisma.service';
 import { groupEvents } from './group';
+import { untouchedAutoBlocks } from './untouched';
 
 @Injectable()
 export class ConsolidationService {
@@ -24,8 +26,9 @@ export class ConsolidationService {
     const date = new Date(`${day}T00:00:00Z`);
 
     await this.prisma.$transaction(async (tx) => {
-      // Los automáticos pendientes se rehacen desde cero.
-      await tx.block.deleteMany({ where: { userId, date, origin: 'AUTO', status: 'PENDING' } });
+      // Los automáticos pendientes que nadie tocó se rehacen desde cero. Un reproceso o una nota
+      // no cambian el origen (no son tiempo ajustado), pero se perderían al rehacer el bloque.
+      await tx.block.deleteMany({ where: untouchedAutoBlocks(userId, date) });
 
       // Eventos del día que no pertenecen a un bloque que se conserva (al borrar un bloque, su
       // blockId queda en null).
