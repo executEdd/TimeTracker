@@ -15,6 +15,7 @@ import { PlatformAdapterModule } from './platform-adapter/platform-adapter.modul
 import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReprocessingModule } from './reprocessing/reprocessing.module';
+import { TelegramModule } from './telegram/telegram.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { ReprocessingModule } from './reprocessing/reprocessing.module';
     LearningModule,
     ReportsModule,
     PlatformAdapterModule,
+    TelegramModule,
   ],
 })
 export class AppModule {}

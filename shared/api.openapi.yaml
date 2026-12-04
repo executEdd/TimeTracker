@@ -194,6 +194,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/SessionUser"
 
+  /me/telegram-link:
+    post:
+      summary: Código de un solo uso para vincular Telegram
+      description: >
+        El usuario manda el código al bot con /vincular. Vence a los 10 minutos; pedir otro
+        reemplaza al anterior.
+      operationId: createTelegramLink
+      responses:
+        "201":
+          description: Código
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expires_at]
+                properties:
+                  code:
+                    type: string
+                    example: K7MQ2X
+                  expires_at:
+                    type: string
+                    format: date-time
+
   /users:
     get:
       summary: Usuarios con su costo por hora (ADMIN o SUPERUSER)

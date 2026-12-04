@@ -84,7 +84,12 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  cost               UserCost?
+  // Bot de Telegram: chat vinculado y código de un solo uso para vincularlo.
+  telegramChatId        String?   @unique
+  telegramLinkCode      String?   @unique
+  telegramLinkExpiresAt DateTime?
+
+  cost            UserCost?
   clientsResponsible Client[]
   events             Event[]
   blocks             Block[]
