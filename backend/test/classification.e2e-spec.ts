@@ -101,4 +101,60 @@ describe('clasificación', () => {
       client: { name: 'BS Ecológico' },
     });
   });
+
+  it('clasifica por su nota los eventos manuales y externos sin cliente', async () => {
+    const prisma = app.get(PrismaService);
+    const impuestos = await prisma.process.findUniqueOrThrow({ where: { code: 2 } });
+    const reunion = randomUUID();
+    const conProceso = randomUUID();
+    const sinPistas = randomUUID();
+    created.push(reunion, conProceso, sinPistas);
+    const res = await post('/ingest/events', {
+      batch_id: randomUUID(),
+      events: [
+        {
+          event_id: reunion,
+          kind: 'manual',
+          started_at: '2026-11-29T15:00:00Z',
+          ended_at: '2026-11-29T16:00:00Z',
+          note: 'Reunión con BS',
+        },
+        {
+          event_id: conProceso,
+          kind: 'manual',
+          started_at: '2026-11-29T16:00:00Z',
+          ended_at: '2026-11-29T16:30:00Z',
+          note: 'Revisión de BS en papel',
+          process_id: impuestos.id,
+        },
+        {
+          event_id: sinPistas,
+          kind: 'external',
+          external_type: 'meeting',
+          started_at: '2026-11-29T17:00:00Z',
+          ended_at: '2026-11-29T17:30:00Z',
+          note: 'OBSERVACIONES',
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+
+    const stored = await prisma.event.findMany({
+      where: { id: { in: [reunion, conProceso, sinPistas] } },
+      include: { client: true, process: true },
+    });
+    const byId = Object.fromEntries(stored.map((e) => [e.id, e]));
+    expect(byId[reunion]).toMatchObject({
+      classifiedBy: 'ALIAS',
+      client: { name: 'BS Ecológico' },
+      process: { code: 14 },
+    });
+    // El proceso que eligió el usuario se respeta; solo se completa el cliente.
+    expect(byId[conProceso]).toMatchObject({
+      classifiedBy: 'ALIAS',
+      client: { name: 'BS Ecológico' },
+      process: { code: 2 },
+    });
+    expect(byId[sinPistas]).toMatchObject({ classifiedBy: 'NONE', clientId: null });
+  });
 });
