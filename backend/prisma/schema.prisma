@@ -86,6 +86,11 @@ model User {
   // Sube al cerrar sesión en el agente: invalida todos los tokens de la cuenta (web y agente).
   tokenVersion Int      @default(0)
 
+  // Bot de Telegram: chat vinculado y código de un solo uso para vincularlo.
+  telegramChatId        String?   @unique
+  telegramLinkCode      String?   @unique
+  telegramLinkExpiresAt DateTime?
+
   cost               UserCost?
   agentSession       AgentSession?
   webLoginCodes      WebLoginCode[]
