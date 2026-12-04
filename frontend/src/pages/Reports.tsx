@@ -1,5 +1,6 @@
 // Reportes (spec §7): rentabilidad, actividad top, horas, tiempo no registrado y reprocesos.
-// Solo cuentan los bloques confirmados en "Revisión diaria".
+// Solo cuentan los bloques confirmados en "Revisión diaria". Arriba, el resumen del periodo
+// comparado con el anterior y las alertas; debajo de las pestañas, qué mide cada una.
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type {
@@ -8,12 +9,14 @@ import type {
   ProfitabilityRow,
   ReportRange,
   ReworkRow,
+  ReportSummary as Summary,
   TopActivityRow,
   UnregisteredRow,
 } from '../api/types';
 import { getSession } from '../auth/session';
 import { BarList } from '../components/reports/charts';
 import ProfitabilityTab from '../components/reports/ProfitabilityTab';
+import ReportSummary from '../components/reports/ReportSummary';
 import ReworkTab from '../components/reports/ReworkTab';
 import TopActivitiesTab from '../components/reports/TopActivitiesTab';
 import UnregisteredTab from '../components/reports/UnregisteredTab';
@@ -23,6 +26,7 @@ import { Reveal } from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
 import Tabs from '../components/ui/Tabs';
+import { PRESETS, type Preset, presetOf, presetRange } from '../lib/periods';
 import { todayInMexico } from '../lib/time';
 
 const TABS = [
@@ -34,6 +38,18 @@ const TABS = [
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
+
+// Qué mide cada pestaña y cómo leerla, en una línea.
+const HELP: Record<TabId, string> = {
+  profitability:
+    'Cuánto deja cada cliente: ingreso (horas × su tarifa) menos costo (horas × costo de cada contador). Arriba, los que dejan pérdida.',
+  top: 'En qué actividades se va el tiempo y qué contador hace cada una.',
+  hours: 'Horas confirmadas, agrupadas por cliente, por actividad o por contador.',
+  unregistered:
+    'Por contador y día hábil, lo registrado contra la jornada. Más de una hora sin registrar se marca con un aviso.',
+  rework:
+    'Trabajo que se volvió a hacer, por cliente: si lo causó el cliente (por ejemplo, mandó mal la información) o el despacho.',
+};
 
 const GROUPS: { id: HoursGroup; label: string }[] = [
   { id: 'client', label: 'Cliente' },
@@ -49,7 +65,7 @@ type ReportData =
   | { tab: 'rework'; rows: ReworkRow[] };
 
 // Del día 1 del mes en curso a hoy.
-const monthStart = () => `${todayInMexico().slice(0, 8)}01`;
+const monthStart = () => presetRange('month', todayInMexico()).from;
 
 async function fetchReport(tab: TabId, from: string, to: string, groupBy: HoursGroup) {
   const query = { from, to };
@@ -89,6 +105,28 @@ export default function Reports() {
   const [groupBy, setGroupBy] = useState<HoursGroup>('client');
   const [report, setReport] = useState<ReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const preset: Preset | 'custom' = presetOf({ from, to }, todayInMexico()) ?? 'custom';
+
+  function choosePreset(id: Preset | 'custom') {
+    if (id === 'custom') return;
+    const range = presetRange(id, todayInMexico());
+    setFrom(range.from);
+    setTo(range.to);
+  }
+
+  // El resumen solo depende del periodo, no de la pestaña. Si falla, los reportes siguen.
+  useEffect(() => {
+    let current = true;
+    setSummary(null);
+    if (from > to) return;
+    api.GET('/reports/summary', { params: { query: { from, to } } }).then(({ data }) => {
+      if (current && data) setSummary(data);
+    });
+    return () => {
+      current = false;
+    };
+  }, [from, to]);
 
   useEffect(() => {
     let current = true;
@@ -111,6 +149,7 @@ export default function Reports() {
   return (
     <div className="space-y-6">
       <PageHeader title="Reportes" description="Solo cuentan los bloques confirmados">
+        <Segmented label="Periodo" items={PRESETS} value={preset} onChange={choosePreset} />
         <span className="flex items-center gap-2 text-sm">
           <span className="text-ink-3">Del</span>
           <Input
@@ -133,7 +172,10 @@ export default function Reports() {
         </span>
       </PageHeader>
 
+      {summary && <ReportSummary summary={summary} />}
+
       <Tabs items={tabs} value={tab} onChange={setTab} />
+      <p className="text-ink-2 text-sm">{HELP[tab]}</p>
 
       {tab === 'hours' && (
         <div className="flex items-center gap-3 text-sm">

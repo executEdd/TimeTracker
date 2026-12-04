@@ -59,6 +59,10 @@ export type HoursRow = Schemas['HoursRow'];
 export type TopActivityRow = Schemas['TopActivityRow'];
 export type UnregisteredRow = Schemas['UnregisteredRow'];
 export type ReworkRow = Schemas['ReworkRow'];
+/** Tarjetas y alertas de arriba de los reportes (GET /reports/summary). */
+export type ReportSummary = Schemas['ReportSummary'];
+export type PeriodTotals = Schemas['PeriodTotals'];
+export type ReportAlert = Schemas['ReportAlert'];
 
 // IA de la web (decisión 010).
 export type AiSuggestion = Schemas['AiSuggestion'];

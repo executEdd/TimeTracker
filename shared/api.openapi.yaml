@@ -833,6 +833,26 @@ paths:
               schema:
                 $ref: "#/components/schemas/Block"
 
+  /reports/summary:
+    get:
+      summary: Totales del periodo, los del periodo anterior y alertas
+      description: >-
+        Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara
+        con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las
+        alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos y sin dinero (campos en
+        null, sin alertas de pérdida).
+      operationId: reportSummary
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: El resumen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
+
   /reports/profitability:
     get:
       summary: Rentabilidad por cliente (SUPERVISOR o superior)
@@ -1543,6 +1563,78 @@ components:
           type: integer
         duplicates:
           type: integer
+
+    ReportSummary:
+      type: object
+      required: [from, to, previous_from, previous_to, current, previous, alerts]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        previous_from:
+          type: string
+          format: date
+        previous_to:
+          type: string
+          format: date
+        current:
+          $ref: "#/components/schemas/PeriodTotals"
+        previous:
+          $ref: "#/components/schemas/PeriodTotals"
+        alerts:
+          type: array
+          description: De lo más grave a lo menos, máximo 8
+          items:
+            $ref: "#/components/schemas/ReportAlert"
+
+    PeriodTotals:
+      type: object
+      required:
+        [seconds, rework_count, registered_seconds, workday_seconds, revenue, cost, margin]
+      properties:
+        seconds:
+          type: integer
+          description: Horas confirmadas, en segundos
+        rework_count:
+          type: integer
+        registered_seconds:
+          type: [integer, "null"]
+          description: >-
+            Lo registrado en días hábiles ya terminados, sin pasar de la jornada de cada día. null
+            si no hay días terminados o el rango pasa de tres meses.
+        workday_seconds:
+          type: [integer, "null"]
+          description: La jornada de esos mismos días
+        revenue:
+          type: [number, "null"]
+          description: null para OPERATOR
+        cost:
+          type: [number, "null"]
+        margin:
+          type: [number, "null"]
+
+    ReportAlert:
+      type: object
+      required: [kind, severity, message, client_id, user_id]
+      properties:
+        kind:
+          type: string
+          enum: [turned_loss, loss, unregistered, rework_up, hours_up]
+        severity:
+          type: string
+          enum: [high, medium]
+        message:
+          type: string
+          description: El aviso, ya redactado en español
+        client_id:
+          type: [string, "null"]
+          format: uuid
+        user_id:
+          type: [string, "null"]
+          format: uuid
 
     ProfitabilityRow:
       type: object
