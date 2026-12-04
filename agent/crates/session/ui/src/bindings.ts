@@ -19,10 +19,10 @@ export const commands = {
 	openPanel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_panel", undefined, options),
 	/**  El usuario con la sesión iniciada, o `null` si hay que pedir correo y contraseña. */
 	sessionUser: (options?: InvokeOptions) => __TAURI_INVOKE<SessionUser | null>("session_user", undefined, options),
-	/**  Inicia sesión (`POST /auth/login`) y guarda el token cifrado. */
+	/**  Inicia sesión (`POST /auth/agent/login`, que aparta la cuenta) y guarda el token cifrado. */
 	login: (email: string, password: string, options?: InvokeOptions) => __TAURI_INVOKE<SessionUser>("login", { email, password }, options),
-	/**  Cierra la sesión y borra el token guardado. */
-	logout: (options?: InvokeOptions) => __TAURI_INVOKE<void>("logout", undefined, options),
+	/**  Cierra la sesión (libera la cuenta y cierra la web) y borra el token guardado. */
+	logout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", undefined, options),
 	/**  Clientes y procesos activos para los selectores. */
 	catalog: (options?: InvokeOptions) => __TAURI_INVOKE<Catalog>("catalog", undefined, options),
 	/**  El tiempo inactivo que falta responder, si hay. */
@@ -44,13 +44,9 @@ export const commands = {
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
-	/**  "Ver mi día": abre la revisión diaria de la web en el navegador. */
+	/**  "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente. */
 	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
-	/**
-	 *  Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
-	 *  envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
-	 *  que no alcance queda en la cola y se envía al volver a abrirlo.
-	 */
+	/**  Cierra el agente por completo (botón Cerrar del panel) y su sesión: ver `crate::shutdown`. */
 	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 };
 

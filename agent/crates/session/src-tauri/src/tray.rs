@@ -92,8 +92,21 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let paused = !app.state::<PauseState>().get();
                 set_paused(app, paused);
             }
-            "logout" => crate::auth::logout(app),
-            "quit" => app.exit(0),
+            "logout" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    // Sin conexión la sesión sigue: se abre el panel, que muestra que no hay red.
+                    if let Err(e) = crate::auth::logout(&app).await {
+                        tracing::warn!("{e}");
+                        show_panel(&app, None);
+                    }
+                });
+            }
+            // Igual que "Cerrar TimeTracker" del panel: envía lo pendiente y cierra la sesión.
+            "quit" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { crate::shutdown(&app).await });
+            }
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
