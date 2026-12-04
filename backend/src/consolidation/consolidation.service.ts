@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { localDayRange, localToday } from '../common/local-day';
 import { PrismaService } from '../common/prisma.service';
 import { groupEvents } from './group';
+import { matchBlocks } from './reuse';
 import { untouchedAutoBlocks } from './untouched';
 
 @Injectable()
@@ -26,28 +27,39 @@ export class ConsolidationService {
     const date = new Date(`${day}T00:00:00Z`);
 
     await this.prisma.$transaction(async (tx) => {
-      // Los automáticos pendientes que nadie tocó se rehacen desde cero. Un reproceso o una nota
-      // no cambian el origen (no son tiempo ajustado), pero se perderían al rehacer el bloque.
-      await tx.block.deleteMany({ where: untouchedAutoBlocks(userId, date) });
+      // Los automáticos pendientes que nadie tocó se rehacen. Un reproceso o una nota no cambian
+      // el origen (no son tiempo ajustado), pero se perderían al rehacer el bloque.
+      const existing = await tx.block.findMany({
+        where: untouchedAutoBlocks(userId, date),
+        select: { id: true, clientId: true, processId: true },
+      });
+      // Sus eventos se sueltan para agruparlos de nuevo junto con los recién llegados.
+      if (existing.length > 0) {
+        await tx.event.updateMany({
+          where: { blockId: { in: existing.map((b) => b.id) } },
+          data: { blockId: null },
+        });
+      }
 
-      // Eventos del día que no pertenecen a un bloque que se conserva (al borrar un bloque, su
-      // blockId queda en null).
+      // Eventos del día que no pertenecen a un bloque que se conserva.
       const events = await tx.event.findMany({
         where: { userId, blockId: null, startedAt: { gte: start, lt: end } },
       });
 
-      for (const group of groupEvents(events)) {
-        if (group.seconds === 0) continue;
-        const block = await tx.block.create({
-          data: {
-            userId,
-            date,
-            clientId: group.clientId,
-            processId: group.processId,
-            measuredSeconds: group.seconds,
-            tools: group.tools,
-          },
-        });
+      // Cada grupo se queda con el bloque de su mismo cliente y proceso (el id no cambia); los
+      // bloques que se quedan sin grupo se borran.
+      const groups = groupEvents(events).filter((g) => g.seconds > 0);
+      const { matched, stale } = matchBlocks(existing, groups);
+      if (stale.length > 0) await tx.block.deleteMany({ where: { id: { in: stale } } });
+
+      for (const { group, blockId } of matched) {
+        const data = { measuredSeconds: group.seconds, tools: group.tools };
+        const block = blockId
+          ? await tx.block.update({ where: { id: blockId }, data, select: { id: true } })
+          : await tx.block.create({
+              data: { userId, date, clientId: group.clientId, processId: group.processId, ...data },
+              select: { id: true },
+            });
         await tx.event.updateMany({
           where: { id: { in: group.eventIds } },
           data: { blockId: block.id },

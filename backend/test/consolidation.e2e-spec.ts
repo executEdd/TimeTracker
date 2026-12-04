@@ -138,4 +138,15 @@ describe('consolidación al recibir eventos', () => {
     const after = await blocks();
     expect(after.map((b) => b.id)).toEqual(before.map((b) => b.id));
   });
+
+  it('un lote nuevo suma al bloque existente sin cambiarle el id', async () => {
+    await send([excel('15:00', '15:30', 'Prenomina_BS.xlsx - Excel')]);
+    const [first] = await blocks();
+
+    await send([excel('16:00', '16:20', 'Nomina quincenal BS.xlsx - Excel')]);
+    const result = await blocks();
+    expect(result.map((b) => [b.id, b.measuredSeconds / 60])).toEqual([[first.id, 50]]);
+    const events = await prisma.event.count({ where: { blockId: first.id } });
+    expect(events).toBe(2);
+  });
 });
