@@ -502,6 +502,14 @@ export const mockMiddleware: Middleware = {
           ? json({ access_token: session.token, user: session.user })
           : json({ message: 'Correo o contraseña incorrectos' }, 401);
       }
+      case 'POST /auth/web-code/exchange': {
+        // En la simulación, /acceso#code=demo entra como Contador 1.
+        const { code } = (await request.json()) as { code: string };
+        const session = code === 'demo' ? mockLogin('contador1') : null;
+        return session
+          ? json({ access_token: session.token, user: session.user })
+          : json({ message: 'El enlace venció; ábrelo otra vez desde la bandeja' }, 401);
+      }
       case 'GET /me':
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
       case 'GET /blocks':
