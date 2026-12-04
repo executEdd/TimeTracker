@@ -2,7 +2,8 @@
 // confirma. Nada llega a los reportes sin confirmarse.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Block, BlockPatch, Client, Process } from '../api/types';
+import type { Block, BlockPatch, Client, Process, UserRef } from '../api/types';
+import { canSee, getSession } from '../auth/session';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
@@ -11,10 +12,11 @@ import ManualActivityDialog from '../components/review/ManualActivityDialog';
 import SelectionBar from '../components/review/SelectionBar';
 import SplitDialog from '../components/review/SplitDialog';
 import Alert from '../components/ui/Alert';
+import { Select } from '../components/ui/controls';
 import EmptyState, { Reveal } from '../components/ui/EmptyState';
 import Segmented from '../components/ui/Segmented';
 import useConfirm from '../components/ui/useConfirm';
-import { daySummary } from '../lib/blocks';
+import { daySummary, unclassifiedWarning } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
 import { todayInMexico } from '../lib/time';
 
@@ -26,6 +28,14 @@ const DEFAULT_WORKDAY_SECONDS = 8 * 3600;
 const REFRESH_MS = 60_000;
 
 export default function DailyReview() {
+  // La bandeja es la del usuario que entró. Supervisión y administración pueden elegir ver el día
+  // de otro, solo para leerlo: cada quien revisa y confirma lo suyo (el backend responde 403).
+  // Siempre se manda `user_id`: sin él, el backend daría los bloques de todos mezclados.
+  const me = getSession()?.user;
+  const canViewOthers = canSee(['SUPERVISOR', 'ADMIN', 'SUPERUSER'], me ?? null);
+  const [users, setUsers] = useState<UserRef[]>([]);
+  const [userId, setUserId] = useState(me?.id);
+  const readOnly = userId !== me?.id;
   const [date, setDate] = useState(todayInMexico);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -44,15 +54,18 @@ export default function DailyReview() {
     api.GET('/settings').then(({ data }) => {
       if (data?.workday_hours) setWorkdaySeconds(Math.round(data.workday_hours * 3600));
     });
-  }, []);
+    if (canViewOthers) api.GET('/blocks/users').then(({ data }) => setUsers(data ?? []));
+  }, [canViewOthers]);
 
   const load = useCallback(async () => {
     setSelected(new Set());
-    const { data, error } = await api.GET('/blocks', { params: { query: { date } } });
+    const { data, error } = await api.GET('/blocks', {
+      params: { query: { date, user_id: userId } },
+    });
     if (error) setError('No se pudieron cargar los bloques del día');
     // Los descartados no se muestran ni cuentan.
     setBlocks((data ?? []).filter((b) => b.status !== 'DISCARDED'));
-  }, [date]);
+  }, [date, userId]);
 
   useEffect(() => {
     setBlocks(null);
@@ -65,14 +78,14 @@ export default function DailyReview() {
   dialogOpen.current = dialog !== null;
   const refresh = useCallback(async () => {
     if (dialogOpen.current || document.visibilityState !== 'visible') return;
-    const { data } = await api.GET('/blocks', { params: { query: { date } } });
+    const { data } = await api.GET('/blocks', { params: { query: { date, user_id: userId } } });
     if (!data) return;
     const visible = data.filter((b) => b.status !== 'DISCARDED');
     setBlocks(visible);
     setSelected(
       (current) => new Set([...current].filter((id) => visible.some((b) => b.id === id))),
     );
-  }, [date]);
+  }, [date, userId]);
 
   useEffect(() => {
     const timer = setInterval(refresh, REFRESH_MS);
@@ -109,13 +122,26 @@ export default function DailyReview() {
   const pending = (blocks ?? []).filter((b) => b.status === 'PENDING');
   const toSplit = ids.length === 1 ? blocks?.find((b) => b.id === ids[0]) : undefined;
 
-  const confirmSelected = () => run(() => api.POST('/blocks/confirm', { body: { ids } }));
+  // Confirmar bloques "Sin clasificar" se permite, pero antes se avisa.
+  async function confirmSelected() {
+    const warning = unclassifiedWarning(pending.filter((b) => selected.has(b.id)));
+    if (warning) {
+      const ok = await confirm({
+        title: 'Confirmar',
+        message: warning,
+        action: 'Confirmar de todos modos',
+      });
+      if (!ok) return;
+    }
+    run(() => api.POST('/blocks/confirm', { body: { ids } }));
+  }
 
   async function confirmDay() {
+    const warning = unclassifiedWarning(pending);
     const ok = await confirm({
       title: 'Confirmar el día',
-      message: 'Se confirman todos los bloques pendientes del día y ya no se podrán editar.',
-      action: 'Confirmar todo el día',
+      message: `Se confirman todos los bloques pendientes del día y ya no se podrán editar.${warning ? ` ${warning}` : ''}`,
+      action: warning ? 'Confirmar de todos modos' : 'Confirmar todo el día',
     });
     if (ok && (await run(() => api.POST('/blocks/confirm', { body: { date } }))))
       setDayConfirmed(true);
@@ -165,39 +191,62 @@ export default function DailyReview() {
         workdaySeconds={workdaySeconds}
         unclassified={summary.unclassified}
         actions={
-          blocks &&
-          blocks.length > 0 && (
-            <Segmented
-              label="Vista de la línea de la jornada"
-              items={TIMELINE_MODES}
-              value={timelineMode}
-              onChange={setTimelineMode}
-            />
-          )
+          <div className="flex items-center gap-3">
+            {users.length > 1 && (
+              <Select
+                aria-label="De quién es el día"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                className="h-8"
+              >
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.id === me?.id ? `${u.name} (yo)` : u.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {blocks && blocks.length > 0 && (
+              <Segmented
+                label="Vista de la línea de la jornada"
+                items={TIMELINE_MODES}
+                value={timelineMode}
+                onChange={setTimelineMode}
+              />
+            )}
+          </div>
         }
       />
 
       {blocks && blocks.length > 0 && (
         <DayTimeline
           date={date}
+          userId={userId}
           blocks={blocks}
           workdaySeconds={workdaySeconds}
           mode={timelineMode}
         />
       )}
 
-      <SelectionBar
-        count={ids.length}
-        canMerge={ids.length >= 2}
-        canSplit={Boolean(toSplit)}
-        canConfirmDay={pending.length > 0}
-        onConfirm={confirmSelected}
-        onMerge={merge}
-        onSplit={() => setDialog('split')}
-        onDiscard={discard}
-        onManual={() => setDialog('manual')}
-        onConfirmDay={confirmDay}
-      />
+      {readOnly ? (
+        <p className="flex min-h-14 items-center rounded-xl border border-line bg-surface px-4 py-2 text-ink-2 text-sm">
+          Estás viendo el día de {users.find((u) => u.id === userId)?.name ?? 'otro usuario'}. Solo
+          lectura: cada quien revisa y confirma su propio día.
+        </p>
+      ) : (
+        <SelectionBar
+          count={ids.length}
+          canMerge={ids.length >= 2}
+          canSplit={Boolean(toSplit)}
+          canConfirmDay={pending.length > 0}
+          onConfirm={confirmSelected}
+          onMerge={merge}
+          onSplit={() => setDialog('split')}
+          onDiscard={discard}
+          onManual={() => setDialog('manual')}
+          onConfirmDay={confirmDay}
+        />
+      )}
 
       {error && <Alert>{error}</Alert>}
 
@@ -213,6 +262,7 @@ export default function DailyReview() {
               blocks={blocks}
               clients={clients}
               processes={processes}
+              readOnly={readOnly}
               selected={selected}
               onToggle={toggle}
               onToggleAll={toggleAll}

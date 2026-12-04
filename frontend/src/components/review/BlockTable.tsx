@@ -33,6 +33,8 @@ interface Props {
   blocks: Block[];
   clients: Client[];
   processes: Process[];
+  /** El día de otro usuario: se ve, pero no se selecciona ni se edita. */
+  readOnly?: boolean;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onToggleAll: () => void;
@@ -46,7 +48,7 @@ const ORIGIN_LABELS: Record<Block['origin'], string> = {
 };
 
 export default function BlockTable(props: Props) {
-  const { blocks, selected, onToggleAll } = props;
+  const { blocks, readOnly, selected, onToggleAll } = props;
   const editable = blocks.filter((b) => b.status === 'PENDING');
   const allSelected = editable.length > 0 && editable.every((b) => selected.has(b.id));
 
@@ -55,7 +57,13 @@ export default function BlockTable(props: Props) {
       <thead>
         <tr>
           <th className="w-10">
-            <Checkbox aria-label="Seleccionar todos" checked={allSelected} onChange={onToggleAll} />
+            {!readOnly && (
+              <Checkbox
+                aria-label="Seleccionar todos"
+                checked={allSelected}
+                onChange={onToggleAll}
+              />
+            )}
           </th>
           <th>Cliente</th>
           <th>Actividad</th>
@@ -78,6 +86,7 @@ function BlockRow({
   block,
   clients,
   processes,
+  readOnly,
   selected,
   onToggle,
   onPatch,
@@ -91,7 +100,8 @@ function BlockRow({
   const [suggesting, setSuggesting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const locked = block.status !== 'PENDING';
+  const confirmed = block.status !== 'PENDING';
+  const locked = confirmed || Boolean(readOnly);
   const isSelected = selected.has(block.id);
   const seconds = effectiveSeconds(block);
 
@@ -127,14 +137,14 @@ function BlockRow({
         data-locked={locked || undefined}
         className={cx(
           'align-middle',
-          locked && 'text-ink-3 [&_select]:opacity-60',
+          confirmed && 'text-ink-3 [&_select]:opacity-60',
           isSelected && 'bg-raised/70 shadow-[inset_2px_0_0_var(--color-accent)]',
         )}
       >
         <td>
-          {locked ? (
+          {confirmed ? (
             <Lock size={14} strokeWidth={1.75} aria-label="Confirmado" className="text-ink-3" />
-          ) : (
+          ) : readOnly ? null : (
             <Checkbox
               aria-label="Seleccionar bloque"
               checked={isSelected}
