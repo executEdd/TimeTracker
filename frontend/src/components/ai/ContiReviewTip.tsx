@@ -28,7 +28,7 @@ export default function ContiReviewTip({
           Puedo sugerirte el cliente y la actividad de cada uno con lo que se ve en sus títulos.
         </span>
       </p>
-      <Button size="sm" variant="primary" icon={Sparkles} onClick={onSuggestAll}>
+      <Button size="sm" variant="ai" icon={Sparkles} onClick={onSuggestAll}>
         Sugerir con Conti
       </Button>
     </m.div>

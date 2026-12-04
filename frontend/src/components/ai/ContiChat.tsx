@@ -304,8 +304,8 @@ export default function ContiChat() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           className={cx(
-            'grid size-16 place-items-center rounded-full border bg-surface shadow-black/50 shadow-xl transition-colors',
-            open ? 'border-line-strong' : 'border-accent/40 hover:border-accent/70',
+            'grid size-16 place-items-center rounded-full bg-surface transition-colors',
+            open ? 'border border-line-strong' : 'ai-glow',
           )}
         >
           {open ? (

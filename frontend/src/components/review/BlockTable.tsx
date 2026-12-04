@@ -178,10 +178,8 @@ function BlockRow({
                 }
                 disabled={suggesting}
                 onClick={suggest}
-                className={cx(
-                  'bg-accent/10 text-accent hover:bg-accent/20 hover:text-accent',
-                  suggesting && 'animate-pulse',
-                )}
+                ai
+                className={suggesting ? 'animate-pulse' : undefined}
               />
             )}
           </div>

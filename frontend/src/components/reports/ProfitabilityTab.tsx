@@ -58,9 +58,9 @@ export default function ProfitabilityTab({
         <div className="flex justify-end">
           <Button
             size="sm"
+            variant="ai"
             icon={Sparkles}
             onClick={() => setTarget({ label: 'todo el periodo' })}
-            className="border-accent/30 text-accent"
           >
             Explicar el periodo con Conti
           </Button>
@@ -124,7 +124,7 @@ export default function ProfitabilityTab({
                       icon={Sparkles}
                       label={`Explicar ${r.client_name} con Conti`}
                       onClick={() => setTarget({ clientId: r.client_id, label: r.client_name })}
-                      className="bg-accent/10 text-accent hover:bg-accent/20 hover:text-accent"
+                      ai
                     />
                   </td>
                 )}
