@@ -504,6 +504,11 @@ export const mockMiddleware: Middleware = {
       }
       case 'GET /me':
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
+      case 'POST /me/telegram-link':
+        return json(
+          { code: 'K7MQ2X', expires_at: new Date(Date.now() + 10 * 60_000).toISOString() },
+          201,
+        );
       case 'GET /blocks':
         return json(blocksOf(query.get('date') ?? todayInMexico()));
       case 'GET /blocks/timeline':

@@ -8,6 +8,7 @@ import { pages } from '../../pages';
 import Aura from '../aura/Aura';
 import { cx } from '../ui/cx';
 import IconButton from '../ui/IconButton';
+import TelegramLink from './TelegramLink';
 
 export const SIDEBAR_WIDTH = 'w-58';
 
@@ -83,6 +84,7 @@ export default function Sidebar() {
             {user ? ROLE_LABELS[user.role] : ''}
           </span>
         </span>
+        <TelegramLink />
         <IconButton icon={LogOut} label="Salir" onClick={logout} />
       </div>
     </aside>
