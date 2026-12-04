@@ -13,3 +13,12 @@ export function daySummary(blocks: Block[]): { totalSeconds: number; unclassifie
     unclassified: active.filter((b) => b.client_id === null).length,
   };
 }
+
+// Color de un bloque en la línea de la jornada: el de su proceso, o ámbar (--color-warn) si no
+// tiene cliente.
+export const colorOf = (block: Block) =>
+  block.client_id === null ? 'var(--color-warn)' : block.process_color;
+
+// Igual que la tabla: sin cliente es "Sin clasificar" y sin proceso, "Sin actividad".
+export const nameOf = (block: Block) =>
+  `${block.client_name ?? 'Sin clasificar'} · ${block.process_id === null ? 'Sin actividad' : block.process_name}`;

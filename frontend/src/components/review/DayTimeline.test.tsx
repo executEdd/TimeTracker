@@ -71,6 +71,8 @@ describe('línea de la jornada', () => {
           }),
         ]}
         workdaySeconds={8 * HOUR}
+        date="2026-12-03"
+        mode="activity"
       />,
     );
     expect(html).toContain('Planeta · Nómina');

@@ -6,12 +6,13 @@ import type { Block, BlockPatch, Client, Process } from '../api/types';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
-import DayTimeline from '../components/review/DayTimeline';
+import DayTimeline, { TIMELINE_MODES, type TimelineMode } from '../components/review/DayTimeline';
 import ManualActivityDialog from '../components/review/ManualActivityDialog';
 import SelectionBar from '../components/review/SelectionBar';
 import SplitDialog from '../components/review/SplitDialog';
 import Alert from '../components/ui/Alert';
 import EmptyState, { Reveal } from '../components/ui/EmptyState';
+import Segmented from '../components/ui/Segmented';
 import useConfirm from '../components/ui/useConfirm';
 import { daySummary } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
@@ -34,6 +35,7 @@ export default function DailyReview() {
   const [dialog, setDialog] = useState<'split' | 'manual' | null>(null);
   const [dayConfirmed, setDayConfirmed] = useState(false);
   const [workdaySeconds, setWorkdaySeconds] = useState(DEFAULT_WORKDAY_SECONDS);
+  const [timelineMode, setTimelineMode] = useState<TimelineMode>('activity');
   const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
@@ -162,10 +164,26 @@ export default function DailyReview() {
         totalSeconds={summary.totalSeconds}
         workdaySeconds={workdaySeconds}
         unclassified={summary.unclassified}
+        actions={
+          blocks &&
+          blocks.length > 0 && (
+            <Segmented
+              label="Vista de la línea de la jornada"
+              items={TIMELINE_MODES}
+              value={timelineMode}
+              onChange={setTimelineMode}
+            />
+          )
+        }
       />
 
       {blocks && blocks.length > 0 && (
-        <DayTimeline blocks={blocks} workdaySeconds={workdaySeconds} />
+        <DayTimeline
+          date={date}
+          blocks={blocks}
+          workdaySeconds={workdaySeconds}
+          mode={timelineMode}
+        />
       )}
 
       <SelectionBar

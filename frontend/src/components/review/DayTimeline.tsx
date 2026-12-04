@@ -1,13 +1,16 @@
-// Línea de la jornada en la revisión diaria: una barra con un tramo por bloque, del ancho de su
-// tiempo y del color de su proceso, contra la jornada de Ajustes. Debajo, cada tramo lleva su
-// tiempo, su porcentaje de la jornada y "Cliente · Proceso", en dos filas alternadas para que no
-// se encimen. Los bloques no traen hora, así que el orden es de mayor a menor tiempo.
-import { m } from 'motion/react';
+// Línea de la jornada en la revisión diaria, con dos vistas que se eligen en el encabezado y se
+// cruzan con un fundido:
+// - Por actividad: un tramo por bloque, del ancho de su tiempo y del color de su proceso, contra
+//   la jornada de Ajustes. Debajo, cada tramo lleva su tiempo, su porcentaje de la jornada y
+//   "Cliente · Proceso", en dos filas alternadas para que no se encimen. De mayor a menor tiempo.
+// - Por hora: los tramos en el reloj del día (HourTimeline).
+import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import type { Block } from '../../api/types';
-import { effectiveSeconds } from '../../lib/blocks';
+import { colorOf, effectiveSeconds, nameOf } from '../../lib/blocks';
 import { formatHM } from '../../lib/time';
 import { ease } from '../ui/motion';
+import HourTimeline from './HourTimeline';
 
 // Para llevar etiqueta, un tramo necesita medir al menos MIN_SEGMENT (en % de la barra) y su
 // etiqueta tener MIN_LABEL de espacio; los demás solo la muestran al pasar el mouse.
@@ -15,8 +18,6 @@ const MIN_SEGMENT = 2;
 const MIN_LABEL = 7;
 // Espacio de la fila de abajo que se reserva a la derecha para "Jornada".
 const END_LABEL = 12;
-// Color de lo sin clasificar (--color-warn).
-const WARN = 'var(--color-warn)';
 
 export interface Segment {
   block: Block;
@@ -75,18 +76,48 @@ export function layoutTimeline(blocks: Block[], workdaySeconds: number) {
   };
 }
 
-const colorOf = (block: Block) => (block.client_id === null ? WARN : block.process_color);
-// Igual que la tabla: sin cliente es "Sin clasificar" y sin proceso, "Sin actividad".
-const nameOf = (block: Block) =>
-  `${block.client_name ?? 'Sin clasificar'} · ${block.process_id === null ? 'Sin actividad' : block.process_name}`;
+export type TimelineMode = 'activity' | 'hour';
+export const TIMELINE_MODES = [
+  { id: 'activity', label: 'Por actividad' },
+  { id: 'hour', label: 'Por hora' },
+] as const;
 
 export default function DayTimeline({
+  date,
   blocks,
   workdaySeconds,
+  mode,
 }: {
+  date: string;
   blocks: Block[];
   workdaySeconds: number;
+  mode: TimelineMode;
 }) {
+  // Las dos vistas ocupan la misma celda y miden lo mismo: al cambiar, una sale y la otra entra
+  // sin mover la página.
+  return (
+    <section aria-label="Línea de la jornada" className="grid">
+      <AnimatePresence initial={false}>
+        <m.div
+          key={mode}
+          className="[grid-area:1/1]"
+          initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
+          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
+          transition={{ duration: 0.35, ease }}
+        >
+          {mode === 'activity' ? (
+            <ActivityView blocks={blocks} workdaySeconds={workdaySeconds} />
+          ) : (
+            <HourTimeline date={date} blocks={blocks} />
+          )}
+        </m.div>
+      </AnimatePresence>
+    </section>
+  );
+}
+
+function ActivityView({ blocks, workdaySeconds }: { blocks: Block[]; workdaySeconds: number }) {
   const { segments, totalSeconds, workdayAt, remainingSeconds } = layoutTimeline(
     blocks,
     workdaySeconds,
@@ -96,7 +127,7 @@ export default function DayTimeline({
   const dim = (id: string) => (hovered && hovered !== id ? 0.35 : 1);
 
   return (
-    <section aria-label="Línea de la jornada" className="space-y-3">
+    <div className="space-y-3">
       {/* Barra: los tramos se revelan de izquierda a derecha y se deslizan al actualizarse. */}
       <div className="relative h-9 overflow-hidden rounded-full bg-raised">
         <m.div
@@ -191,6 +222,6 @@ export default function DayTimeline({
           </p>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 // lleva frente a la jornada, en grande. Lo sin clasificar, en ámbar. El detalle por bloque va en
 // la línea de la jornada (DayTimeline), debajo.
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { formatHM } from '../../lib/time';
 import { Input } from '../ui/controls';
 import IconButton from '../ui/IconButton';
@@ -12,6 +13,8 @@ interface Props {
   totalSeconds: number;
   workdaySeconds: number;
   unclassified: number;
+  /** Junto a la fecha: el selector de la vista de la línea de la jornada. */
+  actions?: ReactNode;
 }
 
 // Suma días a una fecha YYYY-MM-DD sin pasar por la zona horaria del navegador.
@@ -27,6 +30,7 @@ export default function DayHeader({
   totalSeconds,
   workdaySeconds,
   unclassified,
+  actions,
 }: Props) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-6">
@@ -50,6 +54,7 @@ export default function DayHeader({
             label="Día siguiente"
             onClick={() => onDateChange(shift(date, 1))}
           />
+          {actions && <div className="ml-3">{actions}</div>}
         </div>
       </div>
 
