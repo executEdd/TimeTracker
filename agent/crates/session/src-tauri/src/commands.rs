@@ -2,6 +2,8 @@
 //! `ui/src/bindings.ts`, que va en el repo: se regenera con `pnpm dev:agent` o `cargo test`,
 //! y la CI falla si quedó desactualizado.
 
+use std::time::Duration;
+
 use tauri::{AppHandle, State};
 
 use crate::activity::{ActivityNow, CurrentActivity};
@@ -11,8 +13,11 @@ use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, External
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
 use crate::manual::{self, ManualActivity};
 use crate::panel::{self, Detected, TodaySummary};
-use crate::sync::SyncChanged;
+use crate::sync::{self, SyncChanged};
 use crate::tray::{self, PauseChanged, PauseState};
+
+/// Cuánto espera el botón Cerrar a que llegue lo pendiente al backend.
+const QUIT_SEND_LIMIT: Duration = Duration::from_secs(3);
 
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
@@ -33,7 +38,8 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             classify_now,
             today_summary,
             save_manual,
-            open_day
+            open_day,
+            quit
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
@@ -58,6 +64,17 @@ fn current_activity(state: State<'_, CurrentActivity>) -> Option<ActivityNow> {
 #[specta::specta]
 fn open_panel(app: AppHandle) {
     tray::show_panel(&app, None);
+}
+
+/// Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
+/// envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
+/// que no alcance queda en la cola y se envía al volver a abrirlo.
+#[tauri::command]
+#[specta::specta]
+async fn quit(app: AppHandle) {
+    crate::save_open_work(&app);
+    sync::flush(&app, QUIT_SEND_LIMIT).await;
+    app.exit(0);
 }
 
 /// Si la captura está en pausa.

@@ -46,6 +46,12 @@ export const commands = {
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
 	/**  "Ver mi día": abre la revisión diaria de la web en el navegador. */
 	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
+	/**
+	 *  Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
+	 *  envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
+	 *  que no alcance queda en la cola y se envía al volver a abrirlo.
+	 */
+	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 };
 
 /** Events */
