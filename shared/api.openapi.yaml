@@ -182,6 +182,108 @@ paths:
         "401":
           description: Correo o contraseña incorrectos
 
+  /auth/agent/login:
+    post:
+      summary: Login del agente; aparta la cuenta para su instalación (una cuenta, un agente)
+      description: >-
+        Revisa la contraseña y luego el apartado. Si la cuenta la tiene otra instalación del
+        agente, responde 409 con dónde está abierta. La misma instalación siempre puede volver a
+        entrar. El apartado no vence por tiempo: solo lo libera POST /auth/agent/logout.
+      operationId: agentLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentLoginInput"
+      responses:
+        "200":
+          description: Token JWT (12 h) del agente y el usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, user]
+                properties:
+                  access_token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/SessionUser"
+        "401":
+          description: Correo o contraseña incorrectos
+        "409":
+          description: La cuenta está abierta en el agente de otra sesión
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSessionConflict"
+
+  /auth/agent/logout:
+    post:
+      summary: Cierra la sesión del agente y todas las de la web de esa cuenta
+      description: >-
+        Libera la cuenta si la tiene apartada esta instalación y sube la versión de los tokens:
+        desde ese momento cualquier token anterior de la cuenta (web o agente) responde 401.
+      operationId: agentLogout
+      responses:
+        "204":
+          description: Sesión cerrada (o la cuenta ya no era de esta instalación)
+        "401":
+          description: Sin token válido
+        "403":
+          description: El token no es de un agente
+
+  /auth/agent/web-code:
+    post:
+      summary: Código de un solo uso para abrir la web con la sesión del agente ("Ver mi día")
+      description: Vence a los 60 s. Solo con el token de la instalación que tiene la cuenta.
+      operationId: agentWebCode
+      responses:
+        "200":
+          description: El código
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code]
+                properties:
+                  code:
+                    type: string
+        "401":
+          description: Sin token válido, o no es del agente que tiene la cuenta
+
+  /auth/web-code/exchange:
+    post:
+      summary: Cambia el código de "Ver mi día" por una sesión de la web
+      operationId: exchangeWebCode
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+      responses:
+        "200":
+          description: Token JWT (12 h) y el usuario, como POST /auth/login
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, user]
+                properties:
+                  access_token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/SessionUser"
+        "401":
+          description: El código ya se usó o venció
+
   /me:
     get:
       summary: Usuario del token
@@ -1015,6 +1117,44 @@ components:
           format: uuid
         name:
           type: string
+
+    AgentLoginInput:
+      type: object
+      required: [email, password, agent_id, machine, windows_user]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        agent_id:
+          type: string
+          format: uuid
+          description: Instalación del agente (%LOCALAPPDATA%\TimeTracker\agent_id), una por perfil de Windows
+        machine:
+          type: string
+          description: Nombre del equipo (COMPUTERNAME)
+        windows_user:
+          type: string
+          description: Usuario de Windows (USERNAME)
+
+    AgentSessionConflict:
+      type: object
+      required: [message, held_by]
+      properties:
+        message:
+          type: string
+        held_by:
+          type: object
+          required: [machine, windows_user, since]
+          properties:
+            machine:
+              type: string
+            windows_user:
+              type: string
+            since:
+              type: string
+              format: date-time
 
     UserRow:
       allOf:

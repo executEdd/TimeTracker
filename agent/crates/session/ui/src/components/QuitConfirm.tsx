@@ -1,5 +1,6 @@
 // Confirmación de "Cerrar TimeTracker" dentro del panel: al cerrar, el agente deja de registrar
-// hasta que se vuelva a abrir (o hasta el siguiente inicio de sesión de Windows).
+// hasta que se vuelva a abrir y cierra la sesión (la de la web también), así la cuenta queda libre
+// para otra sesión de Windows.
 import { m } from 'motion/react';
 import { useState } from 'react';
 
@@ -19,8 +20,8 @@ export default function QuitConfirm({
       <div className="rounded-xl border border-white/6 bg-raised px-4 py-3 text-center">
         <p className="font-medium">¿Cerrar TimeTracker?</p>
         <p className="mt-1 text-ink-3 text-xs">
-          Dejaré de registrar tu tiempo hasta que vuelvas a abrirme. Lo que llevas hoy ya está
-          guardado.
+          Dejaré de registrar tu tiempo y cerraré tu sesión, aquí y en la web. Lo que llevas hoy ya
+          está guardado.
         </p>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">

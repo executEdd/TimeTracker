@@ -121,6 +121,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/agent/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login del agente; aparta la cuenta para su instalación (una cuenta, un agente)
+         * @description Revisa la contraseña y luego el apartado. Si la cuenta la tiene otra instalación del agente, responde 409 con dónde está abierta. La misma instalación siempre puede volver a entrar. El apartado no vence por tiempo: solo lo libera POST /auth/agent/logout.
+         */
+        post: operations["agentLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/agent/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cierra la sesión del agente y todas las de la web de esa cuenta
+         * @description Libera la cuenta si la tiene apartada esta instalación y sube la versión de los tokens: desde ese momento cualquier token anterior de la cuenta (web o agente) responde 401.
+         */
+        post: operations["agentLogout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/agent/web-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Código de un solo uso para abrir la web con la sesión del agente ("Ver mi día")
+         * @description Vence a los 60 s. Solo con el token de la instalación que tiene la cuenta.
+         */
+        post: operations["agentWebCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/web-code/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cambia el código de "Ver mi día" por una sesión de la web */
+        post: operations["exchangeWebCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -647,6 +724,29 @@ export interface components {
             id: string;
             name: string;
         };
+        AgentLoginInput: {
+            /** Format: email */
+            email: string;
+            password: string;
+            /**
+             * Format: uuid
+             * @description Instalación del agente (%LOCALAPPDATA%\TimeTracker\agent_id), una por perfil de Windows
+             */
+            agent_id: string;
+            /** @description Nombre del equipo (COMPUTERNAME) */
+            machine: string;
+            /** @description Usuario de Windows (USERNAME) */
+            windows_user: string;
+        };
+        AgentSessionConflict: {
+            message: string;
+            held_by: {
+                machine: string;
+                windows_user: string;
+                /** Format: date-time */
+                since: string;
+            };
+        };
         UserRow: components["schemas"]["SessionUser"] & {
             active: boolean;
             /** @description Costo por hora en MXN; null si no se ha capturado */
@@ -1155,6 +1255,146 @@ export interface operations {
                 };
             };
             /** @description Correo o contraseña incorrectos */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentLoginInput"];
+            };
+        };
+        responses: {
+            /** @description Token JWT (12 h) del agente y el usuario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        access_token: string;
+                        user: components["schemas"]["SessionUser"];
+                    };
+                };
+            };
+            /** @description Correo o contraseña incorrectos */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La cuenta está abierta en el agente de otra sesión */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSessionConflict"];
+                };
+            };
+        };
+    };
+    agentLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sesión cerrada (o la cuenta ya no era de esta instalación) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El token no es de un agente */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentWebCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El código */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                    };
+                };
+            };
+            /** @description Sin token válido, o no es del agente que tiene la cuenta */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    exchangeWebCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Token JWT (12 h) y el usuario, como POST /auth/login */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        access_token: string;
+                        user: components["schemas"]["SessionUser"];
+                    };
+                };
+            };
+            /** @description El código ya se usó o venció */
             401: {
                 headers: {
                     [name: string]: unknown;
