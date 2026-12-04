@@ -39,7 +39,7 @@ export default function BlockNote({
       params: { path: { id: block.id } },
     });
     setWriting(false);
-    if (error || !data) return setError(messageOf(error, 'La IA no pudo escribir la nota'));
+    if (error || !data) return setError(messageOf(error, 'Conti no pudo escribir la nota'));
     setDraft(data.description);
   }
 
@@ -54,20 +54,15 @@ export default function BlockNote({
           value={draft}
           maxLength={500}
           rows={2}
+          className="w-full max-w-3xl"
           placeholder="Por ejemplo: revisión de la prenómina y cálculo de la nómina en NOI"
           onChange={(e) => setDraft(e.target.value)}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {aiEnabled && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Sparkles}
-            disabled={writing}
-            onClick={writeWithAi}
-          >
-            {writing ? 'Escribiendo…' : 'Escribir con IA'}
+          <Button size="sm" variant="ai" icon={Sparkles} disabled={writing} onClick={writeWithAi}>
+            {writing ? 'Escribiendo…' : 'Escribir con Conti'}
           </Button>
         )}
         <Button

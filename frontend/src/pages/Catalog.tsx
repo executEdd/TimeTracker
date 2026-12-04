@@ -3,6 +3,7 @@ import { Pencil, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/types';
+import { getSession, isAdmin } from '../auth/session';
 import { Chips } from '../components/catalog/ChipsInput';
 import ClientDialog from '../components/catalog/ClientDialog';
 import ProcessDialog from '../components/catalog/ProcessDialog';
@@ -32,6 +33,8 @@ export default function Catalog() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Solo Administrador y Superusuario editan (el backend rechaza a los demás): para el resto es consulta.
+  const admin = isAdmin(getSession()?.user);
 
   const load = useCallback(async () => {
     const [c, p] = await Promise.all([api.GET('/catalog/clients'), api.GET('/catalog/processes')]);
@@ -78,9 +81,17 @@ export default function Catalog() {
         title="Catálogo"
         description="Clientes y actividades, con las reglas de la clasificación automática"
       >
-        <Button variant="primary" icon={Plus} onClick={() => open({ tab, item: null } as Editing)}>
-          {tab === 'clients' ? 'Nuevo cliente' : 'Nueva actividad'}
-        </Button>
+        {admin ? (
+          <Button
+            variant="primary"
+            icon={Plus}
+            onClick={() => open({ tab, item: null } as Editing)}
+          >
+            {tab === 'clients' ? 'Nuevo cliente' : 'Nueva actividad'}
+          </Button>
+        ) : (
+          <span className="text-ink-3 text-sm">Solo consulta: lo edita administración</span>
+        )}
       </PageHeader>
 
       <Tabs items={TABS} value={tab} onChange={setTab} />
@@ -100,7 +111,7 @@ export default function Catalog() {
                 <th>Alias</th>
                 <th>Carpetas</th>
                 <th>Empresas Aspel</th>
-                <th />
+                {admin && <th />}
               </tr>
             </thead>
             <tbody>
@@ -124,13 +135,15 @@ export default function Catalog() {
                   <td>
                     <Chips values={c.aspel_companies} />
                   </td>
-                  <td className="text-right">
-                    <IconButton
-                      icon={Pencil}
-                      label={`Editar ${c.name}`}
-                      onClick={() => open({ tab: 'clients', item: c })}
-                    />
-                  </td>
+                  {admin && (
+                    <td className="text-right">
+                      <IconButton
+                        icon={Pencil}
+                        label={`Editar ${c.name}`}
+                        onClick={() => open({ tab: 'clients', item: c })}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -145,7 +158,7 @@ export default function Catalog() {
                 <th>Ejecutables</th>
                 <th>Palabras clave</th>
                 <th>URLs</th>
-                <th />
+                {admin && <th />}
               </tr>
             </thead>
             <tbody>
@@ -173,13 +186,15 @@ export default function Catalog() {
                   <td>
                     <Chips values={p.url_patterns} />
                   </td>
-                  <td className="text-right">
-                    <IconButton
-                      icon={Pencil}
-                      label={`Editar ${p.name}`}
-                      onClick={() => open({ tab: 'processes', item: p })}
-                    />
-                  </td>
+                  {admin && (
+                    <td className="text-right">
+                      <IconButton
+                        icon={Pencil}
+                        label={`Editar ${p.name}`}
+                        onClick={() => open({ tab: 'processes', item: p })}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

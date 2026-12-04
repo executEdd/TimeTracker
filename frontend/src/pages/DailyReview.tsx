@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process, UserRef } from '../api/types';
 import { canSee, getSession } from '../auth/session';
+import ContiReviewTip from '../components/ai/ContiReviewTip';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
@@ -16,6 +17,7 @@ import { Select } from '../components/ui/controls';
 import EmptyState, { Reveal } from '../components/ui/EmptyState';
 import Segmented from '../components/ui/Segmented';
 import useConfirm from '../components/ui/useConfirm';
+import { useAiEnabled } from '../lib/ai';
 import { daySummary, unclassifiedWarning } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
 import { todayInMexico } from '../lib/time';
@@ -47,6 +49,9 @@ export default function DailyReview() {
   const [workdaySeconds, setWorkdaySeconds] = useState(DEFAULT_WORKDAY_SECONDS);
   const [timelineMode, setTimelineMode] = useState<TimelineMode>('activity');
   const [confirm, confirmDialog] = useConfirm();
+  const aiEnabled = useAiEnabled();
+  // Cada clic en "Sugerir con Conti" sube el contador y cada bloque sin clasificar pide su sugerencia.
+  const [suggestAll, setSuggestAll] = useState(0);
 
   useEffect(() => {
     api.GET('/catalog/clients').then(({ data }) => setClients(data ?? []));
@@ -181,6 +186,7 @@ export default function DailyReview() {
   }
 
   const summary = daySummary(blocks ?? []);
+  const unclassifiedPending = pending.filter((b) => b.client_id === null).length;
 
   return (
     <div className="space-y-6">
@@ -250,6 +256,13 @@ export default function DailyReview() {
 
       {error && <Alert>{error}</Alert>}
 
+      {aiEnabled && !readOnly && unclassifiedPending > 0 && (
+        <ContiReviewTip
+          count={unclassifiedPending}
+          onSuggestAll={() => setSuggestAll((n) => n + 1)}
+        />
+      )}
+
       <Reveal loading={blocks === null} message="Estoy juntando tu actividad del día">
         {blocks &&
           (blocks.length === 0 ? (
@@ -263,6 +276,7 @@ export default function DailyReview() {
               clients={clients}
               processes={processes}
               readOnly={readOnly}
+              suggestAll={suggestAll}
               selected={selected}
               onToggle={toggle}
               onToggleAll={toggleAll}

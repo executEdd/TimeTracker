@@ -32,12 +32,12 @@ export default function BlockAiSuggestion({
       {found ? (
         <>
           <span>
-            La IA sugiere <span className="font-medium">{found}</span>
+            Conti sugiere <span className="font-medium">{found}</span>
           </span>
           <Badge>{CONFIDENCE[suggestion.confidence]}</Badge>
         </>
       ) : (
-        <span>La IA no pudo saber el cliente ni la actividad.</span>
+        <span>Conti no pudo saber el cliente ni la actividad.</span>
       )}
       <span className="basis-full text-ink-3 text-xs sm:basis-auto">{suggestion.reason}</span>
       <span className="ml-auto flex gap-2">

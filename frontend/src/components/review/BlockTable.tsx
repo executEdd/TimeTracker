@@ -3,7 +3,7 @@
 // se ven atenuados, con candado, y no se editan. Con IA (decisión 010), un bloque sin cliente
 // puede pedir una sugerencia y cada bloque, una nota escrita por la IA.
 import { ChevronDown, Lock, Sparkles } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import type {
   ActivityEvent,
@@ -35,6 +35,8 @@ interface Props {
   processes: Process[];
   /** El día de otro usuario: se ve, pero no se selecciona ni se edita. */
   readOnly?: boolean;
+  /** Sube con cada "Sugerir con Conti": los bloques sin clasificar piden su sugerencia. */
+  suggestAll?: number;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onToggleAll: () => void;
@@ -87,6 +89,7 @@ function BlockRow({
   clients,
   processes,
   readOnly,
+  suggestAll = 0,
   selected,
   onToggle,
   onPatch,
@@ -127,9 +130,15 @@ function BlockRow({
       params: { path: { id: block.id } },
     });
     setSuggesting(false);
-    if (error || !data) return setAiError(messageOf(error, 'La IA no pudo sugerir'));
+    if (error || !data) return setAiError(messageOf(error, 'Conti no pudo sugerir'));
     setSuggestion(data);
   }
+
+  // "Sugerir con Conti" del aviso de la revisión: cada bloque sin clasificar pide la suya.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: solo reacciona al clic del aviso
+  useEffect(() => {
+    if (suggestAll > 0 && aiEnabled && !locked && block.client_id === null) suggest();
+  }, [suggestAll]);
 
   return (
     <Fragment>
@@ -152,7 +161,8 @@ function BlockRow({
             />
           )}
         </td>
-        <td className="w-48">
+        {/* Ancho para "Sin clasificar" completo junto al botón de Conti. */}
+        <td className="w-56">
           <div className="flex items-center gap-1">
             <ClientSelect
               clients={clients}
@@ -163,10 +173,13 @@ function BlockRow({
             {aiEnabled && !locked && block.client_id === null && (
               <IconButton
                 icon={Sparkles}
-                label={suggesting ? 'La IA está pensando…' : 'Sugerir cliente y actividad con IA'}
+                label={
+                  suggesting ? 'Conti está pensando…' : 'Sugerir cliente y actividad con Conti'
+                }
                 disabled={suggesting}
                 onClick={suggest}
-                className={suggesting ? 'animate-pulse text-accent' : 'text-accent'}
+                ai
+                className={suggesting ? 'animate-pulse' : undefined}
               />
             )}
           </div>

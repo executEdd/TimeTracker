@@ -58,11 +58,11 @@ export default function ProfitabilityTab({
         <div className="flex justify-end">
           <Button
             size="sm"
-            variant="ghost"
+            variant="ai"
             icon={Sparkles}
             onClick={() => setTarget({ label: 'todo el periodo' })}
           >
-            Explicar el periodo con IA
+            Explicar el periodo con Conti
           </Button>
         </div>
       )}
@@ -122,9 +122,9 @@ export default function ProfitabilityTab({
                   <td>
                     <IconButton
                       icon={Sparkles}
-                      label={`Explicar ${r.client_name} con IA`}
+                      label={`Explicar ${r.client_name} con Conti`}
                       onClick={() => setTarget({ clientId: r.client_id, label: r.client_name })}
-                      className="text-accent"
+                      ai
                     />
                   </td>
                 )}
