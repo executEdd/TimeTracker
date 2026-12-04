@@ -537,7 +537,9 @@ paths:
   /blocks:
     get:
       summary: Bloques de un día
-      description: OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+      description: >-
+        OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+        Modificar, unir, dividir, descartar y confirmar solo se puede con los bloques propios (403).
       operationId: listBlocks
       parameters:
         - name: date
@@ -623,6 +625,27 @@ paths:
           description: Fecha inválida
         "401":
           description: Sin token válido
+
+  /blocks/users:
+    get:
+      summary: Usuarios cuyo día se puede ver en la revisión (SUPERVISOR o superior)
+      description: >-
+        Solo id y nombre, para elegir de quién ver el día. El día de otro usuario solo se ve:
+        cada quien modifica únicamente sus propios bloques.
+      operationId: reviewUsers
+      responses:
+        "200":
+          description: Usuarios activos por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRef"
+        "401":
+          description: Sin token válido
+        "403":
+          description: OPERATOR solo ve su propio día
 
   /blocks/confirm:
     post:
@@ -1084,6 +1107,16 @@ components:
           format: email
         role:
           $ref: "#/components/schemas/Role"
+
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
 
     AgentLoginInput:
       type: object

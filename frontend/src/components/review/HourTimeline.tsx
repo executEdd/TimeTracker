@@ -72,7 +72,15 @@ export function layoutHours(spans: TimelineSpan[], blocks: Block[]) {
   return { segments, ticks, withoutHours, first, last };
 }
 
-export default function HourTimeline({ date, blocks }: { date: string; blocks: Block[] }) {
+export default function HourTimeline({
+  date,
+  userId,
+  blocks,
+}: {
+  date: string;
+  userId?: string;
+  blocks: Block[];
+}) {
   const [spans, setSpans] = useState<TimelineSpan[] | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -81,13 +89,15 @@ export default function HourTimeline({ date, blocks }: { date: string; blocks: B
   // biome-ignore lint/correctness/useExhaustiveDependencies: `blocks` es el aviso para volver a pedir.
   useEffect(() => {
     let live = true;
-    api.GET('/blocks/timeline', { params: { query: { date } } }).then(({ data }) => {
-      if (live && data) setSpans(data);
-    });
+    api
+      .GET('/blocks/timeline', { params: { query: { date, user_id: userId } } })
+      .then(({ data }) => {
+        if (live && data) setSpans(data);
+      });
     return () => {
       live = false;
     };
-  }, [date, blocks]);
+  }, [date, userId, blocks]);
 
   const { segments, ticks, withoutHours, first, last } = layoutHours(spans ?? [], blocks);
   const dim = (id: string) => (hovered && hovered !== id ? 0.35 : 1);

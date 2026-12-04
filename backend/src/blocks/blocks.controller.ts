@@ -29,7 +29,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { type AuthUser, JwtAuthGuard } from '../auth/roles';
+import { type AuthUser, JwtAuthGuard, Roles, RolesGuard } from '../auth/roles';
 import { BlocksService } from './blocks.service';
 
 class CreateBlockDto {
@@ -147,6 +147,14 @@ export class BlocksController {
   @Get('timeline')
   timeline(@Req() req: AuthReq, @Query('date') date: string, @Query('user_id') userId?: string) {
     return this.blocks.timeline(req.user, date ?? '', userId);
+  }
+
+  /** Usuarios cuyo día se puede ver (SUPERVISOR o superior), para elegir en la revisión. */
+  @Get('users')
+  @UseGuards(RolesGuard)
+  @Roles('SUPERVISOR', 'ADMIN', 'SUPERUSER')
+  users() {
+    return this.blocks.reviewUsers();
   }
 
   @Post()

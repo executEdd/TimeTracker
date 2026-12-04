@@ -514,6 +514,8 @@ export const mockMiddleware: Middleware = {
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
       case 'GET /blocks':
         return json(blocksOf(query.get('date') ?? todayInMexico()));
+      case 'GET /blocks/users':
+        return json(mockUsers.map(({ id, name }) => ({ id, name })));
       case 'GET /blocks/timeline':
         return json(mockTimeline(query.get('date') ?? todayInMexico()));
       case 'PATCH /blocks/{id}':
