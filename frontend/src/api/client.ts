@@ -12,8 +12,13 @@ export type { components, paths } from './schema';
 
 export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? '/api';
 
-// `provisionalPaths`: rutas que aún no están en el contrato (ver provisional.ts).
-export const api = createClient<paths & provisionalPaths>({ baseUrl: API_BASE_URL });
+// `provisionalPaths`: rutas que aún no están en el contrato (ver provisional.ts). Si una ruta ya
+// está en el contrato pero solo con parte de sus métodos (p. ej. /blocks solo con POST), manda la
+// provisional: el contrato marca los métodos que no tiene como `never`, y al combinarlos se
+// anulaban los que usa la web. Al pasar cada ruta completa al contrato, se quita de provisional.ts.
+type ApiPaths = Omit<paths, keyof provisionalPaths> & provisionalPaths;
+
+export const api = createClient<ApiPaths>({ baseUrl: API_BASE_URL });
 
 // Agrega el token a cada llamada. Con un 401 la sesión ya no sirve: se borra y se va al login
 // (salvo en el propio login, donde un 401 solo significa contraseña incorrecta).

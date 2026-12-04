@@ -2,7 +2,7 @@
 // cargando, al confirmar el día); el resto de la interfaz queda sobria. El componente web se
 // registra en main.tsx; en las pruebas (Node) solo se genera la etiqueta.
 import type { Ref } from 'react';
-import type { AuraCristalElement, AuraState } from './aura';
+import type { AuraCristalElement, AuraState } from './aura-element';
 
 interface Props {
   state?: AuraState;
