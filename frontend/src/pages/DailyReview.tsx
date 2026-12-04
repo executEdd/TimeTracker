@@ -2,8 +2,8 @@
 // confirma. Nada llega a los reportes sin confirmarse.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
-import type { Block, BlockPatch, Client, Process } from '../api/types';
-import { getSession } from '../auth/session';
+import type { Block, BlockPatch, Client, Process, UserRef } from '../api/types';
+import { canSee, getSession } from '../auth/session';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
@@ -12,6 +12,7 @@ import ManualActivityDialog from '../components/review/ManualActivityDialog';
 import SelectionBar from '../components/review/SelectionBar';
 import SplitDialog from '../components/review/SplitDialog';
 import Alert from '../components/ui/Alert';
+import { Select } from '../components/ui/controls';
 import EmptyState, { Reveal } from '../components/ui/EmptyState';
 import Segmented from '../components/ui/Segmented';
 import useConfirm from '../components/ui/useConfirm';
@@ -27,9 +28,14 @@ const DEFAULT_WORKDAY_SECONDS = 8 * 3600;
 const REFRESH_MS = 60_000;
 
 export default function DailyReview() {
-  // La bandeja es siempre la del usuario que entró: sin `user_id`, a un supervisor el backend le
-  // daría los bloques de todos mezclados, y "Confirmar todo el día" solo confirma los suyos.
-  const userId = getSession()?.user.id;
+  // La bandeja es la del usuario que entró. Supervisión y administración pueden elegir ver el día
+  // de otro, solo para leerlo: cada quien revisa y confirma lo suyo (el backend responde 403).
+  // Siempre se manda `user_id`: sin él, el backend daría los bloques de todos mezclados.
+  const me = getSession()?.user;
+  const canViewOthers = canSee(['SUPERVISOR', 'ADMIN', 'SUPERUSER'], me ?? null);
+  const [users, setUsers] = useState<UserRef[]>([]);
+  const [userId, setUserId] = useState(me?.id);
+  const readOnly = userId !== me?.id;
   const [date, setDate] = useState(todayInMexico);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -48,7 +54,8 @@ export default function DailyReview() {
     api.GET('/settings').then(({ data }) => {
       if (data?.workday_hours) setWorkdaySeconds(Math.round(data.workday_hours * 3600));
     });
-  }, []);
+    if (canViewOthers) api.GET('/blocks/users').then(({ data }) => setUsers(data ?? []));
+  }, [canViewOthers]);
 
   const load = useCallback(async () => {
     setSelected(new Set());
@@ -171,15 +178,30 @@ export default function DailyReview() {
         workdaySeconds={workdaySeconds}
         unclassified={summary.unclassified}
         actions={
-          blocks &&
-          blocks.length > 0 && (
-            <Segmented
-              label="Vista de la línea de la jornada"
-              items={TIMELINE_MODES}
-              value={timelineMode}
-              onChange={setTimelineMode}
-            />
-          )
+          <div className="flex items-center gap-3">
+            {users.length > 1 && (
+              <Select
+                aria-label="De quién es el día"
+                value={userId}
+                onChange={(e) => setUserId(e.target.value)}
+                className="h-8"
+              >
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.id === me?.id ? `${u.name} (yo)` : u.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {blocks && blocks.length > 0 && (
+              <Segmented
+                label="Vista de la línea de la jornada"
+                items={TIMELINE_MODES}
+                value={timelineMode}
+                onChange={setTimelineMode}
+              />
+            )}
+          </div>
         }
       />
 
@@ -193,18 +215,25 @@ export default function DailyReview() {
         />
       )}
 
-      <SelectionBar
-        count={ids.length}
-        canMerge={ids.length >= 2}
-        canSplit={Boolean(toSplit)}
-        canConfirmDay={pending.length > 0}
-        onConfirm={confirmSelected}
-        onMerge={merge}
-        onSplit={() => setDialog('split')}
-        onDiscard={discard}
-        onManual={() => setDialog('manual')}
-        onConfirmDay={confirmDay}
-      />
+      {readOnly ? (
+        <p className="flex min-h-14 items-center rounded-xl border border-line bg-surface px-4 py-2 text-ink-2 text-sm">
+          Estás viendo el día de {users.find((u) => u.id === userId)?.name ?? 'otro usuario'}. Solo
+          lectura: cada quien revisa y confirma su propio día.
+        </p>
+      ) : (
+        <SelectionBar
+          count={ids.length}
+          canMerge={ids.length >= 2}
+          canSplit={Boolean(toSplit)}
+          canConfirmDay={pending.length > 0}
+          onConfirm={confirmSelected}
+          onMerge={merge}
+          onSplit={() => setDialog('split')}
+          onDiscard={discard}
+          onManual={() => setDialog('manual')}
+          onConfirmDay={confirmDay}
+        />
+      )}
 
       {error && <Alert>{error}</Alert>}
 
@@ -220,6 +249,7 @@ export default function DailyReview() {
               blocks={blocks}
               clients={clients}
               processes={processes}
+              readOnly={readOnly}
               selected={selected}
               onToggle={toggle}
               onToggleAll={toggleAll}

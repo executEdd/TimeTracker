@@ -42,6 +42,8 @@ export type UserRow = Schemas['UserRow'];
 export type NewUserInput = Body<operations['createUser']>;
 export type UserPatch = Body<operations['updateUser']>;
 export type ClientRate = Schemas['ClientRate'];
+/** Un usuario cuyo día se puede ver en la revisión (GET /blocks/users). */
+export type UserRef = Schemas['UserRef'];
 export type NewRateInput = Body<operations['createRate']>;
 export type Settings = Schemas['Settings'];
 

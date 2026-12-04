@@ -298,7 +298,7 @@ export interface paths {
         };
         /**
          * Bloques de un día
-         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`. Modificar, unir, dividir, descartar y confirmar solo se puede con los bloques propios (403).
          */
         get: operations["listBlocks"];
         put?: never;
@@ -325,6 +325,26 @@ export interface paths {
          * @description Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una división) no tienen tramos. Mismos permisos que GET /blocks.
          */
         get: operations["blocksTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usuarios cuyo día se puede ver en la revisión (SUPERVISOR o superior)
+         * @description Solo id y nombre, para elegir de quién ver el día. El día de otro usuario solo se ve: cada quien modifica únicamente sus propios bloques.
+         */
+        get: operations["reviewUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -621,6 +641,11 @@ export interface components {
             /** Format: email */
             email: string;
             role: components["schemas"]["Role"];
+        };
+        UserRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         UserRow: components["schemas"]["SessionUser"] & {
             active: boolean;
@@ -1582,6 +1607,40 @@ export interface operations {
             };
             /** @description Sin token válido */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reviewUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuarios activos por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRef"][];
+                };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OPERATOR solo ve su propio día */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

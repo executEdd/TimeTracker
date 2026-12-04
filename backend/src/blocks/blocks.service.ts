@@ -1,5 +1,5 @@
 // Conciliación (spec §6): el usuario revisa sus bloques, los ajusta, une, divide, descarta y
-// confirma. OPERATOR solo ve y toca lo suyo; SUPERVISOR o superior, todo.
+// confirma. Cada quien toca solo lo suyo; SUPERVISOR o superior además ve el día de los demás.
 //
 // Cambiar el cliente, el proceso o el tiempo de un bloque automático lo pasa a ADJUSTED. Marcar
 // reproceso o poner una nota no cambia su origen, pero la consolidación tampoco lo rehace (ver
@@ -52,6 +52,15 @@ export class BlocksService {
     return blocks.map(toBlockDto);
   }
 
+  /** Usuarios activos cuyo día se puede ver en la revisión: solo id y nombre. */
+  async reviewUsers() {
+    return this.prisma.user.findMany({
+      where: { active: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   /**
    * Tramos con hora del día (línea de la jornada por hora): los eventos seguidos de un mismo
    * bloque, con menos de TIMELINE_GAP_MS entre ellos, forman un tramo. Sin descartados.
@@ -100,9 +109,12 @@ export class BlocksService {
     return block;
   }
 
-  /** El bloque, si además se puede modificar. */
+  /** El bloque, si además se puede modificar: es del usuario y sigue pendiente. */
   private async findEditable(user: AuthUser, id: string): Promise<BlockWithNames> {
     const block = await this.find(user, id);
+    if (block.userId !== user.sub) {
+      throw new ForbiddenException('El día de otro usuario solo se puede ver');
+    }
     if (block.status !== 'PENDING') {
       throw new ConflictException('Un bloque confirmado o descartado ya no se modifica');
     }
