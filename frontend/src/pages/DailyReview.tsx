@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process } from '../api/types';
+import { getSession } from '../auth/session';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
@@ -26,6 +27,9 @@ const DEFAULT_WORKDAY_SECONDS = 8 * 3600;
 const REFRESH_MS = 60_000;
 
 export default function DailyReview() {
+  // La bandeja es siempre la del usuario que entró: sin `user_id`, a un supervisor el backend le
+  // daría los bloques de todos mezclados, y "Confirmar todo el día" solo confirma los suyos.
+  const userId = getSession()?.user.id;
   const [date, setDate] = useState(todayInMexico);
   const [blocks, setBlocks] = useState<Block[] | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
@@ -48,11 +52,13 @@ export default function DailyReview() {
 
   const load = useCallback(async () => {
     setSelected(new Set());
-    const { data, error } = await api.GET('/blocks', { params: { query: { date } } });
+    const { data, error } = await api.GET('/blocks', {
+      params: { query: { date, user_id: userId } },
+    });
     if (error) setError('No se pudieron cargar los bloques del día');
     // Los descartados no se muestran ni cuentan.
     setBlocks((data ?? []).filter((b) => b.status !== 'DISCARDED'));
-  }, [date]);
+  }, [date, userId]);
 
   useEffect(() => {
     setBlocks(null);
@@ -65,14 +71,14 @@ export default function DailyReview() {
   dialogOpen.current = dialog !== null;
   const refresh = useCallback(async () => {
     if (dialogOpen.current || document.visibilityState !== 'visible') return;
-    const { data } = await api.GET('/blocks', { params: { query: { date } } });
+    const { data } = await api.GET('/blocks', { params: { query: { date, user_id: userId } } });
     if (!data) return;
     const visible = data.filter((b) => b.status !== 'DISCARDED');
     setBlocks(visible);
     setSelected(
       (current) => new Set([...current].filter((id) => visible.some((b) => b.id === id))),
     );
-  }, [date]);
+  }, [date, userId]);
 
   useEffect(() => {
     const timer = setInterval(refresh, REFRESH_MS);
@@ -180,6 +186,7 @@ export default function DailyReview() {
       {blocks && blocks.length > 0 && (
         <DayTimeline
           date={date}
+          userId={userId}
           blocks={blocks}
           workdaySeconds={workdaySeconds}
           mode={timelineMode}
