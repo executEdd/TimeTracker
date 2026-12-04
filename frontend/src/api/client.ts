@@ -3,6 +3,7 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import { clearSession, getSession } from '../auth/session';
 import { mockMiddleware } from './mock';
 import { mockAdminMiddleware } from './mock-admin';
+import { mockAiMiddleware } from './mock-ai';
 import { mockCatalogMiddleware } from './mock-catalog';
 import { mockReportsMiddleware } from './mock-reports';
 import type { paths } from './schema';
@@ -50,6 +51,7 @@ if (import.meta.env.VITE_MOCK === '1') {
   api.use(
     mockLatencyMiddleware,
     mockAdminMiddleware,
+    mockAiMiddleware,
     mockCatalogMiddleware,
     mockReportsMiddleware,
     mockMiddleware,

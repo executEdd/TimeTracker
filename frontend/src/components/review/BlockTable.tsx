@@ -1,15 +1,29 @@
 // Tabla de bloques del día (spec §6): una fila por bloque, con cliente, proceso, trazabilidad,
 // tiempo, origen y reproceso. La fila seleccionada lleva el filo dorado; los bloques confirmados
-// se ven atenuados, con candado, y no se editan.
-import { ChevronDown, Lock } from 'lucide-react';
+// se ven atenuados, con candado, y no se editan. Con IA (decisión 010), un bloque sin cliente
+// puede pedir una sugerencia y cada bloque, una nota escrita por la IA.
+import { ChevronDown, Lock, Sparkles } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { api } from '../../api/client';
-import type { ActivityEvent, Block, BlockPatch, Client, Process } from '../../api/types';
+import type {
+  ActivityEvent,
+  AiSuggestion,
+  Block,
+  BlockPatch,
+  Client,
+  Process,
+} from '../../api/types';
+import { useAiEnabled } from '../../lib/ai';
 import { effectiveSeconds } from '../../lib/blocks';
+import { messageOf } from '../../lib/errors';
 import { formatHM } from '../../lib/time';
+import BlockAiSuggestion from '../ai/BlockAiSuggestion';
+import BlockNote from '../ai/BlockNote';
+import Alert from '../ui/Alert';
 import { Checkbox, Select } from '../ui/controls';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
+import IconButton from '../ui/IconButton';
 import ClientSelect from './ClientSelect';
 import TimeEditor from './TimeEditor';
 import ToolTags from './ToolTags';
@@ -72,6 +86,10 @@ function BlockRow({
   const [events, setEvents] = useState<ActivityEvent[] | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [askCause, setAskCause] = useState(false);
+  const aiEnabled = useAiEnabled();
+  const [suggestion, setSuggestion] = useState<AiSuggestion | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const locked = block.status !== 'PENDING';
   const isSelected = selected.has(block.id);
@@ -91,6 +109,17 @@ function BlockRow({
   }
 
   const showCause = block.is_rework || askCause;
+
+  async function suggest() {
+    setSuggesting(true);
+    setAiError(null);
+    const { data, error } = await api.POST('/ai/blocks/{id}/suggestion', {
+      params: { path: { id: block.id } },
+    });
+    setSuggesting(false);
+    if (error || !data) return setAiError(messageOf(error, 'La IA no pudo sugerir'));
+    setSuggestion(data);
+  }
 
   return (
     <Fragment>
@@ -114,12 +143,23 @@ function BlockRow({
           )}
         </td>
         <td className="w-48">
-          <ClientSelect
-            clients={clients}
-            value={block.client_id}
-            disabled={locked}
-            onChange={(client_id) => onPatch(block.id, { client_id })}
-          />
+          <div className="flex items-center gap-1">
+            <ClientSelect
+              clients={clients}
+              value={block.client_id}
+              disabled={locked}
+              onChange={(client_id) => onPatch(block.id, { client_id })}
+            />
+            {aiEnabled && !locked && block.client_id === null && (
+              <IconButton
+                icon={Sparkles}
+                label={suggesting ? 'La IA está pensando…' : 'Sugerir cliente y actividad con IA'}
+                disabled={suggesting}
+                onClick={suggest}
+                className={suggesting ? 'animate-pulse text-accent' : 'text-accent'}
+              />
+            )}
+          </div>
         </td>
         <td className="w-80">
           <div className="flex items-center gap-2">
@@ -229,11 +269,40 @@ function BlockRow({
           </div>
         </td>
       </tr>
+      {!locked && (suggestion || aiError) && (
+        <tr className="bg-page/40">
+          <td />
+          <td colSpan={6}>
+            {aiError ? (
+              <Alert>{aiError}</Alert>
+            ) : (
+              suggestion && (
+                <BlockAiSuggestion
+                  suggestion={suggestion}
+                  onApply={(patch) => {
+                    setSuggestion(null);
+                    onPatch(block.id, patch);
+                  }}
+                  onClose={() => setSuggestion(null)}
+                />
+              )
+            )}
+          </td>
+        </tr>
+      )}
       {expanded && (
         <tr className="bg-page/40">
           <td />
           <td colSpan={6}>
-            <TraceList events={events} />
+            <div className="space-y-4">
+              <TraceList events={events} />
+              <BlockNote
+                key={block.notes ?? ''}
+                block={block}
+                aiEnabled={aiEnabled}
+                onPatch={onPatch}
+              />
+            </div>
           </td>
         </tr>
       )}

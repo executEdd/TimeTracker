@@ -6,11 +6,13 @@ import type {
   HoursGroup,
   HoursRow,
   ProfitabilityRow,
+  ReportRange,
   ReworkRow,
   TopActivityRow,
   UnregisteredRow,
 } from '../api/types';
 import { getSession } from '../auth/session';
+import AskPanel from '../components/ai/AskPanel';
 import { BarList } from '../components/reports/charts';
 import ProfitabilityTab from '../components/reports/ProfitabilityTab';
 import ReworkTab from '../components/reports/ReworkTab';
@@ -22,6 +24,7 @@ import { Reveal } from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import Segmented from '../components/ui/Segmented';
 import Tabs from '../components/ui/Tabs';
+import { useAiEnabled } from '../lib/ai';
 import { todayInMexico } from '../lib/time';
 
 const TABS = [
@@ -88,6 +91,7 @@ export default function Reports() {
   const [groupBy, setGroupBy] = useState<HoursGroup>('client');
   const [report, setReport] = useState<ReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const aiEnabled = useAiEnabled();
 
   useEffect(() => {
     let current = true;
@@ -132,6 +136,8 @@ export default function Reports() {
         </span>
       </PageHeader>
 
+      {aiEnabled && <AskPanel />}
+
       <Tabs items={tabs} value={tab} onChange={setTab} />
 
       {tab === 'hours' && (
@@ -143,16 +149,16 @@ export default function Reports() {
 
       {error && <Alert>{error}</Alert>}
       <Reveal loading={!error && !report} message="Estoy sacando las cuentas">
-        {report && <ReportView report={report} />}
+        {report && <ReportView report={report} range={{ from, to }} />}
       </Reveal>
     </div>
   );
 }
 
-function ReportView({ report }: { report: ReportData }) {
+function ReportView({ report, range }: { report: ReportData; range: ReportRange }) {
   switch (report.tab) {
     case 'profitability':
-      return <ProfitabilityTab rows={report.rows} />;
+      return <ProfitabilityTab rows={report.rows} range={range} />;
     case 'top':
       return <TopActivitiesTab rows={report.rows} />;
     case 'hours':
