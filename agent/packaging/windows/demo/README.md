@@ -4,19 +4,19 @@ Todo se ejecuta en el servidor, en **PowerShell como Administrador**, desde la c
 
 | Paso | Script | Qué deja listo |
 |---|---|---|
-| R3 | `demo\preparar-unidad-z.ps1` | `C:\Despacho` compartido como `Despacho`, con permiso de modificar para "Usuarios de escritorio remoto", y `mapear-z.bat` en el Inicio de todos los usuarios: cada sesión conecta `Z:`. |
+| R3 | `deploy\servidor\unidad-z.ps1` (en la raíz del repo) | `C:\Despacho` compartido como `Despacho`, con permiso de modificar para "Usuarios de escritorio remoto", y `mapear-z.bat` en el Inicio de todos los usuarios: cada sesión conecta `Z:`. |
 | R4 | `demo\crear-archivos-prueba.ps1` | Por cada cliente del seed, en `Z:\Clientes\<CLIENTE>\2026\12_Diciembre\`: prenómina, papel de trabajo (xlsx), recibos (pdf) y factura (xml). En `Z:\Pendientes\`, 2 archivos sin cliente ("Sin clasificar"). Usa Excel por COM. |
 | R5 | `demo\instalar-aspel-demo.ps1` | `C:\Demo\NOI.exe` y `C:\Demo\COI.exe` (copias de `powershell.exe`), `C:\Demo\ventana.ps1` y 4 accesos directos de "Aspel" en el Escritorio público. |
 | R7 | `registrar-agente.ps1` | Tarea programada "TimeTracker": al iniciar sesión cualquier usuario abre el agente como ese usuario, sin elevar. `-Quitar` la elimina. |
 | R8 | `configurar-agente.ps1 -Backend http://<ip>:3000 -Web http://<ip>:5173` | `config.json` de `contador1` y `contador2` con la IP del backend (UTF-8 sin BOM). |
 
 ```powershell
+powershell -ExecutionPolicy Bypass -File <repo>\deploy\servidor\unidad-z.ps1
 cd <repo>\agent\packaging\windows
-powershell -ExecutionPolicy Bypass -File .\demo\preparar-unidad-z.ps1
 powershell -ExecutionPolicy Bypass -File .\demo\crear-archivos-prueba.ps1
 powershell -ExecutionPolicy Bypass -File .\demo\instalar-aspel-demo.ps1
-# Después de instalar el MSI de Dev 2:
-powershell -ExecutionPolicy Bypass -File .\registrar-agente.ps1
+# El agente lo instala <repo>\deploy\servidor\instalar-agente.ps1, que ya llama a registrar-agente.ps1.
+# configurar-agente.ps1 solo hace falta si el backend corre en otra máquina:
 powershell -ExecutionPolicy Bypass -File .\configurar-agente.ps1 -Backend http://<ip>:3000 -Web http://<ip>:5173
 ```
 
