@@ -49,3 +49,9 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** entran la captura en RDS (solo Windows), la clasificación por reglas, la consolidación en bloques, la revisión diaria, el aviso de inactividad con botones rápidos y captura manual, los reprocesos y los reportes de rentabilidad. La IA solo sugiere cliente en los bloques "Sin clasificar" y recibe únicamente títulos y ejecutables. Quedan fuera macOS, el aprendizaje de correcciones, Google Calendar, Firebase y la conexión al sistema del despacho. El chatbot de Telegram va al final, si sobra tiempo.
 **Motivo:** 24 horas y 4 desarrolladores; se prioriza lo que el despacho pidió primero (rentabilidad por cliente) y lo que exige la privacidad.
 **Estado:** aceptada.
+
+## 009 · Una cuenta, un agente, y la web unida a la sesión del agente · 2026-12-04
+
+**Decisión:** el agente entra con `POST /auth/agent/login`, que aparta la cuenta para su instalación (`agent_id` en `%LOCALAPPDATA%\TimeTracker\`, uno por perfil de Windows). Si otra sesión de Windows la tiene, responde 409 con el equipo y el usuario de Windows. El apartado no vence por tiempo: solo lo libera esa instalación con "Cerrar sesión" o al cerrar el agente, y eso sube `User.tokenVersion`, que invalida todos los tokens de la cuenta (web y agente). "Ver mi día" abre `/acceso#code=…` con un código de un solo uso (60 s) para entrar a la web sin contraseña. La web conserva su propio login, que no aparta la cuenta, y su "Salir" solo cierra la web.
+**Motivo:** en RDS dos sesiones podían registrar tiempo con la misma cuenta y mezclarlo en los bloques de un contador. Sin servidor local en `localhost`, porque en RDS lo verían las demás sesiones.
+**Estado:** aceptada. Requiere publicar a la vez el backend y el agente nuevo: el agente 1.0.0 sigue usando `/auth/login` y no queda bloqueado, y los tokens sin `ver` dejan de servir (todos vuelven a entrar una vez).
