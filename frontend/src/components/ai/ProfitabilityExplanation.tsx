@@ -37,7 +37,7 @@ export default function ProfitabilityExplanation({
       })
       .then(({ data, error }) => {
         if (!live) return;
-        if (error || !data) setError(messageOf(error, 'La IA no pudo explicar la rentabilidad'));
+        if (error || !data) setError(messageOf(error, 'Conti no pudo explicar la rentabilidad'));
         else setText(data.explanation);
       });
     return () => {
@@ -47,7 +47,7 @@ export default function ProfitabilityExplanation({
 
   return (
     <Card
-      title={`Explicación de la IA · ${target.label}`}
+      title={`Conti explica · ${target.label}`}
       actions={<IconButton icon={X} label="Cerrar la explicación" onClick={onClose} />}
     >
       <div className="px-5 py-4" aria-live="polite">
@@ -56,7 +56,7 @@ export default function ProfitabilityExplanation({
         ) : text === null ? (
           <p className="flex items-center gap-2 text-ink-3 text-sm">
             <Sparkles size={16} strokeWidth={1.75} className="animate-pulse text-accent" />
-            La IA está revisando los números…
+            Conti está revisando los números…
           </p>
         ) : (
           <AiText text={text} />

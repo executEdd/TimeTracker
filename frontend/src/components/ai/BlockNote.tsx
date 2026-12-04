@@ -39,7 +39,7 @@ export default function BlockNote({
       params: { path: { id: block.id } },
     });
     setWriting(false);
-    if (error || !data) return setError(messageOf(error, 'La IA no pudo escribir la nota'));
+    if (error || !data) return setError(messageOf(error, 'Conti no pudo escribir la nota'));
     setDraft(data.description);
   }
 
@@ -67,7 +67,7 @@ export default function BlockNote({
             disabled={writing}
             onClick={writeWithAi}
           >
-            {writing ? 'Escribiendo…' : 'Escribir con IA'}
+            {writing ? 'Escribiendo…' : 'Escribir con Conti'}
           </Button>
         )}
         <Button
