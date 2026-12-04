@@ -3,7 +3,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { classifyClient, classifyProcess } from './classify';
-import { byTemporal, isCommunication, TEMPORAL_WINDOW_MS } from './rules/temporal.rule';
+import { isCommunication, nearestNeighbor, TEMPORAL_WINDOW_MS } from './rules/temporal.rule';
 import type { ClientHints, ProcessHints, WindowInput } from './types';
 
 @Injectable()
@@ -49,13 +49,7 @@ export class ClassificationService {
 
     const pendingTemporal: typeof events = [];
     for (const e of events) {
-      const window: WindowInput = {
-        process_name: e.processName ?? '',
-        window_title: e.windowTitle,
-        file_path: e.filePath,
-        url: e.url,
-        tab_title: e.tabTitle,
-      };
+      const window = windowOf(e);
       const client = classifyClient(window, clients);
       const process = classifyProcess(window, processes);
       if (client || process) {
@@ -68,29 +62,72 @@ export class ClassificationService {
           },
         });
         e.clientId = client?.client.id ?? null;
+        e.processId = process?.id ?? null;
       }
       if (!client && isCommunication(window)) pendingTemporal.push(e);
     }
 
-    // Regla 4: mensajería y correo heredan el cliente del vecino más cercano (±5 min).
+    // Los mensajes sin cliente que llegaron antes también se revisan: su vecino pudo llegar en
+    // este lote. Nunca los de un bloque ya confirmado.
+    const from = Math.min(...events.map((e) => e.startedAt.getTime())) - TEMPORAL_WINDOW_MS;
+    const to = Math.max(...events.map((e) => e.endedAt.getTime())) + TEMPORAL_WINDOW_MS;
+    const earlier = await this.prisma.event.findMany({
+      where: {
+        userId,
+        kind: 'window',
+        classifiedBy: 'NONE',
+        id: { notIn: events.map((e) => e.id) },
+        startedAt: { lte: new Date(to) },
+        endedAt: { gte: new Date(from) },
+        NOT: { block: { is: { status: 'CONFIRMED' } } },
+      },
+    });
+    pendingTemporal.push(...earlier.filter((e) => isCommunication(windowOf(e))));
+
+    // Regla 4: mensajería y correo heredan el cliente del vecino más cercano (±5 min), y también
+    // su proceso si no tienen uno: son parte del mismo trámite (spec §4.1: la prenómina llega y la
+    // nómina se envía por WhatsApp). Solo se hereda de lo que detectó una regla, no de otro
+    // mensaje que a su vez heredó.
     for (const e of pendingTemporal) {
       const neighbors = await this.prisma.event.findMany({
         where: {
           userId,
           id: { not: e.id },
           clientId: { not: null },
+          classifiedBy: { not: 'TEMPORAL' },
           startedAt: { lte: new Date(e.endedAt.getTime() + TEMPORAL_WINDOW_MS) },
           endedAt: { gte: new Date(e.startedAt.getTime() - TEMPORAL_WINDOW_MS) },
         },
-        select: { startedAt: true, endedAt: true, clientId: true },
+        select: { startedAt: true, endedAt: true, clientId: true, processId: true },
       });
-      const clientId = byTemporal(e, neighbors);
-      if (clientId) {
+      const neighbor = nearestNeighbor(e, neighbors);
+      if (neighbor) {
         await this.prisma.event.update({
           where: { id: e.id },
-          data: { clientId, classifiedBy: 'TEMPORAL' },
+          data: {
+            clientId: neighbor.clientId,
+            processId: e.processId ?? neighbor.processId,
+            classifiedBy: 'TEMPORAL',
+          },
         });
       }
     }
   }
+}
+
+/** La ventana de un evento guardado, con los nombres del contrato. */
+function windowOf(e: {
+  processName: string | null;
+  windowTitle: string | null;
+  filePath: string | null;
+  url: string | null;
+  tabTitle: string | null;
+}): WindowInput {
+  return {
+    process_name: e.processName ?? '',
+    window_title: e.windowTitle,
+    file_path: e.filePath,
+    url: e.url,
+    tab_title: e.tabTitle,
+  };
 }
