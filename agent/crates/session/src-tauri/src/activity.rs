@@ -19,11 +19,14 @@ use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
 
 use crate::auth::Auth;
-use crate::idle_prompt;
 use crate::tray::PauseState;
+use crate::{external, idle_prompt};
 
 /// Cada cuánto se toma una muestra.
 const EVERY: Duration = Duration::from_secs(2);
+/// Durante una reunión o llamada, el usuario "está en la computadora" si usó el teclado o el
+/// mouse en este último tiempo.
+const AT_COMPUTER: Duration = Duration::from_secs(60);
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Type)]
 #[serde(rename_all = "snake_case")]
@@ -124,6 +127,13 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
                 idle_prompt::close(app);
             }
             last_state = state;
+        }
+
+        // Durante una reunión o llamada (la captura está en pausa) se anota cada minuto que sigue,
+        // y si el usuario vuelve a usar la computadora se le pregunta si sigue en ella.
+        if state == ActivityState::Paused {
+            let at_computer = matches!(idle::current(AT_COMPUTER), IdleState::Active);
+            external::tick(app, at_computer, now);
         }
 
         // Al volver de una ausencia, el panel pregunta qué hacer con ese tiempo (D2.6).

@@ -46,8 +46,9 @@ fn main() {
         .setup(move |app| {
             specta.mount_events(app);
             auth::init(app.handle())?;
-            app.manage(external::ExternalState::default());
             tray::create(app.handle())?;
+            // Después del ícono: si quedó una reunión en curso, la retoma con la captura en pausa.
+            external::init(app.handle())?;
             idle_prompt::init(app.handle())?;
             activity::start(app.handle())?;
             sync::start(app.handle());
