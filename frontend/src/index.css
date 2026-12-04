@@ -1,1 +1,58 @@
 @import "tailwindcss";
+
+/* Paleta grafito, la misma del panel del agente: superficies neutras, tres tonos de texto y un
+   solo acento (el dorado de Aura) para lo que está seleccionado o importa. Positivo, negativo y
+   aviso solo cuando significan algo (ganancia, pérdida, "Sin clasificar"). */
+@theme {
+  --color-page: #121214;
+  --color-sidebar: #0f0f10;
+  --color-surface: #161618;
+  --color-raised: #1e1e21;
+  --color-raised-hover: #26262a;
+  --color-line: #ededed14;
+  --color-line-strong: #ededed26;
+  --color-ink: #ededed;
+  --color-ink-2: #a1a1a6;
+  --color-ink-3: #85858b;
+  --color-accent: #e2c88f;
+  --color-positive: #4cc38a;
+  --color-negative: #e5484d;
+  --color-warn: #f0b35a;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"] {
+    accent-color: var(--color-accent);
+  }
+
+  /* El autocompletado del navegador no cambia el fondo de los campos. */
+  input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 100px var(--color-raised) inset;
+    -webkit-text-fill-color: var(--color-ink);
+    caret-color: var(--color-ink);
+  }
+
+  ::selection {
+    background: #e2c88f40;
+  }
+
+  * {
+    scrollbar-color: #2e2e32 transparent;
+  }
+}

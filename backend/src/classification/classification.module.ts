@@ -1,11 +1,11 @@
 // Clasificación de eventos por cliente y actividad.
 import { Module } from '@nestjs/common';
-import { AliasRule } from './rules/alias.rule';
-import { FolderPathRule } from './rules/folder-path.rule';
-import { SoftwareHeaderRule } from './rules/software-header.rule';
-import { TemporalRule } from './rules/temporal.rule';
+import { ClassificationController } from './classification.controller';
+import { ClassificationService } from './classification.service';
 
 @Module({
-  providers: [FolderPathRule, SoftwareHeaderRule, AliasRule, TemporalRule],
+  controllers: [ClassificationController],
+  providers: [ClassificationService],
+  exports: [ClassificationService],
 })
 export class ClassificationModule {}

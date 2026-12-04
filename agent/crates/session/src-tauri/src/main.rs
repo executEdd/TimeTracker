@@ -3,14 +3,30 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// La captura, los tramos y la inactividad viven en la biblioteca (`lib.rs`).
+mod activity;
 mod auth;
-mod capture;
+mod catalog;
 mod commands;
 mod external;
-mod idle;
-mod spans;
-mod storage;
+mod idle_prompt;
+mod manual;
+mod panel;
 mod sync;
+#[cfg(test)]
+mod test_server;
+mod tray;
+
+use tauri::{AppHandle, Manager};
+
+/// Guarda en la cola la reunión o llamada en curso y el tramo abierto. Se llama al salir, y antes
+/// en el botón Cerrar del panel para alcanzar a enviarlos; la segunda vez no hace nada.
+fn save_open_work(app: &AppHandle) {
+    if app.state::<external::ExternalState>().get().is_some() {
+        let _ = external::finish(app);
+    }
+    activity::stop(app);
+}
 
 fn main() {
     timetracker_common::logging::init("info");
@@ -22,7 +38,32 @@ fn main() {
     commands::export_bindings(&specta);
 
     tauri::Builder::default()
+        // Primero: si el agente ya corre en esta sesión, la segunda instancia solo muestra el panel.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::show_panel(app, None)
+        }))
         .invoke_handler(specta.invoke_handler())
-        .run(tauri::generate_context!())
-        .expect("no se pudo iniciar el agente");
+        .setup(move |app| {
+            specta.mount_events(app);
+            auth::init(app.handle())?;
+            app.manage(external::ExternalState::default());
+            tray::create(app.handle())?;
+            idle_prompt::init(app.handle())?;
+            activity::start(app.handle())?;
+            sync::start(app.handle());
+            panel::start_folder_refresh(app.handle());
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("no se pudo iniciar el agente")
+        .run(|app, event| match event {
+            // El agente vive en la bandeja: cerrar su última ventana no lo termina.
+            // Solo "Salir" (app.exit, con código) lo cierra.
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            // Al salir, se guarda la actividad externa en curso y la captura guarda el tramo abierto.
+            tauri::RunEvent::Exit => save_open_work(app),
+            _ => {}
+        });
 }

@@ -32,12 +32,795 @@ paths:
         "401":
           description: Token del agente inválido
 
+  /catalog/clients:
+    get:
+      summary: Clientes activos, con las pistas para clasificar
+      description: Lo usan el agente (carpetas para la captura de rutas, selector de cliente) y la web.
+      operationId: listClients
+      responses:
+        "200":
+          description: Clientes ordenados por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+        "401":
+          description: Sin token válido
+    post:
+      summary: Alta de cliente (ADMIN o SUPERUSER)
+      operationId: createClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "201":
+          description: Cliente creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "403":
+          description: Sin permiso
+
+  /catalog/processes:
+    get:
+      summary: Procesos (actividades del despacho) activos
+      operationId: listProcesses
+      responses:
+        "200":
+          description: Procesos ordenados por su número en el catálogo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Process"
+        "401":
+          description: Sin token válido
+    post:
+      summary: Alta de proceso (ADMIN o SUPERUSER); su número es el siguiente libre
+      operationId: createProcess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessInput"
+      responses:
+        "201":
+          description: Proceso creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Process"
+        "403":
+          description: Sin permiso
+        "409":
+          description: Ya existe un proceso con ese nombre
+
+  /catalog/processes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia un proceso (ADMIN o SUPERUSER)
+      operationId: updateProcess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessInput"
+      responses:
+        "200":
+          description: Proceso actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Process"
+        "404":
+          description: No existe
+
+  /catalog/clients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia un cliente (ADMIN o SUPERUSER)
+      description: Todos los campos son opcionales.
+      operationId: updateClient
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientInput"
+      responses:
+        "200":
+          description: Cliente actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Client"
+        "404":
+          description: No existe
+
+  /auth/login:
+    post:
+      summary: Inicia sesión con correo y contraseña
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Token JWT (12 h) y el usuario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token, user]
+                properties:
+                  access_token:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/SessionUser"
+        "401":
+          description: Correo o contraseña incorrectos
+
+  /me:
+    get:
+      summary: Usuario del token
+      operationId: me
+      responses:
+        "200":
+          description: Usuario
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionUser"
+
+  /users:
+    get:
+      summary: Usuarios con su costo por hora (ADMIN o SUPERUSER)
+      operationId: listUsers
+      responses:
+        "200":
+          description: Usuarios por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserRow"
+    post:
+      summary: Alta de usuario (ADMIN o SUPERUSER)
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, role, password]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                role:
+                  $ref: "#/components/schemas/Role"
+                password:
+                  type: string
+                  minLength: 6
+      responses:
+        "201":
+          description: Usuario creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+        "409":
+          description: Ya existe un usuario con ese correo
+
+  /users/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Cambia nombre, rol o si está activo (ADMIN o SUPERUSER)
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                role:
+                  $ref: "#/components/schemas/Role"
+                active:
+                  type: boolean
+      responses:
+        "200":
+          description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+
+  /users/{id}/cost:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      summary: Fija el costo por hora del usuario (ADMIN o SUPERUSER)
+      operationId: setUserCost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hourly_cost]
+              properties:
+                hourly_cost:
+                  type: number
+                  exclusiveMinimum: 0
+      responses:
+        "200":
+          description: Usuario con su costo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserRow"
+
+  /rates:
+    get:
+      summary: Tarifas por hora de los clientes (ADMIN o SUPERUSER)
+      operationId: listRates
+      responses:
+        "200":
+          description: Tarifas por cliente, la más reciente primero
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClientRate"
+    post:
+      summary: Alta de tarifa con vigencia
+      operationId: createRate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_id, hourly_rate, valid_from]
+              properties:
+                client_id:
+                  type: string
+                  format: uuid
+                hourly_rate:
+                  type: number
+                  exclusiveMinimum: 0
+                valid_from:
+                  type: string
+                  format: date
+                valid_to:
+                  type: [string, "null"]
+                  format: date
+      responses:
+        "201":
+          description: Tarifa creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientRate"
+        "409":
+          description: Se traslapa con otra tarifa del cliente
+
+  /rates/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Borra una tarifa
+      operationId: deleteRate
+      responses:
+        "200":
+          description: La tarifa borrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientRate"
+
+  /settings:
+    get:
+      summary: Ajustes del despacho (cualquier usuario)
+      operationId: getSettings
+      responses:
+        "200":
+          description: Ajustes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      summary: Guarda los ajustes (ADMIN o SUPERUSER)
+      operationId: saveSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Settings"
+      responses:
+        "200":
+          description: Ajustes guardados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
+  /classification/preview:
+    post:
+      summary: Cliente y proceso que se detectan en una ventana, sin guardar nada
+      description: El "Ahora" del panel del agente (D2.8). Aplica las reglas de ruta, encabezado y alias.
+      operationId: previewClassification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [window]
+              properties:
+                window:
+                  $ref: "./events.schema.json#/$defs/WindowInfo"
+      responses:
+        "200":
+          description: Lo detectado; `null` si ninguna regla acierta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassificationPreview"
+        "400":
+          description: Ventana inválida
+        "401":
+          description: Sin token válido
+
+  /agent/summary:
+    get:
+      summary: Resumen del día del usuario del token (el "Hoy" del panel del agente)
+      description: >-
+        Suma de los bloques del día local (America/Mexico_City) que no están descartados
+        (automáticos, ajustados y manuales), y cuántos de ellos siguen sin cliente.
+      operationId: agentSummary
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: Día local AAAA-MM-DD. Por defecto, hoy en México.
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSummary"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
+
+  /blocks:
+    get:
+      summary: Bloques de un día
+      description: OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+      operationId: listBlocks
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Día local AAAA-MM-DD
+          schema:
+            type: string
+            format: date
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Bloques del día
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
+    post:
+      summary: Registra una actividad manual del usuario del token
+      description: Crea un bloque con origin MANUAL y status PENDING (formulario de la web y del agente).
+      operationId: createBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewManualBlock"
+      responses:
+        "201":
+          description: Bloque creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "400":
+          description: Datos inválidos, o cliente o proceso inexistente
+        "401":
+          description: Sin token válido
+
+  /blocks/timeline:
+    get:
+      summary: Tramos con hora de los bloques de un día, para la línea de la jornada por hora
+      description: >-
+        Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un
+        tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una
+        división) no tienen tramos. Mismos permisos que GET /blocks.
+      operationId: blocksTimeline
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Día local AAAA-MM-DD
+          schema:
+            type: string
+            format: date
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Tramos del día en orden de inicio
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimelineSpan"
+        "400":
+          description: Fecha inválida
+        "401":
+          description: Sin token válido
+
+  /blocks/confirm:
+    post:
+      summary: Confirma unos bloques (`ids`) o todos los pendientes de un día (`date`)
+      description: Un bloque confirmado ya no se modifica ni se recalcula.
+      operationId: confirmBlocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  required: [ids]
+                  properties:
+                    ids:
+                      type: array
+                      items:
+                        type: string
+                        format: uuid
+                - type: object
+                  required: [date]
+                  properties:
+                    date:
+                      type: string
+                      format: date
+      responses:
+        "200":
+          description: Bloques confirmados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "409":
+          description: Algún bloque ya estaba confirmado o descartado
+
+  /blocks/merge:
+    post:
+      summary: Une bloques del mismo usuario y día en el primero
+      description: Suma los tiempos y junta los eventos; el resultado queda con el cliente y proceso del primero.
+      operationId: mergeBlocks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 2
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: Bloque resultante
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "400":
+          description: Bloques de distinto usuario o día
+        "409":
+          description: Algún bloque ya estaba confirmado o descartado
+
+  /blocks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    patch:
+      summary: Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
+      description: >-
+        Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a
+        ADJUSTED, para que la consolidación ya no lo rehaga.
+      operationId: updateBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BlockPatch"
+      responses:
+        "200":
+          description: Bloque actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+        "400":
+          description: Falta el motivo del ajuste o la causa del reproceso
+        "403":
+          description: El bloque es de otro usuario
+        "409":
+          description: El bloque ya está confirmado o descartado
+
+  /blocks/{id}/events:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    get:
+      summary: Eventos que forman un bloque, en orden
+      operationId: blockEvents
+      responses:
+        "200":
+          description: Eventos con el formato del contrato del agente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityEvent"
+
+  /blocks/{id}/split:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Separa parte del tiempo de un bloque en uno nuevo con otro cliente y proceso
+      description: El total del día no cambia.
+      operationId: splitBlock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seconds, client_id, process_id]
+              properties:
+                seconds:
+                  type: integer
+                  minimum: 60
+                client_id:
+                  type: string
+                  format: uuid
+                process_id:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: El bloque original (con el tiempo que le queda) y el nuevo
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Block"
+        "400":
+          description: La parte nueva no es menor que el bloque
+
+  /blocks/{id}/discard:
+    parameters:
+      - $ref: "#/components/parameters/BlockId"
+    post:
+      summary: Descarta un bloque pendiente (no cuenta en reportes)
+      operationId: discardBlock
+      responses:
+        "200":
+          description: Bloque descartado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Block"
+
+  /reports/profitability:
+    get:
+      summary: Rentabilidad por cliente (SUPERVISOR o superior)
+      description: >-
+        Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del
+        cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
+      operationId: reportProfitability
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por cliente
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProfitabilityRow"
+        "403":
+          description: OPERATOR no ve la rentabilidad
+
+  /reports/hours:
+    get:
+      summary: Horas confirmadas por cliente, proceso o usuario
+      description: OPERATOR ve solo las suyas.
+      operationId: reportHours
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - name: group_by
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [client, process, user]
+      responses:
+        "200":
+          description: Totales, de mayor a menor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HoursRow"
+
+  /reports/top-activities:
+    get:
+      summary: Actividades con más horas confirmadas, con el desglose por usuario
+      operationId: reportTopActivities
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: De mayor a menor
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TopActivityRow"
+
+  /reports/unregistered:
+    get:
+      summary: Tiempo registrado contra la jornada, por usuario y día hábil
+      description: Cuenta todo lo no descartado. Incluye los días en cero. Rango máximo de tres meses.
+      operationId: reportUnregistered
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por usuario y día hábil
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UnregisteredRow"
+
+  /reports/rework:
+    get:
+      summary: Reprocesos confirmados por cliente y causa
+      operationId: reportRework
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: Una fila por cliente con reprocesos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReworkRow"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+  parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: Primer día local, AAAA-MM-DD
+      schema:
+        type: string
+        format: date
+    To:
+      name: to
+      in: query
+      required: true
+      description: Último día local (incluido), AAAA-MM-DD
+      schema:
+        type: string
+        format: date
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BlockId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
 
   schemas:
     ActivityEvent:
@@ -55,6 +838,384 @@ components:
           items:
             $ref: "#/components/schemas/ActivityEvent"
 
+    Client:
+      type: object
+      required:
+        [id, name, rfc, type, active, responsible_user_id, aliases, folder_paths, aspel_companies]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        rfc:
+          type: string
+          description: Vacío si no se capturó
+        type:
+          type: string
+          enum: [FISICA, MORAL]
+        active:
+          type: boolean
+        responsible_user_id:
+          type: [string, "null"]
+          format: uuid
+        aliases:
+          type: array
+          items:
+            type: string
+        folder_paths:
+          type: array
+          description: Carpetas raíz del cliente, p. ej. Z:\Clientes\BS_ECOLOGICO
+          items:
+            type: string
+        aspel_companies:
+          type: array
+          description: Empresas de Aspel, p. ej. "Empresa 04"
+          items:
+            type: string
+
+    Process:
+      type: object
+      required: [id, code, name, color, executables, keywords, url_patterns, is_external, active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: integer
+          description: Número de la actividad en el catálogo del despacho (1–14)
+        name:
+          type: string
+        color:
+          type: string
+          description: Color en hexadecimal, p. ej. "#2563eb"
+        executables:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        url_patterns:
+          type: array
+          items:
+            type: string
+        is_external:
+          type: boolean
+          description: Actividad fuera de la computadora (reunión, llamada)
+        active:
+          type: boolean
+
+    ClientInput:
+      type: object
+      required: [name, rfc, type, active, responsible_user_id, aliases, folder_paths, aspel_companies]
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        rfc:
+          type: string
+          maxLength: 13
+        type:
+          type: string
+          enum: [FISICA, MORAL]
+        active:
+          type: boolean
+        responsible_user_id:
+          type: [string, "null"]
+          format: uuid
+        aliases:
+          type: array
+          items:
+            type: string
+        folder_paths:
+          type: array
+          items:
+            type: string
+        aspel_companies:
+          type: array
+          items:
+            type: string
+
+    ProcessInput:
+      type: object
+      required: [name, color, executables, keywords, url_patterns, is_external, active]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+        color:
+          type: string
+        executables:
+          type: array
+          items:
+            type: string
+        keywords:
+          type: array
+          items:
+            type: string
+        url_patterns:
+          type: array
+          items:
+            type: string
+        is_external:
+          type: boolean
+        active:
+          type: boolean
+
+    Role:
+      type: string
+      enum: [OPERATOR, SUPERVISOR, ADMIN, SUPERUSER]
+
+    SessionUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/Role"
+
+    UserRow:
+      allOf:
+        - $ref: "#/components/schemas/SessionUser"
+        - type: object
+          required: [active, hourly_cost]
+          properties:
+            active:
+              type: boolean
+            hourly_cost:
+              type: [number, "null"]
+              description: Costo por hora en MXN; null si no se ha capturado
+
+    ClientRate:
+      type: object
+      required: [id, client_id, client_name, hourly_rate, valid_from, valid_to]
+      properties:
+        id:
+          type: string
+          format: uuid
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        hourly_rate:
+          type: number
+        valid_from:
+          type: string
+          format: date
+        valid_to:
+          type: [string, "null"]
+          format: date
+          description: null = vigente
+
+    Settings:
+      type: object
+      required: [idle_threshold_minutes, workday_hours]
+      properties:
+        idle_threshold_minutes:
+          type: number
+          minimum: 3
+          maximum: 10
+        workday_hours:
+          type: number
+          minimum: 1
+          maximum: 12
+
+    ClassificationPreview:
+      type: object
+      required: [client, process, classified_by]
+      properties:
+        client:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+        process:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [id, code, name, color]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                code:
+                  type: integer
+                name:
+                  type: string
+                color:
+                  type: string
+        classified_by:
+          type: string
+          enum: [FOLDER, HEADER, ALIAS, NONE]
+          description: Regla que encontró al cliente
+
+    AgentSummary:
+      type: object
+      required: [date, total_seconds, unclassified_blocks]
+      properties:
+        date:
+          type: string
+          format: date
+        total_seconds:
+          type: integer
+        unclassified_blocks:
+          type: integer
+          description: Grupos [proceso] del día sin cliente, como "Sin clasificar"
+
+    NewManualBlock:
+      type: object
+      description: Duración en `seconds` (web) o `duration_seconds` (agente); una de las dos.
+      required: [client_id, process_id, date]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        process_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+          description: Día local (America/Mexico_City), AAAA-MM-DD
+        seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+        duration_seconds:
+          type: integer
+          minimum: 60
+          maximum: 86400
+        notes:
+          type: string
+          maxLength: 500
+
+    Block:
+      type: object
+      required:
+        - id
+        - user_id
+        - date
+        - client_id
+        - client_name
+        - process_id
+        - process_name
+        - process_color
+        - measured_seconds
+        - adjusted_seconds
+        - adjust_reason
+        - origin
+        - status
+        - tools
+        - notes
+        - is_rework
+        - rework_cause
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+          description: Día local (America/Mexico_City)
+        client_id:
+          type: [string, "null"]
+          format: uuid
+          description: null = "Sin clasificar"
+        client_name:
+          type: [string, "null"]
+        process_id:
+          type: [string, "null"]
+          format: uuid
+        process_name:
+          type: string
+          description: '"Sin proceso" si no se detectó'
+        process_color:
+          type: string
+        measured_seconds:
+          type: integer
+        adjusted_seconds:
+          type: [integer, "null"]
+          description: Si no es null, es el tiempo que vale
+        adjust_reason:
+          type: [string, "null"]
+        origin:
+          type: string
+          enum: [AUTO, ADJUSTED, MANUAL]
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, DISCARDED]
+        tools:
+          type: array
+          items:
+            type: string
+        notes:
+          type: [string, "null"]
+        is_rework:
+          type: boolean
+        rework_cause:
+          type: [string, "null"]
+          enum: [CLIENT, FIRM, null]
+
+    TimelineSpan:
+      type: object
+      required: [block_id, started_at, ended_at]
+      properties:
+        block_id:
+          type: string
+          format: uuid
+        started_at:
+          type: string
+          format: date-time
+          description: UTC (RFC 3339 terminado en Z)
+        ended_at:
+          type: string
+          format: date-time
+          description: UTC (RFC 3339 terminado en Z)
+
+    BlockPatch:
+      type: object
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        process_id:
+          type: string
+          format: uuid
+        adjusted_seconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        adjust_reason:
+          type: string
+          maxLength: 300
+        is_rework:
+          type: boolean
+        rework_cause:
+          type: [string, "null"]
+          enum: [CLIENT, FIRM, null]
+        notes:
+          type: [string, "null"]
+          maxLength: 500
+
     IngestResult:
       type: object
       required: [accepted, duplicates]
@@ -62,4 +1223,92 @@ components:
         accepted:
           type: integer
         duplicates:
+          type: integer
+
+    ProfitabilityRow:
+      type: object
+      required: [client_id, client_name, seconds, cost, revenue, margin, margin_pct]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        seconds:
+          type: integer
+        cost:
+          type: number
+        revenue:
+          type: number
+        margin:
+          type: number
+        margin_pct:
+          type: number
+
+    HoursRow:
+      type: object
+      required: [id, name, seconds]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        seconds:
+          type: integer
+
+    TopActivityRow:
+      type: object
+      required: [process_id, process_name, process_color, seconds, by_user]
+      properties:
+        process_id:
+          type: string
+        process_name:
+          type: string
+        process_color:
+          type: string
+        seconds:
+          type: integer
+        by_user:
+          type: array
+          items:
+            type: object
+            required: [user_id, user_name, seconds]
+            properties:
+              user_id:
+                type: string
+                format: uuid
+              user_name:
+                type: string
+              seconds:
+                type: integer
+
+    UnregisteredRow:
+      type: object
+      required: [user_id, user_name, date, registered_seconds, workday_seconds]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_name:
+          type: string
+        date:
+          type: string
+          format: date
+        registered_seconds:
+          type: integer
+        workday_seconds:
+          type: integer
+
+    ReworkRow:
+      type: object
+      required: [client_id, client_name, client_caused, firm_caused]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        client_name:
+          type: string
+        client_caused:
+          type: integer
+        firm_caused:
           type: integer

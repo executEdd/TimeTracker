@@ -24,6 +24,531 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog/clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clientes activos, con las pistas para clasificar
+         * @description Lo usan el agente (carpetas para la captura de rutas, selector de cliente) y la web.
+         */
+        get: operations["listClients"];
+        put?: never;
+        /** Alta de cliente (ADMIN o SUPERUSER) */
+        post: operations["createClient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Procesos (actividades del despacho) activos */
+        get: operations["listProcesses"];
+        put?: never;
+        /** Alta de proceso (ADMIN o SUPERUSER); su número es el siguiente libre */
+        post: operations["createProcess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/processes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cambia un proceso (ADMIN o SUPERUSER) */
+        patch: operations["updateProcess"];
+        trace?: never;
+    };
+    "/catalog/clients/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia un cliente (ADMIN o SUPERUSER)
+         * @description Todos los campos son opcionales.
+         */
+        patch: operations["updateClient"];
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Inicia sesión con correo y contraseña */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usuario del token */
+        get: operations["me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usuarios con su costo por hora (ADMIN o SUPERUSER) */
+        get: operations["listUsers"];
+        put?: never;
+        /** Alta de usuario (ADMIN o SUPERUSER) */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Cambia nombre, rol o si está activo (ADMIN o SUPERUSER) */
+        patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/users/{id}/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Fija el costo por hora del usuario (ADMIN o SUPERUSER) */
+        put: operations["setUserCost"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tarifas por hora de los clientes (ADMIN o SUPERUSER) */
+        get: operations["listRates"];
+        put?: never;
+        /** Alta de tarifa con vigencia */
+        post: operations["createRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/rates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Borra una tarifa */
+        delete: operations["deleteRate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ajustes del despacho (cualquier usuario) */
+        get: operations["getSettings"];
+        /** Guarda los ajustes (ADMIN o SUPERUSER) */
+        put: operations["saveSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/classification/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cliente y proceso que se detectan en una ventana, sin guardar nada
+         * @description El "Ahora" del panel del agente (D2.8). Aplica las reglas de ruta, encabezado y alias.
+         */
+        post: operations["previewClassification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumen del día del usuario del token (el "Hoy" del panel del agente)
+         * @description Suma de los bloques del día local (America/Mexico_City) que no están descartados (automáticos, ajustados y manuales), y cuántos de ellos siguen sin cliente.
+         */
+        get: operations["agentSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bloques de un día
+         * @description OPERATOR ve solo los suyos. SUPERVISOR o superior ve los de todos, o los de `user_id`.
+         */
+        get: operations["listBlocks"];
+        put?: never;
+        /**
+         * Registra una actividad manual del usuario del token
+         * @description Crea un bloque con origin MANUAL y status PENDING (formulario de la web y del agente).
+         */
+        post: operations["createBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tramos con hora de los bloques de un día, para la línea de la jornada por hora
+         * @description Junta los eventos seguidos de un mismo bloque (con menos de un minuto entre ellos) en un tramo. Sin los bloques descartados. Los bloques sin eventos (manuales o partes de una división) no tienen tramos. Mismos permisos que GET /blocks.
+         */
+        get: operations["blocksTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirma unos bloques (`ids`) o todos los pendientes de un día (`date`)
+         * @description Un bloque confirmado ya no se modifica ni se recalcula.
+         */
+        post: operations["confirmBlocks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Une bloques del mismo usuario y día en el primero
+         * @description Suma los tiempos y junta los eventos; el resultado queda con el cliente y proceso del primero.
+         */
+        post: operations["mergeBlocks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
+         * @description Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a ADJUSTED, para que la consolidación ya no lo rehaga.
+         */
+        patch: operations["updateBlock"];
+        trace?: never;
+    };
+    "/blocks/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        /** Eventos que forman un bloque, en orden */
+        get: operations["blockEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Separa parte del tiempo de un bloque en uno nuevo con otro cliente y proceso
+         * @description El total del día no cambia.
+         */
+        post: operations["splitBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/blocks/{id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Descarta un bloque pendiente (no cuenta en reportes) */
+        post: operations["discardBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/profitability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rentabilidad por cliente (SUPERVISOR o superior)
+         * @description Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
+         */
+        get: operations["reportProfitability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Horas confirmadas por cliente, proceso o usuario
+         * @description OPERATOR ve solo las suyas.
+         */
+        get: operations["reportHours"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/top-activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actividades con más horas confirmadas, con el desglose por usuario */
+        get: operations["reportTopActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/unregistered": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tiempo registrado contra la jornada, por usuario y día hábil
+         * @description Cuenta todo lo no descartado. Incluye los días en cero. Rango máximo de tres meses.
+         */
+        get: operations["reportUnregistered"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/rework": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reprocesos confirmados por cliente y causa */
+        get: operations["reportRework"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -34,9 +559,241 @@ export interface components {
             batch_id: string;
             events: components["schemas"]["events.schema"][];
         };
+        Client: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Vacío si no se capturó */
+            rfc: string;
+            /** @enum {string} */
+            type: "FISICA" | "MORAL";
+            active: boolean;
+            /** Format: uuid */
+            responsible_user_id: string | null;
+            aliases: string[];
+            /** @description Carpetas raíz del cliente, p. ej. Z:\Clientes\BS_ECOLOGICO */
+            folder_paths: string[];
+            /** @description Empresas de Aspel, p. ej. "Empresa 04" */
+            aspel_companies: string[];
+        };
+        Process: {
+            /** Format: uuid */
+            id: string;
+            /** @description Número de la actividad en el catálogo del despacho (1–14) */
+            code: number;
+            name: string;
+            /** @description Color en hexadecimal, p. ej. "#2563eb" */
+            color: string;
+            executables: string[];
+            keywords: string[];
+            url_patterns: string[];
+            /** @description Actividad fuera de la computadora (reunión, llamada) */
+            is_external: boolean;
+            active: boolean;
+        };
+        ClientInput: {
+            name: string;
+            rfc: string;
+            /** @enum {string} */
+            type: "FISICA" | "MORAL";
+            active: boolean;
+            /** Format: uuid */
+            responsible_user_id: string | null;
+            aliases: string[];
+            folder_paths: string[];
+            aspel_companies: string[];
+        };
+        ProcessInput: {
+            name: string;
+            color: string;
+            executables: string[];
+            keywords: string[];
+            url_patterns: string[];
+            is_external: boolean;
+            active: boolean;
+        };
+        /** @enum {string} */
+        Role: "OPERATOR" | "SUPERVISOR" | "ADMIN" | "SUPERUSER";
+        SessionUser: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["Role"];
+        };
+        UserRow: components["schemas"]["SessionUser"] & {
+            active: boolean;
+            /** @description Costo por hora en MXN; null si no se ha capturado */
+            hourly_cost: number | null;
+        };
+        ClientRate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            hourly_rate: number;
+            /** Format: date */
+            valid_from: string;
+            /**
+             * Format: date
+             * @description null = vigente
+             */
+            valid_to: string | null;
+        };
+        Settings: {
+            idle_threshold_minutes: number;
+            workday_hours: number;
+        };
+        ClassificationPreview: {
+            client: null | {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            process: null | {
+                /** Format: uuid */
+                id: string;
+                code: number;
+                name: string;
+                color: string;
+            };
+            /**
+             * @description Regla que encontró al cliente
+             * @enum {string}
+             */
+            classified_by: "FOLDER" | "HEADER" | "ALIAS" | "NONE";
+        };
+        AgentSummary: {
+            /** Format: date */
+            date: string;
+            total_seconds: number;
+            /** @description Grupos [proceso] del día sin cliente, como "Sin clasificar" */
+            unclassified_blocks: number;
+        };
+        /** @description Duración en `seconds` (web) o `duration_seconds` (agente); una de las dos. */
+        NewManualBlock: {
+            /** Format: uuid */
+            client_id: string;
+            /** Format: uuid */
+            process_id: string;
+            /**
+             * Format: date
+             * @description Día local (America/Mexico_City), AAAA-MM-DD
+             */
+            date: string;
+            seconds?: number;
+            duration_seconds?: number;
+            notes?: string;
+        };
+        Block: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * Format: date
+             * @description Día local (America/Mexico_City)
+             */
+            date: string;
+            /**
+             * Format: uuid
+             * @description null = "Sin clasificar"
+             */
+            client_id: string | null;
+            client_name: string | null;
+            /** Format: uuid */
+            process_id: string | null;
+            /** @description "Sin proceso" si no se detectó */
+            process_name: string;
+            process_color: string;
+            measured_seconds: number;
+            /** @description Si no es null, es el tiempo que vale */
+            adjusted_seconds: number | null;
+            adjust_reason: string | null;
+            /** @enum {string} */
+            origin: "AUTO" | "ADJUSTED" | "MANUAL";
+            /** @enum {string} */
+            status: "PENDING" | "CONFIRMED" | "DISCARDED";
+            tools: string[];
+            notes: string | null;
+            is_rework: boolean;
+            /** @enum {string|null} */
+            rework_cause: "CLIENT" | "FIRM" | null;
+        };
+        TimelineSpan: {
+            /** Format: uuid */
+            block_id: string;
+            /**
+             * Format: date-time
+             * @description UTC (RFC 3339 terminado en Z)
+             */
+            started_at: string;
+            /**
+             * Format: date-time
+             * @description UTC (RFC 3339 terminado en Z)
+             */
+            ended_at: string;
+        };
+        BlockPatch: {
+            /** Format: uuid */
+            client_id?: string;
+            /** Format: uuid */
+            process_id?: string;
+            adjusted_seconds?: number;
+            adjust_reason?: string;
+            is_rework?: boolean;
+            /** @enum {string|null} */
+            rework_cause?: "CLIENT" | "FIRM" | null;
+            notes?: string | null;
+        };
         IngestResult: {
             accepted: number;
             duplicates: number;
+        };
+        ProfitabilityRow: {
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            seconds: number;
+            cost: number;
+            revenue: number;
+            margin: number;
+            margin_pct: number;
+        };
+        HoursRow: {
+            id: string;
+            name: string;
+            seconds: number;
+        };
+        TopActivityRow: {
+            process_id: string;
+            process_name: string;
+            process_color: string;
+            seconds: number;
+            by_user: {
+                /** Format: uuid */
+                user_id: string;
+                user_name: string;
+                seconds: number;
+            }[];
+        };
+        UnregisteredRow: {
+            /** Format: uuid */
+            user_id: string;
+            user_name: string;
+            /** Format: date */
+            date: string;
+            registered_seconds: number;
+            workday_seconds: number;
+        };
+        ReworkRow: {
+            /** Format: uuid */
+            client_id: string;
+            client_name: string;
+            client_caused: number;
+            firm_caused: number;
         };
         /**
          * Format: date-time
@@ -74,6 +831,21 @@ export interface components {
              */
             external_type?: "call" | "meeting" | "authority" | "out_of_office";
             note?: string;
+            /**
+             * Format: uuid
+             * @description Cliente que eligió el usuario (manual, botón rápido o inactivo reasignado).
+             */
+            client_id?: string;
+            /**
+             * Format: uuid
+             * @description Proceso que eligió el usuario.
+             */
+            process_id?: string;
+            /**
+             * @description Qué decidió el usuario en el aviso de inactividad: no contar, sumar a lo anterior o reasignar.
+             * @enum {string}
+             */
+            idle_resolution?: "discard" | "keep" | "reassign";
             $defs: {
                 /**
                  * Format: date-time
@@ -91,10 +863,17 @@ export interface components {
                     tab_title?: string;
                 };
             };
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description Primer día local, AAAA-MM-DD */
+        From: string;
+        /** @description Último día local (incluido), AAAA-MM-DD */
+        To: string;
+        Id: string;
+        BlockId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -129,6 +908,1023 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listClients: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Clientes ordenados por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"][];
+                };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientInput"];
+            };
+        };
+        responses: {
+            /** @description Cliente creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listProcesses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Procesos ordenados por su número en el catálogo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"][];
+                };
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessInput"];
+            };
+        };
+        responses: {
+            /** @description Proceso creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ya existe un proceso con ese nombre */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessInput"];
+            };
+        };
+        responses: {
+            /** @description Proceso actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Process"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientInput"];
+            };
+        };
+        responses: {
+            /** @description Cliente actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Client"];
+                };
+            };
+            /** @description No existe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Token JWT (12 h) y el usuario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        access_token: string;
+                        user: components["schemas"]["SessionUser"];
+                    };
+                };
+            };
+            /** @description Correo o contraseña incorrectos */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuario */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUser"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usuarios por nombre */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"][];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: email */
+                    email: string;
+                    role: components["schemas"]["Role"];
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Usuario creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+            /** @description Ya existe un usuario con ese correo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    role?: components["schemas"]["Role"];
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Usuario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+        };
+    };
+    setUserCost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    hourly_cost: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Usuario con su costo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRow"];
+                };
+            };
+        };
+    };
+    listRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tarifas por cliente, la más reciente primero */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRate"][];
+                };
+            };
+        };
+    };
+    createRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    client_id: string;
+                    hourly_rate: number;
+                    /** Format: date */
+                    valid_from: string;
+                    /** Format: date */
+                    valid_to?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Tarifa creada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRate"];
+                };
+            };
+            /** @description Se traslapa con otra tarifa del cliente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La tarifa borrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientRate"];
+                };
+            };
+        };
+    };
+    getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ajustes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    saveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Settings"];
+            };
+        };
+        responses: {
+            /** @description Ajustes guardados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    previewClassification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    window: components["schemas"]["WindowInfo"];
+                };
+            };
+        };
+        responses: {
+            /** @description Lo detectado; `null` si ninguna regla acierta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationPreview"];
+                };
+            };
+            /** @description Ventana inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agentSummary: {
+        parameters: {
+            query?: {
+                /** @description Día local AAAA-MM-DD. Por defecto, hoy en México. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSummary"];
+                };
+            };
+            /** @description Fecha inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listBlocks: {
+        parameters: {
+            query: {
+                /** @description Día local AAAA-MM-DD */
+                date: string;
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bloques del día */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description Fecha inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewManualBlock"];
+            };
+        };
+        responses: {
+            /** @description Bloque creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Datos inválidos, o cliente o proceso inexistente */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    blocksTimeline: {
+        parameters: {
+            query: {
+                /** @description Día local AAAA-MM-DD */
+                date: string;
+                user_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tramos del día en orden de inicio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineSpan"][];
+                };
+            };
+            /** @description Fecha inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin token válido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                } | {
+                    /** Format: date */
+                    date: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Bloques confirmados */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description Algún bloque ya estaba confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mergeBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Bloque resultante */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Bloques de distinto usuario o día */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Algún bloque ya estaba confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockPatch"];
+            };
+        };
+        responses: {
+            /** @description Bloque actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Falta el motivo del ajuste o la causa del reproceso */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque es de otro usuario */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El bloque ya está confirmado o descartado */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    blockEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eventos con el formato del contrato del agente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["events.schema"][];
+                };
+            };
+        };
+    };
+    splitBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    seconds: number;
+                    /** Format: uuid */
+                    client_id: string;
+                    /** Format: uuid */
+                    process_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description El bloque original (con el tiempo que le queda) y el nuevo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"][];
+                };
+            };
+            /** @description La parte nueva no es menor que el bloque */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    discardBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["BlockId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bloque descartado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Block"];
+                };
+            };
+        };
+    };
+    reportProfitability: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por cliente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfitabilityRow"][];
+                };
+            };
+            /** @description OPERATOR no ve la rentabilidad */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportHours: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+                group_by: "client" | "process" | "user";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totales, de mayor a menor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HoursRow"][];
+                };
+            };
+        };
+    };
+    reportTopActivities: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description De mayor a menor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopActivityRow"][];
+                };
+            };
+        };
+    };
+    reportUnregistered: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por usuario y día hábil */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnregisteredRow"][];
+                };
+            };
+        };
+    };
+    reportRework: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Una fila por cliente con reprocesos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReworkRow"][];
+                };
             };
         };
     };

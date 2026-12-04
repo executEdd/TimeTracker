@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AdminModule } from './admin/admin.module';
+import { AgentModule } from './agent/agent.module';
 import { AuthModule } from './auth/auth.module';
 import { BlocksModule } from './blocks/blocks.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -19,6 +21,8 @@ import { ReprocessingModule } from './reprocessing/reprocessing.module';
     ConfigModule.forRoot({ isGlobal: true, load: [configuration] }),
     CommonModule,
     AuthModule,
+    AdminModule,
+    AgentModule,
     IngestModule,
     CatalogModule,
     ClassificationModule,

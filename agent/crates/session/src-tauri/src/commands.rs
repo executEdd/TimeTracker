@@ -2,8 +2,196 @@
 //! `ui/src/bindings.ts`, que va en el repo: se regenera con `pnpm dev:agent` o `cargo test`,
 //! y la CI falla si quedó desactualizado.
 
+use std::time::Duration;
+
+use tauri::{AppHandle, State};
+
+use crate::activity::{ActivityNow, CurrentActivity};
+use crate::auth::{self, Auth, SessionChanged, SessionUser};
+use crate::catalog::{self, Catalog};
+use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, ExternalState};
+use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
+use crate::manual::{self, ManualActivity};
+use crate::panel::{self, Detected, TodaySummary};
+use crate::sync::{self, SyncChanged};
+use crate::tray::{self, PauseChanged, PauseState};
+
+/// Cuánto espera el botón Cerrar a que llegue lo pendiente al backend.
+const QUIT_SEND_LIMIT: Duration = Duration::from_secs(3);
+
 pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![])
+    tauri_specta::Builder::<tauri::Wry>::new()
+        .commands(tauri_specta::collect_commands![
+            is_paused,
+            set_paused,
+            current_activity,
+            open_panel,
+            session_user,
+            login,
+            logout,
+            catalog,
+            pending_idle,
+            resolve_idle,
+            current_external,
+            start_external,
+            finish_external,
+            classify_now,
+            today_summary,
+            save_manual,
+            open_day,
+            quit
+        ])
+        .events(tauri_specta::collect_events![
+            PauseChanged,
+            ActivityNow,
+            SessionChanged,
+            SyncChanged,
+            IdleAsked,
+            ExternalChanged
+        ])
+}
+
+/// Lo que el agente está registrando ahora (el panel lo pide al abrirse; después escucha
+/// el evento `ActivityNow`).
+#[tauri::command]
+#[specta::specta]
+fn current_activity(state: State<'_, CurrentActivity>) -> Option<ActivityNow> {
+    state.get()
+}
+
+/// Abre el panel de la bandeja (al responder el aviso "¿Sigues ahí?").
+#[tauri::command]
+#[specta::specta]
+fn open_panel(app: AppHandle) {
+    tray::show_panel(&app, None);
+}
+
+/// Cierra el agente por completo (botón Cerrar del panel). Antes guarda la actividad en curso y
+/// envía lo pendiente, hasta `QUIT_SEND_LIMIT`, para que la revisión del día quede completa; lo
+/// que no alcance queda en la cola y se envía al volver a abrirlo.
+#[tauri::command]
+#[specta::specta]
+async fn quit(app: AppHandle) {
+    crate::save_open_work(&app);
+    sync::flush(&app, QUIT_SEND_LIMIT).await;
+    app.exit(0);
+}
+
+/// Si la captura está en pausa.
+#[tauri::command]
+#[specta::specta]
+fn is_paused(state: State<'_, PauseState>) -> bool {
+    state.get()
+}
+
+/// Pausa o reanuda la captura (botón Pausa del panel).
+#[tauri::command]
+#[specta::specta]
+fn set_paused(app: AppHandle, paused: bool) {
+    tray::set_paused(&app, paused);
+}
+
+/// El usuario con la sesión iniciada, o `null` si hay que pedir correo y contraseña.
+#[tauri::command]
+#[specta::specta]
+fn session_user(state: State<'_, Auth>) -> Option<SessionUser> {
+    state.user()
+}
+
+/// Inicia sesión (`POST /auth/login`) y guarda el token cifrado.
+#[tauri::command]
+#[specta::specta]
+async fn login(app: AppHandle, email: String, password: String) -> Result<SessionUser, String> {
+    auth::login(&app, &email, &password).await
+}
+
+/// Cierra la sesión y borra el token guardado.
+#[tauri::command]
+#[specta::specta]
+fn logout(app: AppHandle) {
+    auth::logout(&app);
+}
+
+/// Clientes y procesos activos para los selectores.
+#[tauri::command]
+#[specta::specta]
+async fn catalog(app: AppHandle) -> Result<Catalog, String> {
+    catalog::fetch(&app).await
+}
+
+/// El tiempo inactivo que falta responder, si hay.
+#[tauri::command]
+#[specta::specta]
+fn pending_idle(state: State<'_, PendingIdle>) -> Option<IdleAsk> {
+    state.get()
+}
+
+/// Respuesta a "¿Qué deseas hacer con este tiempo?". Reasignar exige `client_id` y `process_id`.
+#[tauri::command]
+#[specta::specta]
+fn resolve_idle(
+    app: AppHandle,
+    choice: IdleChoice,
+    client_id: Option<String>,
+    process_id: Option<String>,
+) -> Result<(), String> {
+    idle_prompt::resolve(&app, choice, client_id, process_id)
+}
+
+/// La reunión, llamada o visita en curso, si hay.
+#[tauri::command]
+#[specta::specta]
+fn current_external(state: State<'_, ExternalState>) -> Option<ExternalNow> {
+    state.get()
+}
+
+/// Empieza una reunión, llamada o visita de autoridad con el cliente y proceso elegidos.
+/// Pausa la captura hasta terminarla.
+#[tauri::command]
+#[specta::specta]
+fn start_external(
+    app: AppHandle,
+    kind: ExternalKind,
+    client_id: String,
+    client_name: String,
+    process_id: String,
+) -> Result<ExternalNow, String> {
+    external::start(&app, kind, client_id, client_name, process_id)
+}
+
+/// Termina la actividad en curso: la guarda y reanuda la captura.
+#[tauri::command]
+#[specta::specta]
+fn finish_external(app: AppHandle) -> Result<(), String> {
+    external::finish(&app)
+}
+
+/// Cliente y proceso que el backend detecta en la ventana activa (el "Ahora" del panel).
+#[tauri::command]
+#[specta::specta]
+async fn classify_now(app: AppHandle) -> Result<Option<Detected>, String> {
+    panel::classify_now(&app).await
+}
+
+/// Total del día y bloques sin clasificar (el "Hoy" del panel).
+#[tauri::command]
+#[specta::specta]
+async fn today_summary(app: AppHandle) -> Result<TodaySummary, String> {
+    panel::today(&app).await
+}
+
+/// Guarda una actividad manual (`POST /blocks`). Necesita conexión.
+#[tauri::command]
+#[specta::specta]
+async fn save_manual(app: AppHandle, activity: ManualActivity) -> Result<(), String> {
+    manual::save(&app, activity).await
+}
+
+/// "Ver mi día": abre la revisión diaria de la web en el navegador.
+#[tauri::command]
+#[specta::specta]
+fn open_day(app: AppHandle) -> Result<(), String> {
+    panel::open_day(&app)
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

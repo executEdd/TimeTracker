@@ -1,0 +1,52 @@
+// Confirmación de "Cerrar TimeTracker" dentro del panel: al cerrar, el agente deja de registrar
+// hasta que se vuelva a abrir (o hasta el siguiente inicio de sesión de Windows).
+import { m } from 'motion/react';
+import { useState } from 'react';
+
+const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
+
+export default function QuitConfirm({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const [closing, setClosing] = useState(false);
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="rounded-xl border border-white/6 bg-raised px-4 py-3 text-center">
+        <p className="font-medium">¿Cerrar TimeTracker?</p>
+        <p className="mt-1 text-ink-3 text-xs">
+          Dejaré de registrar tu tiempo hasta que vuelvas a abrirme. Lo que llevas hoy ya está
+          guardado.
+        </p>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onMouseDown={noFocusOnClick}
+          onClick={onCancel}
+          disabled={closing}
+          className="h-9 rounded-lg text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+        >
+          Volver
+        </button>
+        <m.button
+          type="button"
+          onMouseDown={noFocusOnClick}
+          whileTap={{ scale: 0.97 }}
+          disabled={closing}
+          onClick={() => {
+            setClosing(true);
+            onConfirm();
+          }}
+          className="h-9 rounded-lg bg-red-500/90 font-medium text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-red-400 focus-visible:outline-offset-2 disabled:opacity-60"
+        >
+          {closing ? 'Cerrando…' : 'Cerrar'}
+        </m.button>
+      </div>
+    </div>
+  );
+}

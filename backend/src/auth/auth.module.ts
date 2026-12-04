@@ -4,7 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AgentTokenGuard } from './agent-token.guard';
+import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
+import { RolesGuard } from './roles';
 
 @Module({
   imports: [
@@ -14,7 +16,8 @@ import { JwtStrategy } from './jwt.strategy';
       useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET') }),
     }),
   ],
-  providers: [JwtStrategy, AgentTokenGuard],
-  exports: [AgentTokenGuard],
+  controllers: [AuthController],
+  providers: [JwtStrategy, AgentTokenGuard, RolesGuard],
+  exports: [AgentTokenGuard, JwtModule],
 })
 export class AuthModule {}

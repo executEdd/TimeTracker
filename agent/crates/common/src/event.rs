@@ -21,14 +21,43 @@ pub enum EventKind {
     Window {
         window: WindowInfo,
     },
-    Idle,
+    Idle {
+        idle_resolution: IdleResolution,
+        #[serde(flatten)]
+        assignment: Assignment,
+    },
     External {
         external_type: ExternalType,
+        #[serde(flatten)]
+        assignment: Assignment,
     },
     Manual {
         #[serde(skip_serializing_if = "Option::is_none")]
         note: Option<String>,
+        #[serde(flatten)]
+        assignment: Assignment,
     },
+}
+
+/// Cliente y proceso que eligió el usuario (actividad manual, botón rápido o tiempo inactivo reasignado).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Assignment {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub process_id: Option<Uuid>,
+}
+
+/// Qué decidió el usuario en el aviso de inactividad.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IdleResolution {
+    /// No cuenta.
+    Discard,
+    /// Suma al bloque de la actividad anterior.
+    Keep,
+    /// Va al cliente y proceso de client_id y process_id.
+    Reassign,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,6 +108,14 @@ mod tests {
         }
     }
 
+    /// Cliente y proceso de ejemplo (BS Ecológico en el seed del backend).
+    fn assigned() -> Assignment {
+        Assignment {
+            client_id: Some("00000000-0000-4000-8000-000000000001".parse().unwrap()),
+            process_id: Some("6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f".parse().unwrap()),
+        }
+    }
+
     #[test]
     fn coincide_con_los_ejemplos_del_contrato() {
         let cases = [
@@ -122,7 +159,22 @@ mod tests {
                     "9c2d4e6f-1a3b-4c5d-8e7f-0a1b2c3d4e5f",
                     "2026-12-02T15:12:30Z",
                     "2026-12-02T15:20:00Z",
-                    EventKind::Idle,
+                    EventKind::Idle {
+                        idle_resolution: IdleResolution::Discard,
+                        assignment: Assignment::default(),
+                    },
+                ),
+            ),
+            (
+                fixture!("idle-reasignado"),
+                event(
+                    "4b6d8f0a-1c2e-4a5b-9c7d-8e9f0a1b2c3d",
+                    "2026-12-02T18:00:00Z",
+                    "2026-12-02T18:25:00Z",
+                    EventKind::Idle {
+                        idle_resolution: IdleResolution::Reassign,
+                        assignment: assigned(),
+                    },
                 ),
             ),
             (
@@ -133,6 +185,7 @@ mod tests {
                     "2026-12-02T16:45:00Z",
                     EventKind::External {
                         external_type: ExternalType::Meeting,
+                        assignment: assigned(),
                     },
                 ),
             ),
@@ -144,6 +197,7 @@ mod tests {
                     "2026-12-02T17:30:00Z",
                     EventKind::Manual {
                         note: Some("Revisión de pólizas en papel".into()),
+                        assignment: assigned(),
                     },
                 ),
             ),
@@ -153,7 +207,10 @@ mod tests {
                     "2f4a6b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c",
                     "2026-12-02T17:30:00Z",
                     "2026-12-02T17:40:00Z",
-                    EventKind::Manual { note: None },
+                    EventKind::Manual {
+                        note: None,
+                        assignment: Assignment::default(),
+                    },
                 ),
             ),
         ];

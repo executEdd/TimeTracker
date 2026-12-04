@@ -7,6 +7,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Captura, tramos e inactividad (src/lib.rs). El nombre es distinto al del binario porque en
+# Windows una biblioteca y un binario con el mismo nombre chocan en el archivo .pdb.
+[lib]
+name = "timetracker_session_core"
+path = "src/lib.rs"
+
 [build-dependencies]
 tauri-build.workspace = true
 
@@ -16,6 +22,7 @@ tauri = { workspace = true, features = ["tray-icon"] }
 tauri-specta = { workspace = true, features = ["derive", "typescript"] }
 specta.workspace = true
 specta-typescript.workspace = true
+tauri-plugin-single-instance.workspace = true
 rusqlite.workspace = true
 tokio.workspace = true
 reqwest.workspace = true
@@ -32,7 +39,9 @@ windows = { workspace = true, features = [
     "Win32_Security",
     "Win32_Security_Cryptography",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage", # VARIANT a partir de un número (condiciones de UI Automation)
     "Win32_System_Ole",
+    "Win32_System_RemoteDesktop",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_System_Variant",

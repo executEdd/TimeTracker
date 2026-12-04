@@ -25,29 +25,62 @@
  *
  * EVENTOS
  *   'aura-statechange'   detail: { state, previous }
+ *
+ * CÓMO CAMBIA DE ESTADO
+ *   Es un solo dibujo que se transforma, no dos que se funden: los ojos cambian de forma
+ *   (abiertos, entrecerrados, sonrisa, cerrados, sorpresa), los adornos de cada estado (z,
+ *   chispas, ondas, puntos, aro de alerta) aparecen y se desvanecen, los colores del núcleo
+ *   y del borde se mezclan, y los movimientos en bucle (saltar, sacudirse) terminan
+ *   volviendo suave a su lugar. Además, algunos cambios tienen su propio gesto: despertar,
+ *   dormirse, sobresaltarse, calmarse, agacharse antes de celebrar, levantar la mirada para
+ *   pensar e inclinarse para escuchar.
  */
 (function () {
   const C = { navy: '#0F1B2D', ivory: '#F6F2EA', gold: '#C6A15B', gold2: '#E2C88F' };
   const STATES = ['idle', 'hello', 'listen', 'think', 'talk', 'alert', 'happy', 'sleep'];
+  const EASE = 'cubic-bezier(.22,1,.36,1)';
   let uidCounter = 0;
 
   const CSS = `
   :host{display:inline-block;position:relative;width:var(--aura-size,160px);aspect-ratio:1/1;
         background:var(--aura-bg,transparent);border-radius:var(--aura-radius,0);overflow:hidden;
-        --k:var(--aura-speed,1);line-height:0;vertical-align:middle}
+        --k:var(--aura-speed,1);--eye:.45s;line-height:0;vertical-align:middle}
   :host([hidden]){display:none}
   svg{width:100%;height:100%;overflow:visible}
-  .enter{animation:crIn .28s ease-out}
-  @keyframes crIn{from{transform:scale(.92);opacity:.35}to{transform:scale(1);opacity:1}}
   .fb{transform-box:fill-box;transform-origin:center}
+  .tr,.act{transform-origin:100px 160px}
+
+  /* Ojos: cambian de forma con una transición de la propiedad d. */
+  .eye{transition:d calc(var(--eye)*var(--k)) ${EASE}}
+  .eyes{transition:opacity calc(.5s*var(--k)) ease}
+  [data-s=sleep] .eyes{opacity:.8}
+  .blink{animation:crBlink calc(5s*var(--k)) infinite}
+  [data-s=sleep] .blink,[data-s=happy] .blink,[data-s=alert] .blink{animation:none}
+  @keyframes crBlink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
+  .scan{animation:crScan calc(2.6s*var(--k)) ease-in-out infinite}
+  @keyframes crScan{0%,100%{transform:translate(-5px,-6px)}50%{transform:translate(6px,-6px)}}
+  .look{transition:transform .12s ease-out}
+
+  /* Adornos de cada estado: siempre dibujados, visibles solo en su estado. */
+  .acc{opacity:0;transition:opacity calc(.4s*var(--k)) ease}
+  [data-s=sleep] .a-sleep,[data-s=happy] .a-happy,[data-s=listen] .a-listen,
+  [data-s=think] .a-think,[data-s=talk] .a-talk,[data-s=alert] .a-alert,
+  [data-s=hello] .a-hello{opacity:1}
+
+  /* Núcleo y borde: los colores se mezclan al cambiar. */
+  .cA,.cB{transition:stop-color calc(.5s*var(--k)) ease}
+  .cA{stop-color:${C.gold2}} .cB{stop-color:${C.gold}}
+  [data-s=alert] .cA{stop-color:#FFD38A} [data-s=alert] .cB{stop-color:#E08A2E}
+  .rim{stroke:#CFE0F5;transition:stroke calc(.5s*var(--k)) ease}
+  [data-s=alert] .rim{stroke:#F2C27A}
+  .glow{transition:opacity calc(.8s*var(--k)) ease;opacity:1}
+  [data-s=sleep] .glow{opacity:.45}
+  .core{animation:crBreath calc(3.2s*var(--k)) ease-in-out infinite}
+  @keyframes crBreath{0%,100%{transform:scale(.88);opacity:.75}50%{transform:scale(1.16);opacity:1}}
+
+  /* Movimientos continuos. */
   .float{animation:crFloat calc(4s*var(--k)) ease-in-out infinite}
   @keyframes crFloat{50%{transform:translateY(-7px)}}
-  .blink{animation:crBlink calc(5s*var(--k)) infinite}
-  @keyframes crBlink{0%,91%,97%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}}
-  .core{animation:crBreath calc(3.2s*var(--k)) ease-in-out infinite}
-  .core.fast{animation-duration:calc(1.1s*var(--k))}
-  .core.slow{animation-duration:calc(6s*var(--k));opacity:.45}
-  @keyframes crBreath{0%,100%{transform:scale(.88);opacity:.75}50%{transform:scale(1.16);opacity:1}}
   .shine{animation:crShine calc(6s*var(--k)) ease-in-out infinite}
   @keyframes crShine{0%,55%{transform:translateX(-150px)}100%{transform:translateX(150px)}}
   .ripple{animation:crRipple calc(2.4s*var(--k)) ease-out infinite}
@@ -55,85 +88,112 @@
   .spin{transform-origin:100px 100px;animation:crSpin calc(2.6s*var(--k)) linear infinite}
   .spin.rev{animation-direction:reverse;animation-duration:calc(4s*var(--k))}
   @keyframes crSpin{to{transform:rotate(360deg)}}
-  .scan{animation:crScan calc(2.6s*var(--k)) ease-in-out infinite}
-  @keyframes crScan{0%,100%{transform:translate(-5px,-6px)}50%{transform:translate(6px,-6px)}}
   .talk{animation:crTalk calc(.9s*var(--k)) ease-in-out infinite}
   @keyframes crTalk{0%,100%{transform:scaleY(.25)}25%{transform:scaleY(1)}45%{transform:scaleY(.45)}70%{transform:scaleY(.9)}}
-  .shake{animation:crShake calc(1.8s*var(--k)) ease-in-out infinite}
-  @keyframes crShake{0%,30%,100%{transform:translateX(0)}5%{transform:translateX(-5px)}10%{transform:translateX(5px)}15%{transform:translateX(-4px)}20%{transform:translateX(3px)}25%{transform:translateX(-1px)}}
   .flash{animation:crFlash calc(1.8s*var(--k)) ease-in-out infinite}
   @keyframes crFlash{0%,100%{opacity:.15}15%{opacity:1}}
-  .jump{transform-box:fill-box;transform-origin:50% 100%;animation:crJump calc(1.3s*var(--k)) cubic-bezier(.3,.7,.4,1) infinite}
-  @keyframes crJump{0%,100%{transform:translateY(0) scale(1.07,.93)}35%{transform:translateY(-22px) scale(.96,1.04)}65%{transform:translateY(0) scale(1.06,.94)}80%{transform:translateY(-4px) scale(1)}}
   .spark{animation:crSpark calc(1.3s*var(--k)) ease-out infinite}
   @keyframes crSpark{0%{transform:scale(0) rotate(0);opacity:0}30%{transform:scale(1.2) rotate(45deg);opacity:1}100%{transform:scale(.4) rotate(90deg);opacity:0}}
   .z{animation:crZ calc(3.6s*var(--k)) ease-in infinite;opacity:0}
   @keyframes crZ{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(18px,-46px);opacity:0}}
-  .hello{animation:crHello calc(4.5s*var(--k)) cubic-bezier(.3,1.4,.5,1) 1 forwards}
-  @keyframes crHello{0%{transform:scale(0);opacity:0}30%{transform:scale(1.08);opacity:1}45%,100%{transform:scale(1);opacity:1}}
   .wave{transform-box:fill-box;transform-origin:50% 100%;animation:crWave calc(1.1s*var(--k)) ease-in-out infinite}
   @keyframes crWave{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(16deg)}}
-  .look{transition:transform .12s ease-out}
+
+  /* Bucles del cuerpo por estado. Empiezan y terminan en reposo para entrar sin saltos. */
+  .jump{animation:crJump calc(1.4s*var(--k)) cubic-bezier(.3,.7,.4,1) infinite}
+  @keyframes crJump{0%,100%{transform:none}20%{transform:translateY(2px) scale(1.04,.96)}50%{transform:translateY(-10px) scale(.98,1.02)}75%{transform:translateY(0) scale(1.02,.98)}}
+  .shake{animation:crShake calc(1.8s*var(--k)) ease-in-out infinite}
+  @keyframes crShake{0%,30%,100%{transform:translateX(0)}5%{transform:translateX(-4px)}10%{transform:translateX(4px)}15%{transform:translateX(-3px)}20%{transform:translateX(2px)}25%{transform:translateX(-1px)}}
+
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
   `;
 
-  function render(state, id, glass, floorShadow) {
-    const amber = state === 'alert';
-    const coreA = amber ? '#FFD38A' : C.gold2, coreB = amber ? '#E08A2E' : C.gold;
-    const coreCls = 'core fb' + ({ think: ' fast', talk: ' fast', alert: ' fast', sleep: ' slow' }[state] || '');
-    const eyeRect = (y, h) => `<rect x="80" y="${y}" width="11" height="${h}" rx="5.5" fill="${C.ivory}"/><rect x="109" y="${y}" width="11" height="${h}" rx="5.5" fill="${C.ivory}"/>`;
-    const arc = (d, w, op = 1) => `<path d="${d}" fill="none" stroke="${C.ivory}" stroke-width="${w}" stroke-linecap="round" opacity="${op}"/>`;
+  // Forma de cada ojo como cuatro curvas con la misma estructura, para poder pasar de una a
+  // otra con una transición: centro x, línea media y, ancho, borde de arriba y de abajo.
+  // Si el borde de abajo queda por encima de la línea media, el ojo es una media luna.
+  function eyePath(x, y, w, top, bottom) {
+    const a = 0.552;
+    const up = (y - top) * a, down = (bottom - y) * a;
+    const f = n => +n.toFixed(2);
+    return `M${f(x - w)} ${f(y)}C${f(x - w)} ${f(y - up)} ${f(x - w * a)} ${f(top)} ${f(x)} ${f(top)}` +
+      `C${f(x + w * a)} ${f(top)} ${f(x + w)} ${f(y - up)} ${f(x + w)} ${f(y)}` +
+      `C${f(x + w)} ${f(y + down)} ${f(x + w * a)} ${f(bottom)} ${f(x)} ${f(bottom)}` +
+      `C${f(x - w * a)} ${f(bottom)} ${f(x - w)} ${f(y + down)} ${f(x - w)} ${f(y)}Z`;
+  }
+  const EYE = {
+    open: [98, 5.5, 86, 110],     // reposo, saludo, hablando
+    tall: [97, 5.5, 83, 111],     // escuchando
+    short: [97, 5.5, 88, 106],    // pensando
+    smile: [100, 7.5, 92, 96.5],  // celebrando: media luna hacia arriba
+    closed: [99, 6.5, 100, 102.5],// dormido: línea curva hacia abajo
+    wide: [97, 8, 89, 105],       // alerta: ojos redondos
+  };
+  const EYE_OF = { idle: 'open', hello: 'open', talk: 'open', listen: 'tall', think: 'short', happy: 'smile', sleep: 'closed', alert: 'wide' };
+  const LOOP_OF = { happy: 'jump', alert: 'shake' };
 
-    let eyes;
-    if (state === 'happy') eyes = arc('M78 100 Q85.5 89 93 100', 4.5) + arc('M107 100 Q114.5 89 122 100', 4.5);
-    else if (state === 'sleep') eyes = arc('M79 99 Q85.5 104 92 99', 3.5, .8) + arc('M108 99 Q114.5 104 121 99', 3.5, .8);
-    else if (state === 'think') eyes = `<g class="scan"><g class="blink fb">${eyeRect(88, 18)}</g></g>`;
-    else if (state === 'listen') eyes = `<g class="blink fb">${eyeRect(83, 28)}</g>`;
-    else if (state === 'alert') eyes = `<circle cx="85.5" cy="97" r="8" fill="${C.ivory}"/><circle cx="114.5" cy="97" r="8" fill="${C.ivory}"/><circle cx="85.5" cy="97" r="3.4" fill="${C.navy}"/><circle cx="114.5" cy="97" r="3.4" fill="${C.navy}"/>`;
-    else eyes = `<g class="blink fb">${eyeRect(86, 24)}</g>`;
+  // Gesto propio de algunos cambios: duración (ms), velocidad de los ojos (s) y movimiento.
+  const GESTURES = {
+    wake: { ms: 1000, eye: 0.9, kf: [{ transform: 'translateY(5px) scale(1.04,.94)' }, { transform: 'translateY(-4px) scale(.97,1.05)', offset: .45 }, { transform: 'none' }] },
+    sleep: { ms: 1300, eye: 0.8, kf: [{ transform: 'none' }, { transform: 'translateY(5px) scale(1.03,.96)', offset: .4 }, { transform: 'none' }] },
+    startle: { ms: 400, eye: 0.15, kf: [{ transform: 'none' }, { transform: 'translateY(-7px) scale(1.08)', offset: .3 }, { transform: 'none' }] },
+    calm: { ms: 900, eye: 0.6, kf: [{ transform: 'none' }, { transform: 'translateY(3px) scale(1.04,.97)', offset: .35 }, { transform: 'none' }] },
+    crouch: { ms: 380, eye: 0.3, kf: [{ transform: 'none' }, { transform: 'translateY(4px) scale(1.06,.93)', offset: .6 }, { transform: 'none' }] },
+    lookup: { ms: 600, eye: 0.45, kf: [{ transform: 'none' }, { transform: 'translateY(-3px) rotate(-4deg)', offset: .4 }, { transform: 'none' }] },
+    lean: { ms: 500, eye: 0.4, kf: [{ transform: 'none' }, { transform: 'scale(1.05)', offset: .45 }, { transform: 'none' }] },
+  };
+  function gestureFor(from, to) {
+    if (from === to) return null;
+    if (to === 'sleep') return 'sleep';
+    if (from === 'sleep') return 'wake';
+    if (to === 'alert') return 'startle';
+    if (from === 'alert') return 'calm';
+    if (to === 'happy') return 'crouch';
+    if (to === 'think') return 'lookup';
+    if (to === 'listen') return 'lean';
+    return null;
+  }
 
-    let behind = '', inside = '', front = '';
+  function render(id, glass, floorShadow) {
     const star = (x, y, s = 1) => `M${x} ${y - 9 * s} l${2.6 * s} ${6.4 * s} ${6.4 * s} ${2.6 * s} ${-6.4 * s} ${2.6 * s} ${-2.6 * s} ${6.4 * s} ${-2.6 * s} ${-6.4 * s} ${-6.4 * s} ${-2.6 * s} ${6.4 * s} ${-2.6 * s}z`;
-    if (state === 'listen') behind = [0, .8, 1.6].map(d => `<circle cx="100" cy="100" r="60" fill="none" stroke="${C.gold2}" stroke-width="1.5" class="ripple fb" style="animation-delay:calc(${d}s*var(--k))"/>`).join('');
-    if (state === 'think') {
-      const pts = (angles, r, rad, fill, op) => angles.map(a => `<circle cx="${(100 + r * Math.cos(a * Math.PI / 180)).toFixed(2)}" cy="${(100 + r * Math.sin(a * Math.PI / 180)).toFixed(2)}" r="${rad}" fill="${fill}" opacity="${op}"/>`).join('');
-      inside = `<g class="spin">${pts([0, 120, 240], 30, 3.4, C.gold2, 1)}</g><g class="spin rev">${pts([60, 180, 300], 44, 2, '#fff', .7)}</g>`;
-    }
-    if (state === 'talk') front = `<ellipse cx="100" cy="123" rx="7" ry="5" fill="${C.ivory}" class="talk fb"/>`;
-    if (state === 'alert') {
-      behind = `<circle cx="100" cy="100" r="68" fill="none" stroke="#E8A64A" stroke-width="2.5" class="flash"/>`;
-      front = `<g class="flash"><circle cx="158" cy="44" r="13" fill="#E8A64A"/><rect x="156" y="35" width="4" height="11" rx="2" fill="${C.navy}"/><circle cx="158" cy="51" r="2.2" fill="${C.navy}"/></g>`;
-    }
-    if (state === 'happy') front = [[34, 50, 0], [166, 40, .25], [160, 150, .5], [40, 148, .75], [100, 18, .4]]
-      .map(([x, y, d]) => `<path d="${star(x, y)}" fill="${C.gold2}" class="spark fb" style="animation-delay:calc(${d}s*var(--k))"/>`).join('');
-    if (state === 'sleep') front = [0, 1.2, 2.4].map((d, i) => `<text x="140" y="60" font-family="Cormorant Garamond,Georgia,serif" font-weight="600" font-size="${14 + i * 4}" fill="${C.gold2}" class="z" style="animation-delay:calc(${d}s*var(--k))">z</text>`).join('');
-    if (state === 'hello') front = `<g class="wave"><path d="${star(155, 74, 1.2)}" fill="${C.gold2}"/></g><path d="M93 118 Q100 125 107 118" fill="none" stroke="${C.gold2}" stroke-width="2.6" stroke-linecap="round"/>`;
+    const pts = (angles, r, rad, fill, op) => angles.map(a => `<circle cx="${(100 + r * Math.cos(a * Math.PI / 180)).toFixed(2)}" cy="${(100 + r * Math.sin(a * Math.PI / 180)).toFixed(2)}" r="${rad}" fill="${fill}" opacity="${op}"/>`).join('');
+    const delay = d => `style="animation-delay:calc(${d}s*var(--k))"`;
 
-    const wrap = state === 'happy' ? 'jump' : state === 'alert' ? 'shake' : state === 'hello' ? 'hello fb' : 'float';
+    const ripples = `<g class="acc a-listen">${[0, .8, 1.6].map(d => `<circle cx="100" cy="100" r="60" fill="none" stroke="${C.gold2}" stroke-width="1.5" class="ripple fb" ${delay(d)}/>`).join('')}</g>`;
+    const ring = `<g class="acc a-alert"><circle cx="100" cy="100" r="68" fill="none" stroke="#E8A64A" stroke-width="2.5" class="flash"/></g>`;
+    const thinking = `<g class="acc a-think"><g class="spin">${pts([0, 120, 240], 30, 3.4, C.gold2, 1)}</g><g class="spin rev">${pts([60, 180, 300], 44, 2, '#fff', .7)}</g></g>`;
+    const core = r => `<g class="glow"><circle cx="100" cy="100" r="${r}" fill="url(#${id}c)" class="core fb"/></g>`;
     const glassStops = glass === 'solid'
       ? `<stop offset="0" stop-color="#5A78A3"/><stop offset=".6" stop-color="#22365A"/><stop offset="1" stop-color="#0F1B2D"/>`
       : `<stop offset="0" stop-color="#9FB6D6" stop-opacity=".55"/><stop offset=".7" stop-color="#2A4266" stop-opacity=".55"/><stop offset="1" stop-color="#0F1B2D" stop-opacity=".88"/>`;
+    const sparks = `<g class="acc a-happy">${[[34, 50, 0], [166, 40, .25], [160, 150, .5], [40, 148, .75], [100, 18, .4]].map(([x, y, d]) => `<path d="${star(x, y)}" fill="${C.gold2}" class="spark fb" ${delay(d)}/>`).join('')}</g>`;
+    const zs = `<g class="acc a-sleep">${[0, 1.2, 2.4].map((d, i) => `<text x="140" y="60" font-family="Cormorant Garamond,Georgia,serif" font-weight="600" font-size="${14 + i * 4}" fill="${C.gold2}" class="z" ${delay(d)}>z</text>`).join('')}</g>`;
+    const badge = `<g class="acc a-alert"><g class="flash"><circle cx="158" cy="44" r="13" fill="#E8A64A"/><rect x="156" y="35" width="4" height="11" rx="2" fill="${C.navy}"/><circle cx="158" cy="51" r="2.2" fill="${C.navy}"/></g></g>`;
+    const mouth = `<g class="acc a-talk"><ellipse cx="100" cy="123" rx="7" ry="5" fill="${C.ivory}" class="talk fb"/></g>`;
+    const hello = `<g class="acc a-hello"><g class="wave"><path d="${star(155, 74, 1.2)}" fill="${C.gold2}"/></g><path d="M93 118 Q100 125 107 118" fill="none" stroke="${C.gold2}" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    const pupils = `<g class="acc a-alert"><circle cx="85.5" cy="97" r="3.4" fill="${C.navy}"/><circle cx="114.5" cy="97" r="3.4" fill="${C.navy}"/></g>`;
 
-    return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" class="enter" role="img" aria-label="Asistente Aura: ${state}">
+    return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img">
       <defs>
         <radialGradient id="${id}g" cx="40%" cy="30%" r="80%">${glassStops}</radialGradient>
-        <radialGradient id="${id}c"><stop offset="0" stop-color="${coreA}"/><stop offset=".5" stop-color="${coreB}" stop-opacity=".7"/><stop offset="1" stop-color="${coreB}" stop-opacity="0"/></radialGradient>
+        <radialGradient id="${id}c"><stop offset="0" class="cA"/><stop offset=".5" class="cB" stop-opacity=".7"/><stop offset="1" class="cB" stop-opacity="0"/></radialGradient>
         <linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <clipPath id="${id}k"><circle cx="100" cy="100" r="60"/></clipPath>
       </defs>
       ${floorShadow ? `<ellipse cx="100" cy="186" rx="38" ry="5" fill="#000" opacity=".22"/>` : ''}
-      <g class="${wrap}">
-        ${behind}
-        <circle cx="100" cy="100" r="40" fill="url(#${id}c)" class="${coreCls}"/>
-        ${glass === 'solid' ? '' : inside}
-        <circle cx="100" cy="100" r="60" fill="url(#${id}g)" stroke="${amber ? '#F2C27A' : '#CFE0F5'}" stroke-opacity=".55" stroke-width="1.2"/>
-        ${glass === 'solid' ? `<circle cx="100" cy="100" r="30" fill="url(#${id}c)" class="${coreCls}" opacity=".55"/>` + inside : ''}
+      <g class="float"><g class="act"><g class="tr">
+        ${ripples}${ring}
+        ${core(40)}
+        ${glass === 'solid' ? '' : thinking}
+        <circle cx="100" cy="100" r="60" fill="url(#${id}g)" class="rim" stroke-opacity=".55" stroke-width="1.2"/>
+        ${glass === 'solid' ? `<g opacity=".55">${core(30)}</g>` + thinking : ''}
         <g clip-path="url(#${id}k)"><g transform="rotate(25 100 100)"><rect x="70" y="20" width="26" height="160" fill="url(#${id}s)" class="shine"/></g></g>
         <path d="M60 78 A44 44 0 0 1 96 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
         <circle cx="140" cy="132" r="3" fill="#fff" opacity=".5"/>
-        <g class="look">${eyes}</g>
-        ${front}
-      </g>
+        <g class="look"><g class="scanner"><g class="eyes"><g class="blink fb">
+          <path class="eye" data-x="85.5" fill="${C.ivory}"/><path class="eye" data-x="114.5" fill="${C.ivory}"/>
+        </g>${pupils}</g></g></g>
+        ${mouth}${hello}${sparks}${zs}${badge}
+      </g></g></g>
     </svg>`;
   }
 
@@ -149,17 +209,24 @@
       this._box = this._root.getElementById('box');
       this._onMove = this._onMove.bind(this);
       this._timer = null;
+      this._shown = null;
     }
 
-    connectedCallback() { this._applyVars(); this._draw(); this._syncFollow(); }
+    connectedCallback() {
+      this._applyVars();
+      this._build();
+      this._syncFollow();
+      // Aparece una sola vez, con un crecimiento suave.
+      this._animate(this._root.querySelector('.act'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 450);
+    }
     disconnectedCallback() { window.removeEventListener('mousemove', this._onMove); clearTimeout(this._timer); }
 
     attributeChangedCallback(name, oldV, newV) {
       if (!this.isConnected || oldV === newV) return;
       if (name === 'state') {
-        this._draw();
+        this._apply();
         this.dispatchEvent(new CustomEvent('aura-statechange', { detail: { state: this.state, previous: oldV || 'idle' }, bubbles: true }));
-      } else if (name === 'glass' || name === 'no-shadow') this._draw();
+      } else if (name === 'glass' || name === 'no-shadow') this._build();
       else if (name === 'follow') this._syncFollow();
       else this._applyVars();
     }
@@ -182,14 +249,68 @@
       return this;
     }
 
+    get _k() { return parseFloat(this.getAttribute('speed')) || 1; }
+
     _applyVars() {
       const set = (v, a) => { const val = this.getAttribute(a); val ? this.style.setProperty(v, val) : this.style.removeProperty(v); };
       set('--aura-size', 'size'); set('--aura-bg', 'background'); set('--aura-radius', 'radius'); set('--aura-speed', 'speed');
     }
 
-    _draw() {
-      this._box.innerHTML = render(this.state, this._id, this.getAttribute('glass') === 'solid' ? 'solid' : 'clear', !this.hasAttribute('no-shadow'));
+    // Dibuja el personaje una vez; los cambios de estado solo lo transforman (_apply).
+    _build() {
+      this._box.innerHTML = render(this._id, this.getAttribute('glass') === 'solid' ? 'solid' : 'clear', !this.hasAttribute('no-shadow'));
+      this._svg = this._box.querySelector('svg');
       this._look = this._box.querySelector('.look');
+      this._shown = null;
+      this._loop = null;
+      this._apply();
+    }
+
+    _apply() {
+      const to = this.state, from = this._shown;
+      if (from === to) return;
+      this._shown = to;
+      const svg = this._svg;
+      svg.setAttribute('aria-label', 'Asistente Aura: ' + to);
+
+      const gesture = from && GESTURES[gestureFor(from, to)];
+      svg.style.setProperty('--eye', (gesture ? gesture.eye : 0.45) + 's');
+      svg.dataset.s = to;
+      if (gesture) this._animate(svg.querySelector('.tr'), gesture.kf, gesture.ms);
+
+      // Ojos: misma estructura de curvas, así la transición de d los transforma. Sin soporte
+      // para transicionar d (WebKitGTK), cambian de golpe, sin romper nada.
+      const [y, w, top, bottom] = EYE[EYE_OF[to]];
+      for (const eye of svg.querySelectorAll('.eye')) {
+        const d = eyePath(+eye.dataset.x, y, w, top, bottom);
+        eye.setAttribute('d', d);
+        eye.style.d = `path("${d}")`;
+      }
+      if (!['idle', 'listen'].includes(to) && this._look) this._look.removeAttribute('transform');
+
+      this._setLoop(svg.querySelector('.scanner'), to === 'think' ? 'scan' : null);
+      this._setLoop(svg.querySelector('.act'), LOOP_OF[to] || null);
+    }
+
+    // Cambia el movimiento en bucle de `el` sin saltos: el anterior vuelve suave a reposo
+    // desde donde estaba, y recién entonces empieza el nuevo.
+    _setLoop(el, cls) {
+      if (!el) return;
+      el.dataset.want = cls || '';
+      const prev = el.dataset.loop || '';
+      if (prev === (cls || '')) return;
+      el.dataset.loop = cls || '';
+      const start = () => { if (cls && el.dataset.want === cls) el.classList.add(cls); };
+      if (!prev) return start();
+      const current = getComputedStyle(el).transform;
+      el.classList.remove(prev);
+      const settle = current && current !== 'none' ? this._animate(el, [{ transform: current }, { transform: 'none' }], 350) : null;
+      if (settle) settle.finished.then(start, start); else start();
+    }
+
+    _animate(el, keyframes, ms) {
+      if (!el || !el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+      return el.animate(keyframes, { duration: ms * this._k, easing: EASE });
     }
 
     _syncFollow() {

@@ -1,1 +1,20 @@
 @import "tailwindcss";
+
+/* Paleta grafito del agente: superficies neutras, tres tonos de texto y un solo acento
+   (el dorado del personaje), reservado para lo que está vivo: el punto de grabación y el
+   cronómetro. */
+@theme {
+  --color-surface: #161618;
+  --color-raised: #1e1e21;
+  --color-raised-hover: #26262a;
+  --color-ink: #ededed;
+  --color-ink-2: #a1a1a6;
+  --color-ink-3: #6e6e73;
+  --color-accent: #e2c88f;
+}
+
+/* La ventana es transparente en Windows: solo se ve el recuadro redondeado. */
+html,
+body {
+  background: transparent;
+}

@@ -1,21 +1,88 @@
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { mockLogin } from './api/mock';
+import { type Session, setSession } from './auth/session';
 import { pages } from './pages';
 import { routes } from './routes';
+import { useMemoryStorage } from './test/memory-storage';
 
-const render = (path: string) =>
-  renderToString(
-    <RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />,
-  );
+// Las rutas tienen loaders: se espera a que el router termine de cargar antes de renderizar.
+async function load(path: string) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  if (!router.state.initialized) {
+    await new Promise<void>((resolve) => {
+      const unsubscribe = router.subscribe((state) => {
+        if (state.initialized) {
+          unsubscribe();
+          resolve();
+        }
+      });
+    });
+  }
+  return router;
+}
+
+const render = async (path: string) => renderToString(<RouterProvider router={await load(path)} />);
+
+const loginAs = (user: string) => setSession(mockLogin(user) as Session);
+
+beforeEach(() => {
+  useMemoryStorage();
+});
 
 describe('rutas', () => {
-  it.each(pages)('$path muestra $label y la marca en el menú', ({ path, label }) => {
-    const html = render(path);
+  it.each(pages)('$path muestra $label y la marca en el menú', async ({ path, label }) => {
+    loginAs('admin');
+    const html = await render(path);
     expect(html).toContain(`${label}</h1>`);
 
     const active = html.match(/<a [^>]*aria-current="page"[^>]*>/g) ?? [];
     expect(active).toHaveLength(1);
     expect(active[0]).toContain(`href="${path}"`);
+  });
+
+  it('ya no existe la sección de reglas aprendidas', () => {
+    expect(pages.map(({ path }) => path)).not.toContain('/reglas');
+  });
+});
+
+describe('menú según el rol', () => {
+  it('un contador no ve "Usuarios y tarifas"', async () => {
+    loginAs('contador1');
+    const html = await render('/revision');
+    expect(html).not.toContain('href="/usuarios"');
+    expect(html).toContain('href="/reportes"');
+  });
+
+  it('un contador que entra directo a /usuarios vuelve al inicio', async () => {
+    loginAs('contador1');
+    const router = await load('/usuarios');
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('el administrador sí ve "Usuarios y tarifas"', async () => {
+    loginAs('admin');
+    expect(await render('/revision')).toContain('href="/usuarios"');
+  });
+});
+
+describe('login', () => {
+  it('sin sesión, cualquier sección redirige a /login', async () => {
+    const router = await load('/reportes');
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
+  it('/login muestra el formulario y no el menú', async () => {
+    const html = await render('/login');
+    expect(html).toContain('Iniciar sesión</h1>');
+    expect(html).toContain('type="password"');
+    expect(html).not.toContain('href="/revision"');
+  });
+
+  it('con sesión, /login lleva al inicio', async () => {
+    loginAs('contador1');
+    const router = await load('/login');
+    expect(router.state.location.pathname).toBe('/');
   });
 });

@@ -1,0 +1,9 @@
+{
+  "event_id": "4b6d8f0a-1c2e-4a5b-9c7d-8e9f0a1b2c3d",
+  "kind": "idle",
+  "started_at": "2026-12-02T18:00:00Z",
+  "ended_at": "2026-12-02T18:25:00Z",
+  "idle_resolution": "reassign",
+  "client_id": "00000000-0000-4000-8000-000000000001",
+  "process_id": "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
+}

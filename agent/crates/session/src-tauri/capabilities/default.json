@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permisos de las ventanas del agente",
   "windows": ["*"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-close"]
 }

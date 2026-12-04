@@ -1,5 +1,8 @@
 // Reportes por cliente, actividad, usuario y reprocesos.
 import { Module } from '@nestjs/common';
+import { ReportsController } from './reports.controller';
 
-@Module({})
+@Module({
+  controllers: [ReportsController],
+})
 export class ReportsModule {}

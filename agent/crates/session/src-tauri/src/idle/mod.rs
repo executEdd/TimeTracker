@@ -1,4 +1,6 @@
 //! Inactividad.
 
-mod detector;
-mod prompt;
+pub mod detector;
+pub mod prompt;
+
+pub use detector::{IdleState, current};
