@@ -309,6 +309,7 @@ function BlockRow({
               <BlockNote
                 key={block.notes ?? ''}
                 block={block}
+                locked={locked}
                 aiEnabled={aiEnabled}
                 onPatch={onPatch}
               />

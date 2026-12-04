@@ -1,6 +1,6 @@
 // Nota del bloque (qué se hizo), bajo su trazabilidad. Con IA (decisión 010), "Escribir con IA"
 // propone el texto a partir de los programas y títulos del bloque; el contador lo revisa y lo
-// guarda. Un bloque confirmado solo muestra su nota.
+// guarda. Un bloque confirmado, o el día de otro usuario, solo muestra su nota.
 import { Sparkles } from 'lucide-react';
 import { useId, useState } from 'react';
 import { api } from '../../api/client';
@@ -12,10 +12,13 @@ import { Textarea } from '../ui/controls';
 
 export default function BlockNote({
   block,
+  locked,
   aiEnabled,
   onPatch,
 }: {
   block: Block;
+  /** Confirmado o de solo lectura: no se edita. */
+  locked: boolean;
   aiEnabled: boolean;
   onPatch: (id: string, patch: BlockPatch) => void;
 }) {
@@ -25,7 +28,7 @@ export default function BlockNote({
   const [error, setError] = useState<string | null>(null);
   const noteId = useId();
 
-  if (block.status !== 'PENDING') {
+  if (locked) {
     return saved ? <p className="text-ink-2 text-sm">Nota: {saved}</p> : null;
   }
 
