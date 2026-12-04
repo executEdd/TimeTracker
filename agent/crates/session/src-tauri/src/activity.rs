@@ -93,8 +93,6 @@ pub fn stop(app: &AppHandle) {
 }
 
 fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
-    // De config.json (`auth::init` lo carga antes de arrancar la captura).
-    let threshold = app.state::<Auth>().idle_threshold();
     let queue = open_queue(app);
     let mut spans = SpanBuilder::new();
     let mut window: Option<WindowInfo> = None;
@@ -104,6 +102,8 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
 
     loop {
         let now = Utc::now();
+        // En cada vuelta: si el administrador cambia el umbral en Ajustes, aplica sin reiniciar.
+        let threshold = app.state::<Auth>().idle_threshold();
         let idle_state = idle::current(threshold);
         let state = if app.state::<PauseState>().get() {
             ActivityState::Paused
