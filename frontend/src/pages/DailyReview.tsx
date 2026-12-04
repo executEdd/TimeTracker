@@ -6,6 +6,7 @@ import type { Block, BlockPatch, Client, Process } from '../api/types';
 import BlockTable from '../components/review/BlockTable';
 import DayConfirmedToast from '../components/review/DayConfirmedToast';
 import DayHeader from '../components/review/DayHeader';
+import DayTimeline from '../components/review/DayTimeline';
 import ManualActivityDialog from '../components/review/ManualActivityDialog';
 import SelectionBar from '../components/review/SelectionBar';
 import SplitDialog from '../components/review/SplitDialog';
@@ -162,6 +163,10 @@ export default function DailyReview() {
         workdaySeconds={workdaySeconds}
         unclassified={summary.unclassified}
       />
+
+      {blocks && blocks.length > 0 && (
+        <DayTimeline blocks={blocks} workdaySeconds={workdaySeconds} />
+      )}
 
       <SelectionBar
         count={ids.length}
