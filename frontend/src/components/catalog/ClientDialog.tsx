@@ -1,7 +1,7 @@
 // Alta o edición de un cliente con sus reglas de clasificación (spec §3): alias, carpetas y
 // empresas de Aspel.
 import { type FormEvent, useState } from 'react';
-import type { Client, ClientInput, UserRow } from '../../api/provisional';
+import type { Client, ClientInput, UserRow } from '../../api/types';
 import Alert from '../ui/Alert';
 import Button from '../ui/Button';
 import { Field, Input, Select } from '../ui/controls';

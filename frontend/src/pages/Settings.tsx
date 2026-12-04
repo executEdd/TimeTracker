@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { m } from 'motion/react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { Settings as SettingsData } from '../api/provisional';
+import type { Settings as SettingsData } from '../api/types';
 import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';

@@ -2,7 +2,7 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { Client, ClientRate, NewRateInput } from '../../api/provisional';
+import type { Client, ClientRate, NewRateInput } from '../../api/types';
 import { messageOf } from '../../lib/errors';
 import { formatMoney } from '../reports/charts';
 import Alert from '../ui/Alert';

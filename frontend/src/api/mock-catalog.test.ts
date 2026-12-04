@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mockClients } from './mock';
 import { saveMockClient, saveMockProcess } from './mock-catalog';
-import type { ClientInput } from './provisional';
+import type { ClientInput } from './types';
 
 const nuevo: ClientInput = {
   name: 'Ferretería Norte',

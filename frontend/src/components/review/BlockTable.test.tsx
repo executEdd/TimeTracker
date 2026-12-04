@@ -1,7 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { mockBlocks, mockClients, mockProcesses } from '../../api/mock';
-import type { Block } from '../../api/provisional';
+import type { Block } from '../../api/types';
 import BlockTable from './BlockTable';
 
 const render = (blocks: Block[]) =>

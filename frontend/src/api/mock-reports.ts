@@ -12,7 +12,7 @@ import type {
   ReworkRow,
   TopActivityRow,
   UnregisteredRow,
-} from './provisional';
+} from './types';
 
 // Tarifa que cobra el despacho por hora, por cliente (MXN).
 export const mockClientRates: Record<string, number> = {

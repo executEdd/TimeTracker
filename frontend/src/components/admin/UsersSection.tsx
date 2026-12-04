@@ -2,7 +2,7 @@
 import { Plus } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import type { NewUserInput, UserRow } from '../../api/provisional';
+import type { NewUserInput, UserRow } from '../../api/types';
 import { ROLE_LABELS, ROLES } from '../../auth/roles';
 import { getSession, type Role } from '../../auth/session';
 import { messageOf } from '../../lib/errors';

@@ -9,7 +9,8 @@ import type {
   ReworkRow,
   TopActivityRow,
   UnregisteredRow,
-} from '../api/provisional';
+} from '../api/types';
+import { getSession } from '../auth/session';
 import { BarList } from '../components/reports/charts';
 import ProfitabilityTab from '../components/reports/ProfitabilityTab';
 import ReworkTab from '../components/reports/ReworkTab';
@@ -78,9 +79,12 @@ async function fetchReport(tab: TabId, from: string, to: string, groupBy: HoursG
 }
 
 export default function Reports() {
+  // La rentabilidad usa costos y tarifas: el backend no se la da a los contadores (403).
+  const tabs =
+    getSession()?.user.role === 'OPERATOR' ? TABS.filter((t) => t.id !== 'profitability') : TABS;
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(todayInMexico);
-  const [tab, setTab] = useState<TabId>('profitability');
+  const [tab, setTab] = useState<TabId>(tabs[0].id);
   const [groupBy, setGroupBy] = useState<HoursGroup>('client');
   const [report, setReport] = useState<ReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +132,7 @@ export default function Reports() {
         </span>
       </PageHeader>
 
-      <Tabs items={TABS} value={tab} onChange={setTab} />
+      <Tabs items={tabs} value={tab} onChange={setTab} />
 
       {tab === 'hours' && (
         <div className="flex items-center gap-3 text-sm">

@@ -2,7 +2,7 @@
 // Cambia las mismas listas que usa la Revisión diaria, así que un cliente nuevo aparece ahí también.
 import type { Middleware } from 'openapi-fetch';
 import { type MockClient, type MockProcess, mockClients, mockProcesses } from './mock';
-import type { ClientInput, ProcessInput } from './provisional';
+import type { ClientInput, ProcessInput } from './types';
 
 type Result<T> = { data: T } | { status: number; message: string };
 const fail = (status: number, message: string) => ({ status, message });

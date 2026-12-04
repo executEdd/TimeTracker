@@ -11,7 +11,7 @@ import type {
   ManualBlockInput,
   Settings,
   SplitInput,
-} from './provisional';
+} from './types';
 
 export interface MockClient {
   id: string;
@@ -27,6 +27,7 @@ export interface MockClient {
 
 export interface MockProcess {
   id: string;
+  code: number;
   name: string;
   color: string;
   executables: string[];
@@ -106,6 +107,8 @@ export const mockClients: MockClient[] = [
   }),
 ];
 
+// Número en el catálogo del despacho (1–14): las actividades se declaran en ese orden.
+let processCode = 0;
 const makeProcess = (
   id: string,
   name: string,
@@ -113,6 +116,7 @@ const makeProcess = (
   rules: Partial<MockProcess> = {},
 ): MockProcess => ({
   id,
+  code: ++processCode,
   name,
   color,
   executables: [],
@@ -381,14 +385,16 @@ export function discardMockBlock(id: string): MockResult<MockBlock> {
 }
 
 export function createManualMockBlock(input: ManualBlockInput): MockResult<MockBlock> {
-  if (input.seconds <= 0) return fail(400, 'La duración debe ser mayor a cero');
+  // El contrato acepta la duración como `seconds` (web) o `duration_seconds` (agente).
+  const seconds = input.seconds ?? input.duration_seconds ?? 0;
+  if (seconds <= 0) return fail(400, 'La duración debe ser mayor a cero');
   if (!mockClients.some((c) => c.id === input.client_id)) return fail(400, 'Falta el cliente');
   if (!mockProcesses.some((p) => p.id === input.process_id)) return fail(400, 'Falta la actividad');
 
   const block = makeBlock(nextId(input.date), input.date, {
     client: input.client_id,
     process: input.process_id,
-    measured_seconds: input.seconds,
+    measured_seconds: seconds,
     tools: [],
     origin: 'MANUAL',
     notes: input.notes?.trim() || null,

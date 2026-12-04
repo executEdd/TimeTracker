@@ -1,6 +1,6 @@
 // Rentabilidad por cliente: horas, costo, ingreso y margen. Lo primero de la demo: qué cliente
 // deja pérdida. Se ordena del peor margen al mejor; la pérdida va con ▼ y la palabra, no solo color.
-import type { ProfitabilityRow } from '../../api/provisional';
+import type { ProfitabilityRow } from '../../api/types';
 import { formatHM } from '../../lib/time';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
