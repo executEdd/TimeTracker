@@ -5,7 +5,7 @@
 //
 // La cara acompaña la conversación: escucha mientras escribes, piensa mientras busca, habla al
 // responder y se alegra si la respuesta llegó bien. La conversación dura lo que la pestaña
-// (sessionStorage) y se puede empezar de nuevo.
+// (sessionStorage), es de cada usuario y se borra al cerrar sesión; se puede empezar de nuevo.
 import { RotateCcw, SendHorizontal, X } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import {
@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { api } from '../../api/client';
 import type { AiChatTurn } from '../../api/types';
-import { getSession } from '../../auth/session';
+import { CONTI_CHAT_PREFIX, getSession } from '../../auth/session';
 import { messageOf } from '../../lib/errors';
 import Aura, { type AuraState } from '../aura/Aura';
 import { cx } from '../ui/cx';
@@ -26,7 +26,6 @@ import IconButton from '../ui/IconButton';
 import { base } from '../ui/motion';
 import AiText from './AiText';
 
-const STORAGE_KEY = 'conti.chat';
 const TEASER_KEY = 'conti.teaser';
 
 const EXAMPLES: Record<'team' | 'own', string[]> = {
@@ -44,9 +43,9 @@ const EXAMPLES: Record<'team' | 'own', string[]> = {
 
 type Turn = AiChatTurn & { failed?: boolean };
 
-function readTurns(): Turn[] {
+function readTurns(key: string): Turn[] {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? '[]') as Turn[];
+    return JSON.parse(sessionStorage.getItem(key) ?? '[]') as Turn[];
   } catch {
     return [];
   }
@@ -57,8 +56,9 @@ const firstName = (name?: string) => name?.split(' ')[0] ?? '';
 export default function ContiChat() {
   const session = getSession();
   const examples = EXAMPLES[session?.user.role === 'OPERATOR' ? 'own' : 'team'];
+  const storageKey = `${CONTI_CHAT_PREFIX}${session?.user.id ?? 'anonimo'}`;
   const [open, setOpen] = useState(false);
-  const [turns, setTurns] = useState<Turn[]>(readTurns);
+  const [turns, setTurns] = useState<Turn[]>(() => readTurns(storageKey));
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,8 +68,8 @@ export default function ContiChat() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(turns));
-  }, [turns]);
+    sessionStorage.setItem(storageKey, JSON.stringify(turns));
+  }, [storageKey, turns]);
 
   // Una sola vez por pestaña, Conti se presenta con un globo junto al botón.
   useEffect(() => {

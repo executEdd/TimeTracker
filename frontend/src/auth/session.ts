@@ -24,8 +24,16 @@ export function setSession(session: Session): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 }
 
+/** Conversaciones con Conti guardadas en la pestaña (`conti.chat.<usuario>`). */
+export const CONTI_CHAT_PREFIX = 'conti.chat.';
+
 export function clearSession(): void {
   localStorage.removeItem(STORAGE_KEY);
+  // Lo que alguien habló con Conti no lo ve quien entre después en la misma pestaña.
+  if (typeof sessionStorage === 'undefined') return;
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith(CONTI_CHAT_PREFIX)) sessionStorage.removeItem(key);
+  }
 }
 
 // Una sección sin `roles` la ve cualquiera; con `roles`, solo esos roles.

@@ -188,10 +188,14 @@ describe('explanationData', () => {
 });
 
 describe('preguntas', () => {
-  it('el contexto dice la fecha y qué datos ve el rol', () => {
-    expect(askContext('2026-12-04', 'OPERATOR')).toContain('solo le dan sus propios datos');
-    expect(askContext('2026-12-04', 'ADMIN')).toContain('todo el despacho');
-    expect(askContext('2026-12-04', 'ADMIN')).toContain('Hoy es 2026-12-04');
+  it('el contexto dice la fecha, quién pregunta y qué datos ve su rol', () => {
+    const operator = askContext('2026-12-04', 'OPERATOR', 'Contador 1');
+    expect(operator).toContain('Quien pregunta es Contador 1, contador');
+    expect(operator).toContain('solo le dan sus propios datos');
+    expect(operator).toContain('solo puede ver su propio trabajo');
+    const admin = askContext('2026-12-04', 'ADMIN', 'Administrador');
+    expect(admin).toContain('todo el despacho');
+    expect(admin).toContain('Hoy es 2026-12-04');
   });
 
   it('las herramientas devuelven horas en lugar de segundos', () => {

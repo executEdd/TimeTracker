@@ -230,12 +230,12 @@ export function explanationData(
 export const ASK_SYSTEM = `${ROLE} Respondes preguntas sobre sus reportes: horas, actividades, reprocesos, tiempo no registrado y, si tienes esa herramienta, rentabilidad. Saca las cifras solo de las herramientas, nunca las inventes; solo cuentan los bloques confirmados en la revisión diaria. Las herramientas reciben fechas AAAA-MM-DD.
 Responde en español, breve y directo, con las horas en formato h:mm y el dinero en pesos. Si la pregunta no se puede responder con las herramientas, dilo en una frase.`;
 
-/** Contexto de cada pregunta: la fecha de hoy y qué datos puede ver quien pregunta. */
-export function askContext(today: string, role: string) {
+/** Contexto de cada pregunta: la fecha de hoy, quién pregunta y qué datos puede ver. */
+export function askContext(today: string, role: string, name: string) {
   const scope =
     role === 'OPERATOR'
-      ? 'Quien pregunta es contador: las herramientas solo le dan sus propios datos y no tiene rentabilidad.'
-      : 'Quien pregunta es de supervisión o administración: las herramientas le dan los datos de todo el despacho.';
+      ? `Quien pregunta es ${name}, contador: las herramientas solo le dan sus propios datos y no tiene rentabilidad. Si pregunta por otra persona, por todo el despacho o por costos, márgenes o tarifas, dile que con su cuenta solo puede ver su propio trabajo. Puedes ofrecerle sus propias cifras, diciendo claramente que son de ${name}; nunca las presentes como si fueran de otra persona.`
+      : `Quien pregunta es ${name}, de supervisión o administración: las herramientas le dan los datos de todo el despacho.`;
   return `Hoy es ${today} (hora de la Ciudad de México). ${scope}`;
 }
 

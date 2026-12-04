@@ -144,12 +144,15 @@ export class AiService {
 
   /** 4 · Respuesta a una pregunta sobre los reportes, con los permisos de quien pregunta. */
   async ask(user: AuthUser, question: string, history: ChatTurn[] = []) {
+    // Con el nombre, Conti distingue a quien pregunta de la persona por la que pregunta.
+    const me = await this.prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { name: true },
+    });
+    const context = askContext(localToday(), user.role, me?.name ?? user.email);
     const messages: Anthropic.Beta.BetaMessageParam[] = [
       ...history.slice(-MAX_HISTORY).map((t) => ({ role: t.role, content: t.content })),
-      {
-        role: 'user',
-        content: `${askContext(localToday(), user.role)}\n\nPregunta: ${question.trim()}`,
-      },
+      { role: 'user', content: `${context}\n\nPregunta: ${question.trim()}` },
     ];
     // Una conversación empieza con el usuario: si el recorte dejó primero una respuesta, se quita.
     while (messages[0]?.role === 'assistant') messages.shift();
