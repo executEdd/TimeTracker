@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 38 124 124" role="img">
+  <title>Conti</title>
+  <!-- Conti (aura-cristal en reposo, vidrio sólido). Ícono fijo; el personaje animado está en agent/crates/session/ui/src/aura. -->
+  <defs>
+    <radialGradient id="g" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#5A78A3"/><stop offset=".6" stop-color="#22365A"/><stop offset="1" stop-color="#0F1B2D"/></radialGradient>
+    <radialGradient id="c"><stop offset="0" stop-color="#E2C88F"/><stop offset=".5" stop-color="#C6A15B" stop-opacity=".7"/><stop offset="1" stop-color="#C6A15B" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="100" cy="100" r="60" fill="url(#g)" stroke="#CFE0F5" stroke-opacity=".55" stroke-width="1.2"/>
+  <circle cx="100" cy="100" r="30" fill="url(#c)" opacity=".55"/>
+  <path d="M60 78 A44 44 0 0 1 96 50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  <circle cx="140" cy="132" r="3" fill="#fff" opacity=".5"/>
+  <path d="M80 98C80 91.38 82.46 86 85.5 86C88.54 86 91 91.38 91 98C91 104.62 88.54 110 85.5 110C82.46 110 80 104.62 80 98Z" fill="#F6F2EA"/>
+  <path d="M109 98C109 91.38 111.46 86 114.5 86C117.54 86 120 91.38 120 98C120 104.62 117.54 110 114.5 110C111.46 110 109 104.62 109 98Z" fill="#F6F2EA"/>
+</svg>
