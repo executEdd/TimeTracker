@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use std::{fs, io};
 
@@ -45,6 +46,9 @@ pub struct Auth {
     config: AgentConfig,
     token_path: PathBuf,
     session: Mutex<Option<Session>>,
+    /// Minutos de inactividad que fijó el administrador en Ajustes (`GET /settings`); 0 = aún no
+    /// llegan y se usa el de `config.json`.
+    idle_minutes_from_settings: AtomicU64,
 }
 
 impl Auth {
@@ -57,6 +61,7 @@ impl Auth {
             config,
             token_path,
             session: Mutex::new(session),
+            idle_minutes_from_settings: AtomicU64::new(0),
         }
     }
 
@@ -79,9 +84,19 @@ impl Auth {
         &self.config.web_base_url
     }
 
-    /// Minutos sin actividad antes de preguntar, de `config.json` (entre 3 y 10).
+    /// Tiempo sin actividad antes de preguntar (spec §5.1): el que fijó el administrador en Ajustes
+    /// si ya llegó del backend, si no el de `config.json`. Siempre entre 3 y 10 minutos.
     pub fn idle_threshold(&self) -> Duration {
-        self.config.idle_threshold()
+        match self.idle_minutes_from_settings.load(Ordering::Relaxed) {
+            0 => self.config.idle_threshold(),
+            minutes => Duration::from_secs(minutes.clamp(3, 10) * 60),
+        }
+    }
+
+    /// Guarda el umbral de inactividad que mandó el backend (`idle_threshold_minutes`).
+    pub fn set_idle_minutes_from_settings(&self, minutes: u64) {
+        self.idle_minutes_from_settings
+            .store(minutes, Ordering::Relaxed);
     }
 
     /// Guarda la sesión en memoria y en `token.bin`. Si no se puede escribir el archivo, la
@@ -302,6 +317,29 @@ mod tests {
             Auth::load(&dir).config.api_base_url,
             "https://tt.despacho.mx/api"
         );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn el_umbral_de_inactividad_del_administrador_manda_sobre_config_json() {
+        let dir = temp_dir();
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("config.json"),
+            r#"{"api_base_url":"https://tt.despacho.mx/api","idle_threshold_minutes":5}"#,
+        )
+        .unwrap();
+        let auth = Auth::load(&dir);
+        // Mientras no llegan los Ajustes del backend, vale config.json.
+        assert_eq!(auth.idle_threshold(), Duration::from_secs(5 * 60));
+
+        auth.set_idle_minutes_from_settings(8);
+        assert_eq!(auth.idle_threshold(), Duration::from_secs(8 * 60));
+        // Siempre entre 3 y 10 minutos (spec §5.1), aunque el backend mande otra cosa.
+        auth.set_idle_minutes_from_settings(30);
+        assert_eq!(auth.idle_threshold(), Duration::from_secs(10 * 60));
+        auth.set_idle_minutes_from_settings(1);
+        assert_eq!(auth.idle_threshold(), Duration::from_secs(3 * 60));
         fs::remove_dir_all(dir).unwrap();
     }
 

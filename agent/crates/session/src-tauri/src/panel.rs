@@ -146,13 +146,40 @@ struct ClientFolders {
     folder_paths: Vec<String>,
 }
 
-/// Cada 10 min, pasa las carpetas de todos los clientes a la captura de rutas. Sin eso,
-/// `file_path` sale vacío salvo en archivos abiertos en el navegador.
+/// Lo que el agente usa de los Ajustes del despacho (`GET /settings`).
+#[derive(Deserialize)]
+struct FirmSettings {
+    idle_threshold_minutes: u64,
+}
+
+/// Sin sesión, cada cuánto se revisa si ya se inició (para leer los Ajustes justo después).
+const WAIT_FOR_LOGIN: Duration = Duration::from_secs(30);
+
+/// Cada 10 min, con sesión: lee los Ajustes del despacho (umbral de inactividad, spec §5.1) y pasa
+/// las carpetas de todos los clientes a la captura de rutas. Sin las carpetas, `file_path` sale
+/// vacío salvo en archivos abiertos en el navegador.
 pub fn start_folder_refresh(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
-            if app.state::<Auth>().token().is_some() {
+            if app.state::<Auth>().token().is_none() {
+                tokio::time::sleep(WAIT_FOR_LOGIN).await;
+                continue;
+            }
+            match call::<FirmSettings>(&app, |http, base| http.get(format!("{base}/settings")))
+                .await
+            {
+                Ok(settings) => {
+                    app.state::<Auth>()
+                        .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
+                    tracing::info!(
+                        "inactividad a los {} min (Ajustes del despacho)",
+                        settings.idle_threshold_minutes
+                    );
+                }
+                Err(e) => tracing::warn!("no se pudieron leer los Ajustes del despacho: {e}"),
+            }
+            {
                 match call::<Vec<ClientFolders>>(&app, |http, base| {
                     http.get(format!("{base}/catalog/clients"))
                 })
