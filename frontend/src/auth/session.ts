@@ -16,6 +16,8 @@ export interface Session {
 const STORAGE_KEY = 'timetracker.session';
 
 export function getSession(): Session | null {
+  // En las pruebas que dibujan en Node no hay localStorage: sin sesión.
+  if (typeof localStorage === 'undefined') return null;
   const raw = localStorage.getItem(STORAGE_KEY);
   return raw ? (JSON.parse(raw) as Session) : null;
 }
@@ -40,3 +42,8 @@ export function clearSession(): void {
 export function canSee(roles: readonly Role[] | undefined, user: SessionUser | null): boolean {
   return !roles || (user !== null && roles.includes(user.role));
 }
+
+/** Los roles que editan el catálogo, los ajustes, los usuarios y las tarifas (como en el backend). */
+export const ADMIN_ROLES: readonly Role[] = ['ADMIN', 'SUPERUSER'];
+
+export const isAdmin = (user: SessionUser | null | undefined) => canSee(ADMIN_ROLES, user ?? null);
