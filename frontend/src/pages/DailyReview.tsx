@@ -1,6 +1,6 @@
 // Bandeja del día (spec §6): el contador revisa sus bloques, los corrige, marca reprocesos y
 // confirma. Nada llega a los reportes sin confirmarse.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process } from '../api/types';
 import BlockTable from '../components/review/BlockTable';
@@ -16,8 +16,12 @@ import { daySummary } from '../lib/blocks';
 import { messageOf } from '../lib/errors';
 import { todayInMexico } from '../lib/time';
 
-// Jornada contra la que se compara el día. Pasará a venir de Ajustes (W8).
-const WORKDAY_SECONDS = 8 * 3600;
+// Jornada contra la que se compara el día mientras llegan los Ajustes (y si no se pueden leer).
+const DEFAULT_WORKDAY_SECONDS = 8 * 3600;
+
+// El agente envía cada 30 s: la bandeja se recarga cada minuto mientras está a la vista y al
+// volver a la pestaña, para que lo recién trabajado aparezca sin recargar la página.
+const REFRESH_MS = 60_000;
 
 export default function DailyReview() {
   const [date, setDate] = useState(todayInMexico);
@@ -28,11 +32,15 @@ export default function DailyReview() {
   const [error, setError] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'split' | 'manual' | null>(null);
   const [dayConfirmed, setDayConfirmed] = useState(false);
+  const [workdaySeconds, setWorkdaySeconds] = useState(DEFAULT_WORKDAY_SECONDS);
   const [confirm, confirmDialog] = useConfirm();
 
   useEffect(() => {
     api.GET('/catalog/clients').then(({ data }) => setClients(data ?? []));
     api.GET('/catalog/processes').then(({ data }) => setProcesses(data ?? []));
+    api.GET('/settings').then(({ data }) => {
+      if (data?.workday_hours) setWorkdaySeconds(Math.round(data.workday_hours * 3600));
+    });
   }, []);
 
   const load = useCallback(async () => {
@@ -47,6 +55,32 @@ export default function DailyReview() {
     setBlocks(null);
     load();
   }, [load]);
+
+  // Recarga en segundo plano: conserva la selección (de los bloques que sigan) y no interrumpe
+  // un diálogo abierto. Un error aquí no se muestra: el siguiente intento lo resuelve.
+  const dialogOpen = useRef(false);
+  dialogOpen.current = dialog !== null;
+  const refresh = useCallback(async () => {
+    if (dialogOpen.current || document.visibilityState !== 'visible') return;
+    const { data } = await api.GET('/blocks', { params: { query: { date } } });
+    if (!data) return;
+    const visible = data.filter((b) => b.status !== 'DISCARDED');
+    setBlocks(visible);
+    setSelected(
+      (current) => new Set([...current].filter((id) => visible.some((b) => b.id === id))),
+    );
+  }, [date]);
+
+  useEffect(() => {
+    const timer = setInterval(refresh, REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [refresh]);
 
   async function patchBlock(id: string, patch: BlockPatch) {
     setError(null);
@@ -125,7 +159,7 @@ export default function DailyReview() {
         date={date}
         onDateChange={setDate}
         totalSeconds={summary.totalSeconds}
-        workdaySeconds={WORKDAY_SECONDS}
+        workdaySeconds={workdaySeconds}
         unclassified={summary.unclassified}
       />
 
