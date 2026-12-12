@@ -4,6 +4,10 @@ Registro automático del tiempo de trabajo en Windows, en la laptop de cada cont
 
 Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md). Puesta en producción: [docs/produccion.md](docs/produccion.md).
 
+## Usarlo con clientes
+
+Hoy se prueba con el backend y la base en la propia computadora, sin costo. Para un cliente hay que hospedarlos: unos **32 dólares al mes** (backend 7 y base de datos 25, aproximados), más la firma del instalador y la revisión legal. Detalle, opciones y orden de los pasos en [docs/costos.md](docs/costos.md).
+
 ## Estructura
 
 ```

@@ -9,7 +9,7 @@ El sistema es el mismo en una laptop y en un servidor multisesión (Escritorio R
 | Web (opcional) | Cualquier hosting de archivos estáticos; el Dashboard del agente ya la incluye |
 | Base de datos | PostgreSQL en Supabase |
 
-Todavía no hay hospedaje del backend: se contrata cuando haya un cliente.
+Todavía no hay hospedaje del backend: se contrata cuando haya un cliente. Qué hay que pagar, en [costos.md](costos.md).
 
 ## Backend
 

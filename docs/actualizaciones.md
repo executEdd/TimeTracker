@@ -19,6 +19,10 @@ Todo cambio del agente o del frontend que deba llegar a las laptops sale como un
 
 `-ApiUrl` es el backend que usará una instalación nueva. Después manda `api_base_url` de `%LOCALAPPDATA%\TimeTracker\config.json`, que las actualizaciones no tocan.
 
+### Versiones de demostración
+
+Mientras no haya backend hospedado, el instalador busca el backend en `http://localhost:3000`: solo sirve en una computadora que también lo corra. Se publica como **pre-release** y sin `latest.json`, para que ningún agente instalado se actualice a esa versión. La primera versión para clientes lleva un número mayor.
+
 ## Cómo se actualiza una laptop
 
 Un minuto después de arrancar, y luego cada 6 h, el agente busca una versión nueva, la descarga y comprueba su firma. Espera a que no haya una reunión en curso, el dashboard abierto ni la captura en pausa; guarda lo pendiente, instala en silencio y se vuelve a abrir en segundo plano con la misma sesión.
