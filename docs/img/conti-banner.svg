@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" role="img" aria-labelledby="t">
+  <title id="t">TimeTracker, con Conti: tu tiempo se registra solo</title>
+  <!-- Conti sale de frontend/public/conti.svg. Los colores son los de frontend/src/index.css. -->
+  <style>
+    .conti { animation: float 5s ease-in-out infinite; }
+    .eyes { transform-origin: 0 -2px; animation: blink 5s infinite; }
+    .ring { animation: breathe 3.2s ease-in-out infinite; }
+    .ring.b { animation-delay: .5s; }
+    @keyframes float { 50% { transform: translateY(-8px); } }
+    @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
+    @keyframes breathe { 50% { opacity: .12; } }
+    @media (prefers-reduced-motion: reduce) { .conti, .eyes, .ring { animation: none; } }
+    text { font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  </style>
+  <defs>
+    <radialGradient id="g" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#5A78A3"/><stop offset=".6" stop-color="#22365A"/><stop offset="1" stop-color="#0F1B2D"/></radialGradient>
+    <radialGradient id="c"><stop offset="0" stop-color="#E2C88F"/><stop offset=".5" stop-color="#C6A15B" stop-opacity=".7"/><stop offset="1" stop-color="#C6A15B" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#E2C88F" stop-opacity=".16"/><stop offset="1" stop-color="#E2C88F" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x=".5" y=".5" width="1199" height="359" rx="24" fill="#121214" stroke="#EDEDED" stroke-opacity=".1"/>
+  <circle cx="250" cy="180" r="175" fill="url(#halo)"/>
+  <g transform="translate(250 176)">
+    <circle class="ring" r="108" fill="none" stroke="#E2C88F" stroke-opacity=".5" stroke-width="1.5"/>
+    <circle class="ring b" r="128" fill="none" stroke="#E2C88F" stroke-opacity=".22" stroke-width="1.5"/>
+    <ellipse cy="118" rx="52" ry="5" fill="#000" opacity=".45"/>
+    <g class="conti">
+      <g transform="scale(1.42)">
+        <circle r="60" fill="url(#g)" stroke="#CFE0F5" stroke-opacity=".55" stroke-width="1.2"/>
+        <circle r="30" fill="url(#c)" opacity=".55"/>
+        <path d="M-40-22A44 44 0 0 1-4-50" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+        <circle cx="40" cy="32" r="3" fill="#fff" opacity=".5"/>
+        <g class="eyes" fill="#F6F2EA"><ellipse cx="-14.5" cy="-2" rx="5.5" ry="12"/><ellipse cx="14.5" cy="-2" rx="5.5" ry="12"/></g>
+      </g>
+    </g>
+  </g>
+  <text x="470" y="160" font-size="66" font-weight="600" fill="#EDEDED">TimeTracker</text>
+  <text x="473" y="208" font-size="27" fill="#A1A1A6">Tu tiempo se registra solo. Tú solo lo confirmas.</text>
+  <rect x="473" y="238" width="44" height="4" rx="2" fill="#E2C88F"/>
+  <text x="473" y="282" font-size="19" fill="#85858B">Para despachos contables, en Windows</text>
+</svg>
