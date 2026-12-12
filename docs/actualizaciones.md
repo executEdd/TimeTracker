@@ -7,7 +7,9 @@ El agente se instala **por usuario**, sin permisos de administrador, y se actual
 Todo cambio del agente o del frontend que deba llegar a las laptops sale como un release nuevo con su propia versión, cuando ya está en `main`. Un release publicado no se edita ni se reutiliza su número. Los instaladores van adjuntos al release, nunca dentro de Git.
 
 1. Sube la versión en `agent/Cargo.toml` y `agent/crates/session/src-tauri/tauri.conf.json` (la misma en los dos) y pásala a `main` por PR.
-2. Con `main` actualizado y `gh auth login` hecho:
+2. En GitHub → Actions → **Release del agente** → Run workflow, sobre `main`, con la URL del backend y qué cambió. GitHub compila, firma y publica (`.github/workflows/release-agente.yml`).
+
+   También se puede hacer desde un equipo con la clave y `gh auth login`:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File agent\packaging\windows\publicar-release.ps1 -ApiUrl https://URL-DEL-BACKEND -Notas "Qué cambió" -Publicar
@@ -25,7 +27,8 @@ Un minuto después de arrancar, y luego cada 6 h, el agente busca una versión n
 
 Cada actualización va firmada y el agente rechaza las que no lo estén con nuestra clave. La pública está en `tauri.conf.json`. La **privada** está en `%USERPROFILE%\.tauri\timetracker.key` del equipo donde se generó (12 de diciembre de 2026) y no tiene contraseña:
 
-- Guarda una copia en el gestor de contraseñas del equipo, con acceso solo para quien publica. Nunca en el repo, chats ni correo.
+- El workflow usa la copia guardada como secreto del repo (`TAURI_SIGNING_PRIVATE_KEY`). GitHub no deja volver a leerla, así que el archivo del equipo es el respaldo. Quien puede escribir en el repo podría llegar a usarla.
+- Conviene otra copia en un gestor de contraseñas, con acceso solo para quien publica. Nunca en el repo, chats ni correo.
 - Si se pierde, los agentes instalados no aceptan más actualizaciones y hay que reinstalarlos a mano.
 - Si se filtra, hay que publicar cuanto antes una versión con una clave nueva, firmada con la anterior.
 

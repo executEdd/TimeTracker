@@ -1,0 +1,40 @@
+# Publica una versión del agente (ver docs/actualizaciones.md). Solo a mano y desde main.
+name: Release del agente
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: URL https del backend
+        required: true
+      notas:
+        description: Qué cambió
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release-agente
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Compilar, firmar y publicar
+        shell: powershell
+        env:
+          # Por variables y no dentro del comando, para que su texto no se ejecute.
+          API_URL: ${{ inputs.api_url }}
+          NOTAS: ${{ inputs.notas }}
+          GH_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: .\agent\packaging\windows\publicar-release.ps1 -ApiUrl $env:API_URL -Notas $env:NOTAS -Publicar

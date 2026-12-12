@@ -21,7 +21,8 @@ $version = (Get-Content agent\crates\session\src-tauri\tauri.conf.json -Raw -Enc
 if ((Get-Content agent\Cargo.toml -Raw) -notmatch "(?m)^version = `"$([regex]::Escape($version))`"") {
     throw "agent\Cargo.toml y tauri.conf.json no tienen la misma version ($version)."
 }
-if (-not (Test-Path $Clave)) { throw "No esta la clave de firma en $Clave." }
+# En GitHub Actions la clave llega en la variable; en un equipo, del archivo.
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and -not (Test-Path $Clave)) { throw "No esta la clave de firma en $Clave." }
 
 if ($Publicar) {
     if (git status --porcelain) { throw 'Hay cambios sin commit.' }
@@ -31,7 +32,7 @@ if ($Publicar) {
 }
 
 $env:TIMETRACKER_API_URL = $ApiUrl.TrimEnd('/')
-$env:TAURI_SIGNING_PRIVATE_KEY = $Clave
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { $env:TAURI_SIGNING_PRIVATE_KEY = $Clave }
 if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '' }
 try { pnpm --filter session-ui tauri build --ci } finally { Remove-Item Env:\TAURI_SIGNING_PRIVATE_KEY }
 if ($LASTEXITCODE -ne 0) { throw 'Fallo la compilacion.' }
