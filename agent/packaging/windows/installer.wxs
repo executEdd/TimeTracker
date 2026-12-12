@@ -8,7 +8,8 @@
     4. registra la tarea programada "Al iniciar sesión" con registrar-agente.ps1 (R7) y la quita
        al desinstalar.
   El servicio de Windows quedó pospuesto (decisión 005). Sintaxis WiX v4 o posterior.
-  SIN PROBAR: se escribió sin un Windows a la mano; compílalo e instálalo en una VM antes de usarlo.
+  Probado el 12 de diciembre de 2026 en Windows 11 con WiX 5.0.2: instalar, actualizar y desinstalar
+  con el agente abierto, y rechazo de una versión anterior.
 
   Compilar (desde la raíz del repo, en Windows):
     pnpm build:agent
@@ -35,7 +36,9 @@
            UpgradeCode="1FD820BA-41CF-4CDE-94DA-B2BF5D152CFD"
            Scope="perMachine">
 
-    <!-- afterInstallInitialize: así CloseAgents corre antes de quitar la versión anterior. -->
+    <!-- afterInstallInitialize: la versión anterior se quita antes de copiar la nueva, y su propia
+         desinstalación cierra el agente (CloseAgents). Entre InstallInitialize y
+         RemoveExistingProducts no puede haber acciones diferidas: daría el error 2613. -->
     <MajorUpgrade Schedule="afterInstallInitialize"
                   DowngradeErrorMessage="Ya está instalada una versión más reciente de TimeTracker." />
     <MediaTemplate EmbedCab="yes" />
@@ -93,7 +96,7 @@
                   ExeCommand="&quot;[System64Folder]schtasks.exe&quot; /Delete /TN TimeTracker /F" />
 
     <InstallExecuteSequence>
-      <Custom Action="CloseAgents" Before="RemoveExistingProducts" />
+      <Custom Action="CloseAgents" After="RemoveExistingProducts" />
       <Custom Action="RegisterTask" Before="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="UnregisterTask" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>

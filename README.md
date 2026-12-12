@@ -28,7 +28,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
-| Instalador | `deploy/servidor/instalar-agente.ps1` (probado) o MSI per-machine con WiX, sin probar aún | — |
+| Instalador | `deploy/servidor/instalar-agente.ps1` (probado) o MSI per-machine con WiX 5 (probado en Windows 11) | — |
 
 **Backend**
 
