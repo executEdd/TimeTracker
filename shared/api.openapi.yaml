@@ -430,6 +430,7 @@ paths:
                   $ref: "#/components/schemas/ClientRate"
     post:
       summary: Alta de tarifa con vigencia
+      description: Si el cliente tiene una tarifa vigente sin fecha final que empezó antes, se cierra el día anterior a `valid_from`.
       operationId: createRate
       requestBody:
         required: true
@@ -459,7 +460,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientRate"
         "409":
-          description: Se traslapa con otra tarifa del cliente
+          description: Se traslapa con otra tarifa del cliente (que no sea la vigente sin fin que empezó antes)
 
   /rates/{id}:
     parameters:

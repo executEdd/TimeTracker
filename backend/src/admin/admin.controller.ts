@@ -36,6 +36,7 @@ import {
 import { JwtAuthGuard, Roles, RolesGuard } from '../auth/roles';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma, Role } from '../generated/prisma/client';
+import { planNewRate } from './rates';
 
 const ROLES = ['OPERATOR', 'SUPERVISOR', 'ADMIN', 'SUPERUSER'] as const;
 
@@ -219,7 +220,10 @@ export class AdminController {
     return rows.map(toRate);
   }
 
-  /** Alta de tarifa. No puede traslaparse con otra del mismo cliente (valid_to null = abierta). */
+  /**
+   * Alta de tarifa. No puede traslaparse con otra del mismo cliente (valid_to null = abierta),
+   * salvo la vigente sin fin que empezó antes: esa se cierra el día anterior (ver rates.ts).
+   */
   @Post('rates')
   @Roles('ADMIN', 'SUPERUSER')
   async createRate(@Body() dto: NewRateDto) {
@@ -229,17 +233,28 @@ export class AdminController {
     const from = dateOf(dto.valid_from);
     const to = dto.valid_to ? dateOf(dto.valid_to) : null;
     if (to && to < from) throw new BadRequestException('La fecha final es anterior a la inicial');
-    const overlap = await this.prisma.clientRate.findFirst({
-      where: {
-        clientId: dto.client_id,
-        OR: [{ validTo: null }, { validTo: { gte: from } }],
-        ...(to ? { validFrom: { lte: to } } : {}),
-      },
-    });
-    if (overlap) throw new ConflictException('Se traslapa con otra tarifa de este cliente');
-    const rate = await this.prisma.clientRate.create({
-      data: { clientId: dto.client_id, hourlyRate: dto.hourly_rate, validFrom: from, validTo: to },
-      include: rateInclude,
+    const rate = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.clientRate.findMany({
+        where: { clientId: dto.client_id },
+        select: { id: true, validFrom: true, validTo: true },
+      });
+      const plan = planNewRate(existing, from, to);
+      if (plan.conflict) throw new ConflictException('Se traslapa con otra tarifa de este cliente');
+      if (plan.close) {
+        await tx.clientRate.update({
+          where: { id: plan.close.id },
+          data: { validTo: plan.close.validTo },
+        });
+      }
+      return tx.clientRate.create({
+        data: {
+          clientId: dto.client_id,
+          hourlyRate: dto.hourly_rate,
+          validFrom: from,
+          validTo: to,
+        },
+        include: rateInclude,
+      });
     });
     return toRate(rate);
   }

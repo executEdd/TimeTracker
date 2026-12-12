@@ -301,7 +301,10 @@ export interface paths {
         /** Tarifas por hora de los clientes (ADMIN o SUPERUSER) */
         get: operations["listRates"];
         put?: never;
-        /** Alta de tarifa con vigencia */
+        /**
+         * Alta de tarifa con vigencia
+         * @description Si el cliente tiene una tarifa vigente sin fecha final que empezó antes, se cierra el día anterior a `valid_from`.
+         */
         post: operations["createRate"];
         delete?: never;
         options?: never;
@@ -1844,7 +1847,7 @@ export interface operations {
                     "application/json": components["schemas"]["ClientRate"];
                 };
             };
-            /** @description Se traslapa con otra tarifa del cliente */
+            /** @description Se traslapa con otra tarifa del cliente (que no sea la vigente sin fin que empezó antes) */
             409: {
                 headers: {
                     [name: string]: unknown;

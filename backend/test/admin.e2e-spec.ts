@@ -125,6 +125,31 @@ describe('administración (B7)', () => {
     expect((await call('admin', 'DELETE', `/rates/${first.body.id}`)).status).toBe(200);
   });
 
+  it('tarifas: una nueva cierra la vigente sin fin el día anterior', async () => {
+    const own = (
+      await call('admin', 'POST', '/catalog/clients', { ...client, name: 'E2E Tarifa vigente' })
+    ).body;
+    const current = await call('admin', 'POST', '/rates', {
+      client_id: own.id,
+      hourly_rate: 200,
+      valid_from: '2031-01-01',
+    });
+    const next = await call('admin', 'POST', '/rates', {
+      client_id: own.id,
+      hourly_rate: 260,
+      valid_from: '2032-01-01',
+    });
+    expect(next.status).toBe(201);
+    const rates = (await call('admin', 'GET', '/rates')).body as unknown as {
+      id: string;
+      valid_to: string | null;
+    }[];
+    expect(rates.find((r) => r.id === current.body.id)?.valid_to).toBe('2031-12-31');
+    for (const id of [next.body.id, current.body.id]) {
+      expect((await call('admin', 'DELETE', `/rates/${id}`)).status).toBe(200);
+    }
+  });
+
   it('ajustes: valores por omisión, validación y guardado', async () => {
     expect((await call('contador1', 'GET', '/settings')).body).toEqual({
       idle_threshold_minutes: 5,
