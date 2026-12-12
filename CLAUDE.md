@@ -115,6 +115,7 @@ No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bi
 
 ## Convenciones
 
+- **Sin gastos hasta tener un cliente:** no se paga el hospedaje del backend, así que todavía no hay URL `https` de producción. No propongas contratar servicios de pago como paso siguiente ni publiques un release del agente: sin esa URL quedaría apuntando a `localhost`. El orden es: terminar las fases → PR a `develop` → PR a `main` → release.
 - **Cada actualización del agente es un release:** todo cambio del agente o del frontend que deba llegar a las laptops sube la versión (`agent/Cargo.toml` y `tauri.conf.json`) y, ya en `main`, se publica en GitHub Releases con `agent/packaging/windows/publicar-release.ps1`. Los instaladores nunca van en Git, ni la clave de firma. Ver `docs/actualizaciones.md`.
 - Antes de escribir, revisar o refactorizar código, carga la skill `andrej-karpathy-skills:karpathy-guidelines`. Si no está instalada, sigue igual: cambios mínimos y quirúrgicos, sin complicar de más, con supuestos explícitos y un criterio de éxito verificable.
 - Commits: usa la skill `commit:commit`. Si no está instalada, haz el commit a mano con las mismas reglas: mensajes en inglés con prefijo de Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`, `test:`…).
