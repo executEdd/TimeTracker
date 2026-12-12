@@ -69,5 +69,7 @@ export type PeriodTotals = Schemas['PeriodTotals'];
 export type ReportAlert = Schemas['ReportAlert'];
 
 // IA de la web (decisión 010).
+export type AiConfig = Schemas['AiConfig'];
+export type AiProviderId = Schemas['AiProvider'];
 export type AiSuggestion = Schemas['AiSuggestion'];
 export type AiChatTurn = Schemas['AiChatTurn'];

@@ -50,7 +50,7 @@ Tratan datos solo para prestar su servicio al Despacho (LFPDPPP art. 2, fr. XII)
 | Proveedor | Para qué | Datos | Dónde |
 |---|---|---|---|
 | Supabase, sobre Amazon Web Services | Base de datos | Los de la sección 2, salvo el audio | EE. UU. |
-| Anthropic, PBC | Funciones de IA | Títulos, programas, dominio de la página (no la URL completa) y notas; para explicar la rentabilidad, su nombre con horas y costos sumados. Se ocultan RFC, CURP y correos | EE. UU. |
+| [EL PROVEEDOR DE IA ELEGIDO EN AJUSTES: Anthropic, PBC / OpenAI / Google / OpenRouter] | Funciones de IA | Títulos, programas, dominio de la página (no la URL completa) y notas; para explicar la rentabilidad, su nombre con horas y costos sumados. Se ocultan RFC, CURP y correos | EE. UU. |
 | [SI SE ACTIVA] Google, Gemini API de pago | Transcribir notas de voz | Audio | [Países donde opera Google] |
 
 Según sus términos, Anthropic no entrena modelos con estos datos y los borra en 30 días, salvo excepciones; Google, en cuentas de pago, no los usa para mejorar sus productos y guarda registros hasta 55 días para detectar abusos. [Nunca usar la cuota gratuita de Gemini.]

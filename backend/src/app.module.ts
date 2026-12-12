@@ -14,6 +14,7 @@ import { IngestModule } from './ingest/ingest.module';
 import { LearningModule } from './learning/learning.module';
 import { PlatformAdapterModule } from './platform-adapter/platform-adapter.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { ProfileModule } from './profile/profile.module';
 import { ReconciliationModule } from './reconciliation/reconciliation.module';
 import { ReportsModule } from './reports/reports.module';
 import { ReprocessingModule } from './reprocessing/reprocessing.module';
@@ -40,6 +41,7 @@ import { TelegramModule } from './telegram/telegram.module';
     AiModule,
     TelegramModule,
     PrivacyModule,
+    ProfileModule,
     RetentionModule,
   ],
 })

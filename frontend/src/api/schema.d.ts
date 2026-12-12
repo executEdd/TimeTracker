@@ -239,6 +239,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fotos de los usuarios activos (cualquier usuario) */
+        get: operations["listAvatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foto de perfil del usuario */
+        get: operations["getAvatar"];
+        /** Cambia la foto de perfil */
+        put: operations["saveAvatar"];
+        post?: never;
+        /** Quita la foto de perfil */
+        delete: operations["deleteAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/telegram-link": {
         parameters: {
             query?: never;
@@ -713,6 +749,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La IA del despacho (ADMIN o SUPERUSER) */
+        get: operations["getAiConfig"];
+        /** Cambia la IA del despacho, después de probarla (ADMIN o SUPERUSER) */
+        put: operations["saveAiConfig"];
+        post?: never;
+        /** Quita la IA del despacho (ADMIN o SUPERUSER) */
+        delete: operations["deleteAiConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/config/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Modelos que se pueden usar con una llave (ADMIN o SUPERUSER) */
+        post: operations["listAiModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/status": {
         parameters: {
             query?: never;
@@ -721,8 +793,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Si la IA está configurada en este servidor (decisión 010)
-         * @description Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+         * Si el usuario puede usar la IA del despacho (decisiones 010 y 016)
+         * @description La IA está apagada (`enabled` en false) si no hay llave o si administración no la activó para el equipo.
          */
         get: operations["aiStatus"];
         put?: never;
@@ -890,6 +962,18 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        /** @enum {string} */
+        AiProvider: "anthropic" | "openai" | "gemini" | "openrouter";
+        /** @description La IA del despacho; todo en null si no hay. La llave nunca se devuelve. */
+        AiConfig: {
+            provider: null | components["schemas"]["AiProvider"];
+            model: string | null;
+            /** @description Final de la llave; null si es la del servidor (ANTHROPIC_API_KEY) */
+            last4: string | null;
+        };
+        Avatar: {
+            image: string | null;
+        };
         UserRef: {
             /** Format: uuid */
             id: string;
@@ -945,6 +1029,10 @@ export interface components {
             /** @description Días que se conserva el detalle de la actividad (títulos, rutas, URL y notas de los eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran. */
             retention_days: number;
             privacy_notice: components["schemas"]["PrivacyNoticeSettings"];
+            /** @description Si todo el equipo usa la IA del despacho o solo administración */
+            ai_shared: boolean;
+            /** @description Consultas a la IA por persona y día */
+            ai_daily_limit: number;
         };
         /** @description Datos del despacho para el aviso de privacidad simplificado. Mientras falten el nombre, el domicilio o el correo no hay aviso, y los agentes no capturan. */
         PrivacyNoticeSettings: {
@@ -1167,8 +1255,7 @@ export interface components {
         };
         AiStatus: {
             enabled: boolean;
-            /** @example claude-haiku-5-5 */
-            model: string;
+            model: string | null;
         };
         AiSuggestion: {
             /** Format: uuid */
@@ -1781,6 +1868,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listAvatars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solo quienes tienen foto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        user_id: string;
+                        image: string;
+                    }[];
+                };
+            };
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La foto, o null si no tiene */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+        };
+    };
+    saveAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Data URL en base64 de una imagen WebP, PNG o JPEG */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Foto guardada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            /** @description No es una imagen admitida o pesa demasiado */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sin foto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
             };
         };
     };
@@ -2642,6 +2827,162 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReworkRow"][];
                 };
+            };
+        };
+    };
+    getAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proveedor, modelo y final de la llave */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: components["schemas"]["AiProvider"];
+                    model: string;
+                    /** @description Sin ella se conserva la guardada, si es del mismo proveedor */
+                    key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardada, cifrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Falta la llave o un dato está mal escrito */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ese modelo no sirve para Conti */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La llave no es válida, no tiene crédito o no hay conexión */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lo que queda (nada, o la llave del servidor) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAiModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: components["schemas"]["AiProvider"];
+                    /** @description Sin ella se usa la guardada, si es del mismo proveedor */
+                    key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Del más nuevo al más viejo, y uno económico sugerido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        models: string[];
+                        suggested: string | null;
+                    };
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La llave no es válida o no hay conexión */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

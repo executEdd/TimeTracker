@@ -82,6 +82,9 @@ struct Running {
     started_at: DateTime<Utc>,
     /// La última vez que el agente la vio en curso (se anota cada minuto).
     last_seen: DateTime<Utc>,
+    /// Si se estaba registrando al empezarla: al terminar se reanuda. Si no, sigue en pausa.
+    #[serde(default)]
+    resume: bool,
     #[serde(skip)]
     check: ReturnCheck,
 }
@@ -274,6 +277,7 @@ pub fn start(
         assignment,
         started_at,
         last_seen: started_at,
+        resume: !app.state::<tray::PauseState>().get(),
         check: ReturnCheck::default(),
     };
     let now = running.now();
@@ -292,7 +296,7 @@ pub fn start(
     Ok(now)
 }
 
-/// Termina la actividad en curso ahora: la guarda en la cola y reanuda la captura.
+/// Termina la actividad en curso ahora: la guarda en la cola y, si se estaba registrando, reanuda la captura.
 pub fn finish(app: &AppHandle) -> Result<(), String> {
     finish_at(app, Utc::now())
 }
@@ -361,7 +365,9 @@ fn finish_at(app: &AppHandle, ended_at: DateTime<Utc>) -> Result<(), String> {
     }
     state.save(None);
     idle_prompt::close(app);
-    tray::set_paused(app, false);
+    if running.resume {
+        tray::set_paused(app, false);
+    }
     notify(app, None);
     sync::wake(app);
     tracing::info!("actividad externa terminada: {:?}", running.kind);
@@ -415,6 +421,7 @@ mod tests {
             },
             started_at: at(0),
             last_seen: at(0),
+            resume: true,
             check: ReturnCheck::default(),
         }
     }

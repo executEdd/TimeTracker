@@ -4,9 +4,12 @@
 import type { Middleware } from 'openapi-fetch';
 import { canSeeProfitability } from '../auth/session';
 import { mockUsers } from './mock';
+import type { AiConfig } from './types';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+let config: AiConfig = { provider: 'anthropic', model: 'claude-haiku-5-5', last4: null };
 
 export const mockAiMiddleware: Middleware = {
   onRequest({ request, schemaPath }) {
@@ -15,7 +18,19 @@ export const mockAiMiddleware: Middleware = {
     const me = mockUsers.find((u) => `mock-${u.id}` === token);
     switch (schemaPath) {
       case '/ai/status':
-        return json({ enabled: true, model: 'claude-haiku-5-5' });
+        return json({ enabled: config.provider !== null, model: config.model });
+      case '/ai/config/models':
+        return json({ models: ['modelo-grande', 'modelo-mini'], suggested: 'modelo-mini' });
+      case '/ai/config':
+        if (request.method === 'DELETE') config = { provider: null, model: null, last4: null };
+        if (request.method !== 'PUT') return json(config);
+        return request
+          .clone()
+          .json()
+          .then(({ provider, model, key }: { provider: 'openai'; model: string; key?: string }) => {
+            config = { provider, model, last4: key?.slice(-4) ?? config.last4 };
+            return json(config);
+          });
       case '/ai/blocks/{id}/suggestion':
         return json({
           client_id: 'c-bs',

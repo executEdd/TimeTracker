@@ -8,6 +8,7 @@ import { setSession } from './auth/session';
 import { Loading } from './components/ui/EmptyState';
 import { isDesktop } from './desktop/bridge';
 import { connectDesktop } from './desktop/connect';
+import { usePreferences } from './lib/preferences';
 import { routes } from './routes';
 import './index.css';
 // Registra <aura-cristal> (solo en el navegador: las pruebas renderizan en Node).
@@ -24,12 +25,17 @@ const element = document.getElementById('root');
 if (!element) throw new Error('Falta el elemento #root en index.html');
 const root = createRoot(element);
 
+function Motion({ children }: { children: ReactNode }) {
+  const { reduceMotion } = usePreferences();
+  return <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+}
+
 const show = (content: ReactNode) =>
   root.render(
     <StrictMode>
-      {/* Motion ligero y respetando "reducir movimiento" del sistema. */}
+      {/* Motion ligero; sin movimiento si lo pide el sistema o el usuario en su perfil. */}
       <LazyMotion features={domAnimation} strict>
-        <MotionConfig reducedMotion="user">{content}</MotionConfig>
+        <Motion>{content}</Motion>
       </LazyMotion>
     </StrictMode>,
   );

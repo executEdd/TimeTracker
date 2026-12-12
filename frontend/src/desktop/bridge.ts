@@ -19,6 +19,16 @@ export const desktopConfig = (): DesktopConfig | null =>
 
 export const isDesktop = () => desktopConfig() !== null;
 
+/** Inicia la sesión del agente; con ella, la página se vuelve a cargar. Devuelve el error, si hay. */
+export async function desktopLogin(email: string, password: string): Promise<string | null> {
+  try {
+    await commands.login(email, password);
+    return null;
+  } catch (e) {
+    return typeof e === 'string' ? e : 'No se pudo iniciar sesión';
+  }
+}
+
 /** Se aceptó el aviso de privacidad en esta ventana: el agente ya puede registrar. */
 export const privacyAccepted = () => commands.refreshPrivacy();
 

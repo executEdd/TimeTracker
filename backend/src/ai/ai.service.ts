@@ -1,6 +1,5 @@
 // Las cuatro funciones de IA de la web (decisión 010). La IA solo sugiere: nada de lo que
 // responde se guarda sin que el usuario lo acepte en la web.
-import type Anthropic from '@anthropic-ai/sdk';
 import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
 import {
   ForbiddenException,
@@ -16,7 +15,8 @@ import { localToday } from '../common/local-day';
 import { PrismaService } from '../common/prisma.service';
 import { canSeeProfitability } from '../reports/compute';
 import { ReportsService, range } from '../reports/reports.service';
-import { AI_MODEL, AiClient } from './ai.client';
+import { AiClient } from './ai.client';
+import { AiConfigService } from './ai-config.service';
 import {
   ASK_SYSTEM,
   activityLines,
@@ -35,6 +35,7 @@ import {
   suggestionPrompt,
   suggestionSchema,
 } from './prompts';
+import type { Turn } from './providers';
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
@@ -48,11 +49,12 @@ export class AiService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ai: AiClient,
+    private readonly config: AiConfigService,
     private readonly reports: ReportsService,
   ) {}
 
-  status() {
-    return { enabled: this.ai.enabled, model: AI_MODEL };
+  status(user: AuthUser) {
+    return this.config.status(user);
   }
 
   /** El bloque con sus eventos, si el usuario puede verlo. */
@@ -98,24 +100,38 @@ export class AiService {
       this.block(user, id),
       this.catalog(),
     ]);
-    const output = await this.ai.json('sugerencia', suggestionSchema, {
-      system: SUGGEST_SYSTEM,
-      prompt: suggestionPrompt(lines, clients, processes),
-      maxTokens: 2048,
-      effort: 'low',
-    });
+    const output = await this.config.use(user, (target) =>
+      this.ai.json(
+        'sugerencia',
+        suggestionSchema,
+        {
+          system: SUGGEST_SYSTEM,
+          prompt: suggestionPrompt(lines, clients, processes),
+          maxTokens: 2048,
+          effort: 'low',
+        },
+        target,
+      ),
+    );
     return parseSuggestion(output, clients, processes);
   }
 
   /** 3 · Nota corta de lo que se hizo en un bloque. */
   async describe(user: AuthUser, id: string) {
     const { block, lines } = await this.block(user, id);
-    const output = await this.ai.json('descripción', descriptionSchema, {
-      system: DESCRIBE_SYSTEM,
-      prompt: descriptionPrompt(lines, block.client?.name ?? null, block.process?.name ?? null),
-      maxTokens: 2048,
-      effort: 'low',
-    });
+    const output = await this.config.use(user, (target) =>
+      this.ai.json(
+        'descripción',
+        descriptionSchema,
+        {
+          system: DESCRIBE_SYSTEM,
+          prompt: descriptionPrompt(lines, block.client?.name ?? null, block.process?.name ?? null),
+          maxTokens: 2048,
+          effort: 'low',
+        },
+        target,
+      ),
+    );
     return { description: noteOf(output) };
   }
 
@@ -134,12 +150,18 @@ export class AiService {
     const data = explanationData(blocks, rates, costs, from, to, clientId);
     if (!data)
       throw new NotFoundException('Ese cliente no tiene bloques confirmados en el periodo');
-    const explanation = await this.ai.text('explicación de rentabilidad', {
-      system: EXPLAIN_SYSTEM,
-      prompt: JSON.stringify(data),
-      maxTokens: 4096,
-      effort: 'medium',
-    });
+    const explanation = await this.config.use(user, (target) =>
+      this.ai.text(
+        'explicación de rentabilidad',
+        {
+          system: EXPLAIN_SYSTEM,
+          prompt: JSON.stringify(data),
+          maxTokens: 4096,
+          effort: 'medium',
+        },
+        target,
+      ),
+    );
     return { explanation };
   }
 
@@ -151,19 +173,25 @@ export class AiService {
       select: { name: true },
     });
     const context = askContext(localToday(), user.role, me?.name ?? user.email);
-    const messages: Anthropic.Beta.BetaMessageParam[] = [
+    const messages: Turn[] = [
       ...history.slice(-MAX_HISTORY).map((t) => ({ role: t.role, content: t.content })),
-      { role: 'user', content: `${context}\n\nPregunta: ${question.trim()}` },
+      { role: 'user' as const, content: `${context}\n\nPregunta: ${question.trim()}` },
     ];
     // Una conversación empieza con el usuario: si el recorte dejó primero una respuesta, se quita.
     while (messages[0]?.role === 'assistant') messages.shift();
-    const answer = await this.ai.withTools('pregunta', {
-      system: ASK_SYSTEM,
-      messages,
-      tools: this.reportTools(user),
-      maxTokens: 4096,
-      effort: 'medium',
-    });
+    const answer = await this.config.use(user, (target) =>
+      this.ai.withTools(
+        'pregunta',
+        {
+          system: ASK_SYSTEM,
+          messages,
+          tools: this.reportTools(user),
+          maxTokens: 4096,
+          effort: 'medium',
+        },
+        target,
+      ),
+    );
     return { answer };
   }
 

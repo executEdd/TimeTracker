@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import { describeFailure, hasCredentials } from './ai-errors';
 
 const noProfile = 'Z:/no/existe';
@@ -15,32 +16,34 @@ describe('hasCredentials', () => {
   });
 });
 
-describe('describeFailure', () => {
-  const headers = new Headers();
+describe.each([
+  ['Claude', Anthropic],
+  ['compatible con OpenAI', OpenAI],
+])('errores de la API: %s', (_, sdk) => {
+  const fail = (status: number, message = 'x') =>
+    describeFailure(sdk.APIError.generate(status, { message }, message, new Headers()));
 
-  it('una llave inválida es 503 con un mensaje que dice qué falta', () => {
-    expect(
-      describeFailure(new Anthropic.AuthenticationError(401, {}, 'invalid x-api-key', headers)),
-    ).toEqual({ status: 503, message: expect.stringContaining('ANTHROPIC_API_KEY') });
-  });
-
-  it('sin conexión o saturada es 503', () => {
-    expect(describeFailure(new Anthropic.APIConnectionError({ message: 'sin red' }))?.status).toBe(
-      503,
-    );
-    expect(
-      describeFailure(new Anthropic.RateLimitError(429, {}, 'rate limited', headers))?.status,
-    ).toBe(503);
-  });
-
-  it('otro error de la API es 502 con su código', () => {
-    expect(describeFailure(new Anthropic.InternalServerError(500, {}, 'boom', headers))).toEqual({
-      status: 502,
-      message: expect.stringContaining('500'),
+  it.each([
+    [401, 'invalid key', 503, 'llave'],
+    [400, 'API key not valid. Please pass a valid API key.', 503, 'llave'],
+    [402, 'pay', 503, 'crédito'],
+    [429, 'insufficient_quota', 503, 'crédito'],
+    [400, 'Your credit balance is too low', 503, 'crédito'],
+    [429, 'slow down', 503, 'ocupada'],
+    [404, 'no such model', 502, 'modelo'],
+    [500, 'boom', 502, '500'],
+  ])('%s "%s" es %s y habla de %s', (status, message, expected, word) => {
+    expect(fail(status, message)).toMatchObject({
+      status: expected,
+      message: expect.stringContaining(word),
     });
   });
 
-  it('lo que no es de la API no se traduce', () => {
-    expect(describeFailure(new Error('otro'))).toBeNull();
+  it('sin conexión es 503', () => {
+    expect(describeFailure(new sdk.APIConnectionError({ message: 'sin red' }))?.status).toBe(503);
   });
+});
+
+it('lo que no es de la API no se traduce', () => {
+  expect(describeFailure(new Error('otro'))).toBeNull();
 });

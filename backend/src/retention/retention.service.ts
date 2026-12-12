@@ -50,6 +50,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       }),
       this.prisma.event.deleteMany({ where: old }),
     ]);
+    await this.prisma.aiUsage.deleteMany({ where: { date: { lt: before } } });
     return count;
   }
 }

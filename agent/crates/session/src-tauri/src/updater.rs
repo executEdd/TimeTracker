@@ -64,12 +64,9 @@ async fn update(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
     install(app, &update, &installer).await
 }
 
-/// No se interrumpe una reunión en curso ni a quien tiene abierto el dashboard. Tampoco en pausa:
-/// al reabrirse, el agente volvería a capturar sin que el usuario lo pidiera.
+/// No se interrumpe una reunión en curso ni a quien tiene abierto el dashboard.
 fn busy(app: &AppHandle) -> bool {
-    app.state::<ExternalState>().get().is_some()
-        || app.state::<PauseState>().get()
-        || dashboard::is_open(app)
+    app.state::<ExternalState>().get().is_some() || dashboard::is_open(app)
 }
 
 /// Guarda el tramo abierto, envía lo que alcance (lo demás sigue en la cola) e instala. Si sale
@@ -81,6 +78,9 @@ async fn install(
 ) -> tauri_plugin_updater::Result<()> {
     // Se anota antes: si la instalación no llega a terminar, al reabrirse ya consta el intento.
     fs::write(failure_file(app)?, &update.version)?;
+    if !app.state::<PauseState>().get() {
+        fs::write(resume_file(app)?, "")?;
+    }
     tracing::info!("instalando la versión {}", update.version);
     crate::save_open_work(app);
     sync::flush(app, SEND_LIMIT).await;
@@ -90,6 +90,18 @@ async fn install(
         app.restart();
     }
     Ok(())
+}
+
+/// Marca de que se estaba registrando al reiniciar: el agente empieza siempre en pausa, y sin ella
+/// una actualización dejaría de registrar sin que el usuario se entere.
+fn resume_file(app: &AppHandle) -> tauri::Result<PathBuf> {
+    let dir = app.path().local_data_dir()?;
+    Ok(dir.join("TimeTracker").join("resume_capture"))
+}
+
+/// Si hay que seguir registrando después de actualizarse. Vale una sola vez.
+pub fn take_resume(app: &AppHandle) -> bool {
+    resume_file(app).is_ok_and(|file| fs::remove_file(file).is_ok())
 }
 
 fn failure_file(app: &AppHandle) -> tauri_plugin_updater::Result<PathBuf> {

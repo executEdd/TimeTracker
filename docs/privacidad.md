@@ -14,6 +14,7 @@ Qué datos captura el sistema, dónde quedan, quién los ve y con qué base lega
 | Reuniones, llamadas, actividades manuales y sus notas | agente y web | Sí | Relación laboral |
 | Equipo, usuario de Windows e instalación del agente (`agent_id`) | `auth.rs`, al iniciar sesión (decisión 009) | Sí (`AgentSession`) | Relación laboral |
 | Nombre, correo, rol y costo por hora del contador | web (Usuarios y tarifas) | Sí | Relación laboral. El costo puede ser un dato patrimonial (art. 7): que el abogado diga si basta el art. 9, fr. IV |
+| Foto de perfil | web (Mi perfil); la ven todos los usuarios y se puede quitar | Sí (`UserAvatar`) | Consentimiento: es voluntaria |
 | Chat de Telegram vinculado y texto de los mensajes al bot | `backend/src/telegram` (decisión 011) | Sí: el identificador del chat en `User` y cada mensaje como evento `manual` | Consentimiento: es voluntario |
 | Notas de voz al bot | `telegram.bot.ts` | No: se transcriben y el audio no se guarda | Consentimiento |
 
@@ -48,9 +49,9 @@ Los respaldos de la base (Supabase) conservan lo borrado hasta que vencen.
 
 ## IA de la web (decisión 010)
 
-Las funciones de IA usan Claude Haiku 5.5 por la API de Anthropic y solo las llama el backend, con la llave `ANTHROPIC_API_KEY` de `backend/.env`. La IA solo sugiere: nada se guarda sin que el usuario lo acepte en la web. Sin llave, la web no muestra estas funciones; sin internet, responden con un error y el resto sigue igual.
+Las funciones de IA usan el proveedor que elija administración en Ajustes (Claude, ChatGPT, Gemini u OpenRouter, decisión 016) y solo las llama el backend, con la llave del despacho, que se guarda cifrada. Los demás usuarios solo las tienen si administración lo activa. La IA solo sugiere: nada se guarda sin que el usuario lo acepte en la web. Sin llave, la web no muestra estas funciones; sin internet, responden con un error y el resto sigue igual.
 
-| Función | Qué se envía a la API de Anthropic | Qué no se envía |
+| Función | Qué se envía al proveedor de IA | Qué no se envía |
 |---|---|---|
 | Sugerir cliente y proceso de un bloque | Ejecutables, títulos de ventana y de pestaña, dominio de la URL, notas de llamadas y actividades manuales; catálogo de clientes (nombre, alias, empresas de Aspel) y de procesos | Rutas de archivos, la URL completa, parámetros de la URL, contenido de archivos |
 | Nota de lo que se hizo en un bloque | Lo mismo que la sugerencia, más el cliente y el proceso del bloque | Lo mismo |
@@ -66,6 +67,7 @@ Tratan los datos por cuenta del despacho (encargados, LFPDPPP art. 2, fr. XII). 
 | Proveedor | Para qué | Dónde | Qué dicen sus términos |
 |---|---|---|---|
 | Supabase (sobre Amazon Web Services) | Base de datos | EE. UU. (`us-east-1`) | Actúa como encargado según su DPA |
+| OpenAI, Google u OpenRouter, si administración elige uno en lugar de Anthropic | Funciones de IA | Según el proveedor; OpenRouter, también según el modelo | Por revisar antes de usarlo. Gemini, solo con facturación activa |
 | Anthropic | Funciones de IA | EE. UU. | No entrena modelos con los datos de la API y los borra en 30 días, salvo excepciones (contenido marcado por sus filtros, acuerdos especiales) |
 | Google, Gemini API | Transcribir las notas de voz del bot | Donde Google tenga instalaciones | **Solo con un proyecto con facturación activa:** en la cuota gratuita Google usa el audio para mejorar sus productos y puede revisarlo una persona. En la de pago no lo usa para eso y guarda registros hasta 55 días para detectar abusos |
 

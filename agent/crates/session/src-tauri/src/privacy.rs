@@ -195,12 +195,17 @@ fn apply(app: &AppHandle, next: PrivacyState) {
     if !app.state::<Privacy>().set(next.clone()) {
         return;
     }
-    let ask = matches!(next, PrivacyState::Pending { .. });
+    let show = match next {
+        // La ventana Dashboard ya muestra el aviso.
+        PrivacyState::Pending { .. } => !dashboard::is_open(app),
+        // Recién iniciada la sesión: se presenta el agente, para que el usuario lo encienda.
+        PrivacyState::Accepted => true,
+        PrivacyState::Unknown | PrivacyState::Missing => false,
+    };
     if let Err(e) = (PrivacyChanged { privacy: next }).emit(app) {
         tracing::warn!("no se pudo avisar el aviso de privacidad a la UI: {e}");
     }
-    // Mientras no lo acepte no se registra nada: se le muestra sin esperar a que abra el panel.
-    if ask {
+    if show {
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || tray::show_panel(&handle, None));
     }

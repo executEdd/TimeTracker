@@ -13,6 +13,8 @@ const valid = {
     contact_email: 'privacidad@despacho.test',
     full_notice_url: '',
   },
+  ai_shared: false,
+  ai_daily_limit: 20,
 };
 
 describe('ajustes (simulación)', () => {
@@ -20,7 +22,7 @@ describe('ajustes (simulación)', () => {
     expect(updateMockSettings(valid)).toEqual({ data: valid });
   });
 
-  it.each([2, 11, 4.5])('rechaza un umbral de %s minutos', (idle) => {
+  it.each([0, 11, 4.5])('rechaza un umbral de %s minutos', (idle) => {
     expect(updateMockSettings({ ...valid, idle_threshold_minutes: idle })).toMatchObject({
       status: 400,
     });
