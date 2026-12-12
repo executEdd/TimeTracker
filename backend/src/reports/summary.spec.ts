@@ -85,7 +85,7 @@ describe('totales del periodo', () => {
     });
   });
 
-  it('sin dinero (OPERATOR) ni jornada, esos campos van en null', () => {
+  it('sin dinero (OPERATOR y SUPERVISOR) ni jornada, esos campos van en null', () => {
     const totals = periodTotals([block({})], null, null);
     expect(totals.revenue).toBeNull();
     expect(totals.margin).toBeNull();
@@ -123,7 +123,7 @@ describe('alertas', () => {
     expect(list[0].message).toMatch(/Planeta deja pérdida de \$800/);
   });
 
-  it('sin dinero (OPERATOR) no hay alertas de pérdida', () => {
+  it('sin dinero (OPERATOR y SUPERVISOR) no hay alertas de pérdida', () => {
     expect(alerts(none)).toEqual([]);
   });
 

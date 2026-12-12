@@ -198,6 +198,17 @@ describe('preguntas', () => {
     expect(admin).toContain('Hoy es 2026-12-04');
   });
 
+  it('supervisión ve los datos de todo el despacho, pero no la rentabilidad', () => {
+    const supervisor = askContext('2026-12-04', 'SUPERVISOR', 'Supervisora');
+    expect(supervisor).toContain('Quien pregunta es Supervisora, de supervisión');
+    expect(supervisor).toContain('todo el despacho');
+    expect(supervisor).toContain('no tiene rentabilidad');
+    expect(supervisor).toContain('solo lo ve la administración');
+    expect(askContext('2026-12-04', 'ADMIN', 'Administrador')).not.toContain(
+      'no tiene rentabilidad',
+    );
+  });
+
   it('las herramientas devuelven horas en lugar de segundos', () => {
     expect(inHours([{ name: 'BS', seconds: 5400, by_user: [{ seconds: 1800 }] }])).toEqual([
       { name: 'BS', horas: 1.5, by_user: [{ horas: 0.5 }] },

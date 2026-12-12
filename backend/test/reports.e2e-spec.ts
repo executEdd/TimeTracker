@@ -1,8 +1,10 @@
 // Reportes (B8). Requiere la base migrada y con el seed. Usa bloques confirmados de una semana
-// propia y comprueba el caso de demo: Renacido (tarifa 150) sale con pérdida.
+// propia y comprueba el caso de demo: Renacido (tarifa 150) sale con pérdida. La rentabilidad
+// solo la ven ADMIN y SUPERUSER; el seed no tiene supervisor, así que la prueba crea uno.
 import 'dotenv/config';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { hash } from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma.service';
 
@@ -10,6 +12,9 @@ const BS = '00000000-0000-4000-8000-000000000001';
 const RENACIDO = '00000000-0000-4000-8000-000000000003';
 const FROM = '2026-07-06'; // lunes
 const TO = '2026-07-10';
+const SUPERVISOR = 'e2e-supervisor';
+
+type Summary = { current: Record<string, unknown>; alerts: { kind: string }[] };
 
 describe('reportes (B8)', () => {
   let app: INestApplication;
@@ -26,7 +31,16 @@ describe('reportes (B8)', () => {
     await app.listen(0);
     base = await app.getUrl();
     prisma = app.get(PrismaService);
-    for (const who of ['contador1', 'contador2', 'admin']) {
+    await prisma.user.deleteMany({ where: { email: `${SUPERVISOR}@timetracker.test` } });
+    await prisma.user.create({
+      data: {
+        name: 'E2E Supervisora',
+        email: `${SUPERVISOR}@timetracker.test`,
+        passwordHash: await hash('demo123', 4),
+        role: 'SUPERVISOR',
+      },
+    });
+    for (const who of ['contador1', 'contador2', 'admin', SUPERVISOR]) {
       const res = await fetch(`${base}/auth/login`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -72,6 +86,7 @@ describe('reportes (B8)', () => {
 
   afterAll(async () => {
     await prisma.block.deleteMany({ where: range });
+    await prisma.user.deleteMany({ where: { email: `${SUPERVISOR}@timetracker.test` } });
     await app.close();
   });
 
@@ -111,6 +126,33 @@ describe('reportes (B8)', () => {
     expect((await get('contador2', '/reports/profitability')).status).toBe(403);
     const { body } = await get('contador2', '/reports/hours?group_by=user');
     expect(body).toEqual([{ id: userId.contador2, name: 'Contador 2', seconds: 3600 }]);
+  });
+
+  it('supervisión ve las horas de todos, pero no la rentabilidad ni el dinero del resumen', async () => {
+    expect((await get(SUPERVISOR, '/reports/profitability')).status).toBe(403);
+    const { body } = await get(SUPERVISOR, '/reports/hours?group_by=user');
+    expect(body).toEqual([
+      { id: userId.contador1, name: 'Contador 1', seconds: 21600 },
+      { id: userId.contador2, name: 'Contador 2', seconds: 3600 },
+    ]);
+    const summary = (await get(SUPERVISOR, '/reports/summary')).body as unknown as Summary;
+    expect(summary.current).toMatchObject({
+      seconds: 25200,
+      revenue: null,
+      cost: null,
+      margin: null,
+    });
+    expect(summary.alerts.filter((a) => a.kind === 'loss' || a.kind === 'turned_loss')).toEqual([]);
+  });
+
+  it('administración sí ve el dinero del resumen', async () => {
+    const summary = (await get('admin', '/reports/summary')).body as unknown as Summary;
+    expect(summary.current).toMatchObject({
+      seconds: 25200,
+      revenue: 2400,
+      cost: 1700,
+      margin: 700,
+    });
   });
 
   it('reprocesos y sin registrar', async () => {

@@ -14,6 +14,7 @@ import type { AuthUser } from '../auth/roles';
 import { canSeeAll } from '../blocks/blocks.service';
 import { localToday } from '../common/local-day';
 import { PrismaService } from '../common/prisma.service';
+import { canSeeProfitability } from '../reports/compute';
 import { ReportsService, range } from '../reports/reports.service';
 import { AI_MODEL, AiClient } from './ai.client';
 import {
@@ -230,7 +231,7 @@ export class AiService {
           }),
       }),
     ];
-    if (user.role === 'OPERATOR') return tools;
+    if (!canSeeProfitability(user)) return tools;
     return [
       ...tools,
       betaZodTool({

@@ -1,7 +1,7 @@
 // Datos de los reportes (B8, spec §7). Los usa el controlador y también la IA (decisión 010),
 // con las mismas reglas: solo cuentan los bloques confirmados con cliente, salvo "sin registrar",
-// que compara contra la jornada todo lo no descartado. OPERATOR ve solo sus datos y no ve la
-// rentabilidad (costos y tarifas son de administración).
+// que compara contra la jornada todo lo no descartado. OPERATOR ve solo sus datos. La
+// rentabilidad (costos, tarifas, ingreso y margen) solo la ven ADMIN y SUPERUSER.
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { readSettings } from '../admin/admin.controller';
 import type { AuthUser } from '../auth/roles';
@@ -61,9 +61,9 @@ export class ReportsService {
     }));
   }
 
-  /** Tarifas de los clientes y costo por hora de cada usuario. Solo para supervisión y administración. */
+  /** Tarifas de los clientes y costo por hora de cada usuario. Solo para administración. */
   async ratesAndCosts(user: AuthUser) {
-    if (user.role === 'OPERATOR') throw new ForbiddenException('Solo supervisión y administración');
+    if (!compute.canSeeProfitability(user)) throw new ForbiddenException('Solo administración');
     const [rates, costs] = await Promise.all([
       this.prisma.clientRate.findMany(),
       this.prisma.userCost.findMany(),
@@ -103,7 +103,7 @@ export class ReportsService {
 
   /**
    * Tarjetas y alertas de arriba de los reportes: totales del periodo, los del periodo anterior
-   * y lo que hay que mirar. El dinero, solo para supervisión y administración.
+   * y lo que hay que mirar. El dinero, solo para administración.
    */
   async summary(user: AuthUser, from: string, to: string) {
     const previous = summary.previousRange(from, to);
@@ -112,7 +112,7 @@ export class ReportsService {
       this.confirmed(user, previous.from, previous.to),
       this.pastUnregistered(user, from, to),
       this.pastUnregistered(user, previous.from, previous.to),
-      user.role === 'OPERATOR' ? null : this.ratesAndCosts(user),
+      compute.canSeeProfitability(user) ? this.ratesAndCosts(user) : null,
     ]);
     const profitOf = (blocks: compute.ReportBlock[]) =>
       ratesAndCosts && compute.profitability(blocks, ratesAndCosts.rates, ratesAndCosts.costs);
