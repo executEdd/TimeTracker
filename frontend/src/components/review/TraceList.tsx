@@ -1,4 +1,5 @@
-// Eventos de un bloque: a qué hora, con qué programa y en qué archivo o página.
+// Eventos de un bloque, del más reciente al más antiguo: a qué hora, con qué programa y en qué
+// archivo o página.
 import type { ActivityEvent } from '../../api/types';
 
 const timeOf = (iso: string) =>
@@ -16,9 +17,10 @@ export default function TraceList({ events }: { events: ActivityEvent[] | null }
         Sin detalle: no tiene eventos o ya se borró por antigüedad
       </p>
     );
+  const recentFirst = [...events].sort((a, b) => b.started_at.localeCompare(a.started_at));
   return (
     <ul className="space-y-1.5 py-1 text-xs">
-      {events.map((e) => (
+      {recentFirst.map((e) => (
         <li key={e.event_id} className="flex gap-4">
           <span className="w-24 shrink-0 font-mono text-ink-3 tabular-nums">
             {timeOf(e.started_at)}–{timeOf(e.ended_at)}
