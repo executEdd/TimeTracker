@@ -510,7 +510,7 @@ export interface paths {
         head?: never;
         /**
          * Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
-         * @description Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a ADJUSTED, para que la consolidación ya no lo rehaga.
+         * @description Cambiar el tiempo exige `adjust_reason`. Cambiar cliente, proceso o tiempo de un bloque automático lo pasa a ADJUSTED; un reproceso o una nota no cambian el origen. Con cualquier cambio, la consolidación ya no rehace el bloque.
          */
         patch: operations["updateBlock"];
         trace?: never;
