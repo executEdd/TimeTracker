@@ -31,11 +31,6 @@ GitHub, los releases y el bot de Telegram no agregan costo.
 
 El backend y PostgreSQL pueden correr en un equipo del cliente. A cambio, el despacho se encarga de que esté encendido, de los respaldos y de darle una dirección `https` si se usará fuera de la oficina. La firma y el abogado siguen haciendo falta.
 
-## Orden al tener un cliente
+## Qué hacer, en orden
 
-1. Contratar la base y el backend, y configurar sus variables ([produccion.md](produccion.md)).
-2. Cambiar `JWT_SECRET` y la contraseña de la base.
-3. Respaldar la base y aplicar las migraciones (`prisma migrate deploy`), antes de encender el backend: al arrancar borra el detalle de más de 90 días.
-4. Firmar y publicar el release con la dirección `https` del backend ([actualizaciones.md](actualizaciones.md)).
-5. Entrar como administración, completar el aviso de privacidad en Ajustes y crear a los usuarios.
-6. Probar una actualización completa en una laptop antes de repartirlo.
+Los pasos están en el README: ["Ya hay un cliente"](../README.md#ya-hay-un-cliente).
