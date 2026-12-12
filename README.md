@@ -97,13 +97,13 @@ Compila el agente para producción con `pnpm build:agent`, no con `cargo build -
 ## Contratos
 
 - `shared/events.schema.json`: evento que envía el agente. Los ejemplos de `shared/fixtures/events/` lo amarran de los dos lados: el backend prueba que cumplen el esquema y el agente prueba que serializa exactamente esos archivos. Si cambias el evento, actualiza el esquema, los ejemplos y `agent/crates/common/src/event.rs`.
-- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts`; la CI falla si quedó desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato: cuando exista el primer endpoint, agrega una prueba e2e que valide sus peticiones y respuestas contra este archivo.
-- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test`, van en el repo y la CI falla si quedaron desactualizados.
+- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts` y súbelo; si después de correrlo `git status` muestra cambios, estaba desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato: cuando exista el primer endpoint, agrega una prueba e2e que valide sus peticiones y respuestas contra este archivo.
+- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test` y van en el repo: si después de `cargo test` hay cambios, súbelos.
 
 ## Actualizar versiones
 
 - **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. En npm, la etiqueta `latest` de `prisma` apunta a una RC de la 8: instala con versión explícita (`pnpm add -E prisma@7.x.y`), nunca con `--latest`.
 - **Tauri:** el crate `tauri` y los paquetes `@tauri-apps/api` y `@tauri-apps/cli` deben compartir versión mayor.menor; se actualizan juntos. `tauri-specta` está fijado en una RC que exige una `specta` exacta (ver `agent/Cargo.toml`).
 - **TypeScript:** backend y raíz siguen en 6.x hasta que sus herramientas soporten la 7 ([decisión 002](docs/decision-registro.md)).
-- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos; la CI usa esa misma versión.
+- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos.
 - **Paquetes recién publicados:** pnpm rechaza versiones con menos de un día en npm. Espera a que cumplan ese plazo en vez de agregar excepciones en `pnpm-workspace.yaml`.

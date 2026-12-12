@@ -6,9 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Registro automático del tiempo de trabajo para un despacho contable, en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión captura qué programa, archivo y página usa cada contador; el backend detecta el **cliente** y el **proceso** (Nóminas, Impuestos…) y los consolida en bloques; cada contador revisa y confirma su día en el frontend, y los reportes muestran **la rentabilidad por cliente**. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
 
-El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS. También quedan fuera del alcance el aprendizaje de correcciones, Google Calendar, Firebase y cualquier conexión al sistema del despacho (`platform-adapter` se queda con el mock). El chatbot de Telegram, si se hace, va al final.
+El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS. También quedan fuera del alcance el aprendizaje de correcciones, Google Calendar, Firebase y cualquier conexión al sistema del despacho (`platform-adapter` se queda con el mock). El bot de Telegram sí entró (decisión 011).
 
-Casi todo es todavía esqueleto: `schema.prisma` no tiene modelos, los módulos de Nest están vacíos, `AgentTokenGuard` rechaza todo y la mayoría de los módulos Rust tienen una línea. `docs/arquitectura.md` describe el diseño objetivo.
+El sistema funciona de punta a punta: agente, backend, web, IA (decisión 010) y bot de Telegram (decisión 011). `docs/arquitectura.md` describe el diseño. Lo que falta para producción es sobre todo del servidor ("Pendientes" en `docs/servidor-tt-server.md`) y legal (`docs/privacidad.md`).
 
 ## Comandos
 
@@ -39,7 +39,7 @@ pnpm --filter frontend exec vitest run src/routes.test.tsx -t reportes
 cd agent && cargo test -p timetracker-common event::
 ```
 
-Agente (desde `agent/`), lo mismo que corre la CI:
+Agente (desde `agent/`), antes de abrir un PR:
 
 ```bash
 cargo fmt --all --check
@@ -47,7 +47,9 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-Los tests de Rust corren en Linux; el código `cfg(windows)` de la app de sesión solo se comprueba en la CI de Windows.
+Los tests de Rust corren en Linux; el código `cfg(windows)` de la app de sesión solo se comprueba compilando en Windows.
+
+Las pruebas e2e del backend escriben y borran datos en la base de `DATABASE_URL`: córrelas solo contra el Postgres de `docker compose` (con la base migrada y el seed), nunca con el `.env` que apunta a Supabase.
 
 ## Arquitectura
 
@@ -91,7 +93,7 @@ Casos que deben pasar (spec §3 y §4):
 
 ## Contratos entre componentes
 
-Cambiar uno exige tocar todos sus lados; la CI lo comprueba:
+Cambiar uno exige tocar todos sus lados; las pruebas lo comprueban:
 
 - **Evento del agente:** `shared/events.schema.json` ↔ `agent/crates/common/src/event.rs` ↔ ejemplos en `shared/fixtures/events/*.json`. Rust prueba que serializa exactamente cada ejemplo; el backend (`backend/src/ingest/event-contract.spec.ts`, con ajv) prueba que cumplen el esquema.
 - **API:** `shared/api.openapi.yaml` es la fuente de verdad. Después de cambiarlo, corre `pnpm gen:api` y sube `schema.d.ts`. El Swagger de `/docs` lo genera Nest desde el código y no es el contrato.
@@ -107,7 +109,7 @@ No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bi
 - **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. La etiqueta `latest` de npm apunta a una RC de la 8: instala con versión explícita.
 - **Tauri:** el crate `tauri` y `@tauri-apps/api` y `@tauri-apps/cli` comparten versión mayor.menor. `tauri-specta` es una RC que exige una `specta` exacta.
 - **Dos `windows` conviven:** la de Tauri (0.62) y la nuestra (0.101). Sus tipos no se mezclan: un `HWND` de Tauri se pasa como `HWND(hwnd.0)`.
-- **Rust** está fijado en `agent/rust-toolchain.toml`. `[workspace.lints.cargo] unused_dependencies = "allow"` es temporal, mientras los módulos sean esqueletos.
+- **Rust** está fijado en `agent/rust-toolchain.toml`. `[workspace.lints.cargo]` avisa de dependencias sin usar; el aviso de `windows-service` es normal mientras el servicio esté fuera del workspace (decisión 005).
 - **pnpm rechaza paquetes con menos de un día en npm** (`minimumReleaseAge`). Si un `pnpm add` agrega `minimumReleaseAgeExclude` a `pnpm-workspace.yaml`, revierte el cambio y elige una versión anterior.
 - **Producción del agente:** compila con `pnpm build:agent` (CLI de Tauri, feature `custom-protocol`). Un `cargo build --release` directo deja la app de sesión cargando `http://localhost:1420`.
 
@@ -119,4 +121,4 @@ No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bi
 - Documentación, comentarios, mensajes y nombres de pruebas en español; identificadores de código en inglés.
 - Finales de línea LF en todo el repo (`.gitattributes`), también en Windows.
 - Los timestamps de los eventos van siempre en UTC (RFC 3339 terminado en `Z`).
-- La CI está en `.github/workflows/`: `agent-ci` corre en `windows-latest`; `backend-ci` levanta Postgres 17 como servicio; `lint` corre Biome en todo el repo.
+- No hay CI: los workflows de GitHub Actions se quitaron el 3 de diciembre de 2026 (commit `551b238`). Antes de abrir un PR corre a mano `pnpm lint`, `pnpm test`, las e2e del backend (contra Postgres local) y lo del agente. Para los contratos, `pnpm gen:api` y `cargo test` no deben dejar cambios en `git status`.
