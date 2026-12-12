@@ -1,5 +1,6 @@
 // Reportes (B8, spec §7). Los datos los arma ReportsService, que también usa la IA.
-// OPERATOR ve solo sus datos y no ve la rentabilidad (costos y tarifas son de administración).
+// OPERATOR ve solo sus datos. La rentabilidad solo la ven ADMIN y SUPERUSER: costos y tarifas son
+// de administración.
 import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { type AuthUser, JwtAuthGuard } from '../auth/roles';

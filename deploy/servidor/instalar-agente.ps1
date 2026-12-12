@@ -1,4 +1,4 @@
-# Instala o actualiza el agente en TT-SERVER mientras no exista el MSI (D2.10):
+# Instala o actualiza el agente en TT-SERVER. Es el camino probado; el MSI (agent\packaging\windows\installer.wxs, D2.10) hace lo mismo pero aún no se prueba:
 #   1. instala WebView2 si falta (sin él, el agente no abre);
 #   2. copia el .exe a C:\Program Files\TimeTracker\ (si está abierto en alguna sesión, lo cierra);
 #   3. crea el acceso "TimeTracker" en el menú Inicio, para volver a abrirlo si alguien lo cierra;

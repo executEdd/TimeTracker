@@ -1,5 +1,7 @@
+import type { AuthUser } from '../auth/roles';
 import type { Rate, ReportBlock } from './compute';
 import {
+  canSeeProfitability,
   hours,
   profitability,
   rateOn,
@@ -63,6 +65,19 @@ describe('reportes', () => {
         margin_pct: 58.33,
       },
     ]);
+  });
+
+  it('la rentabilidad solo la ven ADMIN y SUPERUSER; SUPERVISOR y OPERATOR no', () => {
+    const as = (role: AuthUser['role']): AuthUser => ({
+      sub: 'u1',
+      email: 'u1@x.test',
+      role,
+      ver: 0,
+    });
+    expect(canSeeProfitability(as('ADMIN'))).toBe(true);
+    expect(canSeeProfitability(as('SUPERUSER'))).toBe(true);
+    expect(canSeeProfitability(as('SUPERVISOR'))).toBe(false);
+    expect(canSeeProfitability(as('OPERATOR'))).toBe(false);
   });
 
   it('horas por usuario y actividades con su desglose', () => {

@@ -20,7 +20,6 @@ import {
   IsHexColor,
   IsIn,
   IsNotEmpty,
-  IsOptional,
   IsString,
   IsUUID,
   MaxLength,

@@ -18,7 +18,7 @@ export type PeriodTotals = {
   /** Lo registrado (tope: la jornada de cada día) y la jornada, en días hábiles ya pasados. */
   registered_seconds: number | null;
   workday_seconds: number | null;
-  /** Dinero: null para OPERATOR. */
+  /** Dinero: null si quien pide no es ADMIN ni SUPERUSER. */
   revenue: number | null;
   cost: number | null;
   margin: number | null;
@@ -119,7 +119,7 @@ function byClient(blocks: ReportBlock[]) {
 export function alerts(input: {
   current: ReportBlock[];
   previous: ReportBlock[];
-  /** Rentabilidad por cliente; null para OPERATOR (no ve dinero). */
+  /** Rentabilidad por cliente; null si quien pide no ve dinero (solo ADMIN y SUPERUSER lo ven). */
   profit: ProfitRow[] | null;
   previousProfit: ProfitRow[] | null;
   /** Tiempo no registrado por contador y día; null si no aplica al periodo. */

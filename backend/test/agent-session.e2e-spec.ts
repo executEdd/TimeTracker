@@ -101,7 +101,7 @@ describe('una cuenta, un agente', () => {
 
     // La web sigue entrando con contraseña y no aparta la cuenta.
     const web = await webLogin();
-    expect(web.status).toBe(201); // POST /auth/login responde 201 desde antes de este cambio.
+    expect(web.status).toBe(200);
     expect((await agentLogin(agentB)).status).toBe(409);
 
     // "Ver mi día": el código entra una sola vez.

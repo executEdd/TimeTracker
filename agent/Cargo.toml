@@ -47,6 +47,5 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [workspace.lints.cargo]
-# Varias dependencias se declararon por adelantado para módulos que aún son esqueletos
-# (storage/, sync/, el servicio). Quitar esta excepción cuando estén implementados.
-unused_dependencies = "allow"
+# Avisa de dependencias declaradas que ningún módulo usa.
+unused_dependencies = "warn"

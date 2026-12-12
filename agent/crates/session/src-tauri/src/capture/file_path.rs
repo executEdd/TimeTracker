@@ -596,9 +596,10 @@ mod tests {
 
     #[test]
     fn sin_extension_gana_el_que_se_abrio_al_ultimo() {
+        // Con "/": en Linux "\" no separa carpetas y `file_name()` devolvería la ruta entera.
         let paths = [
-            PathBuf::from(r"Z:\Clientes\PLANETA\Prenomina.xlsx"),
-            PathBuf::from(r"Z:\Clientes\RENACIDO\Prenomina.xls"),
+            PathBuf::from("Z:/Clientes/PLANETA/Prenomina.xlsx"),
+            PathBuf::from("Z:/Clientes/RENACIDO/Prenomina.xls"),
         ];
         let recent = |name: &str| {
             let (target, secs) = match name {

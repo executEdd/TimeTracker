@@ -83,7 +83,7 @@ Condiciones:
 ## Cómo registra el agente
 
 - Captura la ventana activa cada 2 s y envía al backend cada 30 s, sin abrir el panel.
-- Un tramo se envía cuando **cambia la ventana**, cuando el usuario queda inactivo o al cerrar sesión. Mientras sigue en la misma ventana, ese tiempo no aparece todavía en la web (el panel sí lo muestra en vivo). Pendiente para Dev 1: enviar el tramo abierto cada 1 o 2 minutos.
+- Un tramo se envía cuando **cambia la ventana**, cuando el usuario queda inactivo, al cerrar sesión y, si sigue en la misma ventana, **cada 5 minutos** (`MAX_SPAN` en `spans.rs`). Por eso la web va hasta unos 5 minutos atrás del panel, que lo muestra en vivo.
 - No hay horario: registra a cualquier hora. La "jornada" de Ajustes solo es el total de horas contra el que se compara el día.
 - Sesión bloqueada o desconectada cuenta como inactividad: cerrar la ventana de Escritorio Remoto sin cerrar sesión deja de registrar.
 

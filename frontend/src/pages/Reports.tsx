@@ -13,7 +13,7 @@ import type {
   TopActivityRow,
   UnregisteredRow,
 } from '../api/types';
-import { getSession } from '../auth/session';
+import { canSeeProfitability, getSession } from '../auth/session';
 import { BarList } from '../components/reports/charts';
 import ProfitabilityTab from '../components/reports/ProfitabilityTab';
 import ReportSummary from '../components/reports/ReportSummary';
@@ -96,9 +96,10 @@ async function fetchReport(tab: TabId, from: string, to: string, groupBy: HoursG
 }
 
 export default function Reports() {
-  // La rentabilidad usa costos y tarifas: el backend no se la da a los contadores (403).
-  const tabs =
-    getSession()?.user.role === 'OPERATOR' ? TABS.filter((t) => t.id !== 'profitability') : TABS;
+  // La rentabilidad usa costos y tarifas: el backend solo se la da a ADMIN y SUPERUSER (403).
+  const tabs = canSeeProfitability(getSession()?.user)
+    ? TABS
+    : TABS.filter((t) => t.id !== 'profitability');
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(todayInMexico);
   const [tab, setTab] = useState<TabId>(tabs[0].id);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   historyBlocks,
   hours,
+  mockReportsMiddleware,
   profitability,
   rework,
   topActivities,
@@ -62,5 +63,30 @@ describe('reportes simulados', () => {
 
   it('un rango sin días hábiles no trae datos', () => {
     expect(profitability({ from: '2026-12-05', to: '2026-12-06' })).toEqual([]);
+  });
+});
+
+const call = async (path: string, token: string) =>
+  (await mockReportsMiddleware.onRequest?.({
+    request: new Request(`http://localhost/api${path}?from=${week.from}&to=${week.to}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    schemaPath: path,
+    params: {},
+  } as never)) as Response;
+
+describe('reportes simulados según el rol (como en el backend)', () => {
+  it('administración ve la rentabilidad y el dinero del resumen', async () => {
+    expect((await call('/reports/profitability', 'mock-u-admin')).status).toBe(200);
+    const { current } = await (await call('/reports/summary', 'mock-u-admin')).json();
+    expect(current.margin).toEqual(expect.any(Number));
+  });
+
+  it('quien no es ADMIN ni SUPERUSER recibe 403 y el resumen sin dinero', async () => {
+    expect((await call('/reports/profitability', 'mock-u-contador1')).status).toBe(403);
+    const { current, previous } = await (await call('/reports/summary', 'mock-u-contador1')).json();
+    expect(current).toMatchObject({ revenue: null, cost: null, margin: null });
+    expect(previous).toMatchObject({ revenue: null, cost: null, margin: null });
+    expect(current.seconds).toBeGreaterThan(0);
   });
 });

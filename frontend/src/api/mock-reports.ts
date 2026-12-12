@@ -2,7 +2,9 @@
 // Arma un historial de bloques confirmados de contador1 y contador2 en días hábiles y calcula
 // cada reporte como lo pide docs/tareas/dev3-backend.md: costo = horas × costo del usuario,
 // ingreso = horas × tarifa del cliente. Las tarifas están puestas para que Planeta dé pérdida.
+// Como en el backend, el dinero solo lo ven ADMIN y SUPERUSER.
 import type { Middleware } from 'openapi-fetch';
+import { canSeeProfitability } from '../auth/session';
 import { mockClients, mockProcesses, mockUsers } from './mock';
 import type {
   HoursGroup,
@@ -200,7 +202,8 @@ export function rework(range: ReportRange): ReworkRow[] {
   return [...rows.values()];
 }
 
-function totals(range: ReportRange): PeriodTotals {
+// Sin `withMoney` (quien no es ADMIN ni SUPERUSER), el dinero va en null.
+function totals(range: ReportRange, withMoney: boolean): PeriodTotals {
   const blocks = historyBlocks(range);
   const money = profitability(range);
   const days = unregistered(range);
@@ -212,15 +215,15 @@ function totals(range: ReportRange): PeriodTotals {
     rework_count: blocks.filter((b) => b.rework_cause).length,
     registered_seconds: sum(days, (d) => Math.min(d.registered_seconds, d.workday_seconds)),
     workday_seconds: sum(days, (d) => d.workday_seconds),
-    revenue,
-    cost,
-    margin: round2(revenue - cost),
+    revenue: withMoney ? revenue : null,
+    cost: withMoney ? cost : null,
+    margin: withMoney ? round2(revenue - cost) : null,
   };
 }
 
 // La simulación compara con los mismos días justo antes y no arma alertas (esas reglas están
 // en el backend, backend/src/reports/summary.ts).
-export function summary(range: ReportRange): ReportSummary {
+export function summary(range: ReportRange, withMoney: boolean): ReportSummary {
   const day = 86400_000;
   const from = Date.parse(`${range.from}T00:00:00Z`);
   const days = (Date.parse(`${range.to}T00:00:00Z`) - from) / day + 1;
@@ -231,14 +234,14 @@ export function summary(range: ReportRange): ReportSummary {
     to: range.to,
     previous_from: previous.from,
     previous_to: previous.to,
-    current: totals(range),
-    previous: totals(previous),
+    current: totals(range, withMoney),
+    previous: totals(previous, withMoney),
     alerts: [],
   };
 }
 
-const json = (body: unknown) =>
-  new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 // Responde las rutas /reports/*; las demás pasan al siguiente middleware.
 export const mockReportsMiddleware: Middleware = {
@@ -246,12 +249,16 @@ export const mockReportsMiddleware: Middleware = {
     if (request.method !== 'GET' || !schemaPath.startsWith('/reports/')) return undefined;
     const query = new URL(request.url, 'http://localhost').searchParams;
     const range = { from: query.get('from') ?? '', to: query.get('to') ?? '' };
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
+    const withMoney = canSeeProfitability(mockUsers.find((u) => `mock-${u.id}` === token));
 
     switch (schemaPath) {
       case '/reports/summary':
-        return json(summary(range));
+        return json(summary(range, withMoney));
       case '/reports/profitability':
-        return json(profitability(range));
+        return withMoney
+          ? json(profitability(range))
+          : json({ message: 'Solo administración' }, 403);
       case '/reports/hours':
         return json(hours(range, (query.get('group_by') ?? 'client') as HoursGroup));
       case '/reports/top-activities':

@@ -47,3 +47,6 @@ export function canSee(roles: readonly Role[] | undefined, user: SessionUser | n
 export const ADMIN_ROLES: readonly Role[] = ['ADMIN', 'SUPERUSER'];
 
 export const isAdmin = (user: SessionUser | null | undefined) => canSee(ADMIN_ROLES, user ?? null);
+
+/** La rentabilidad (costos, tarifas, ingreso y margen) solo la ven ADMIN y SUPERUSER. */
+export const canSeeProfitability = isAdmin;

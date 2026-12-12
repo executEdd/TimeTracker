@@ -7,7 +7,7 @@ Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md).
 ## Estructura
 
 ```
-agent/      Rust · servicio de Windows + app Tauri por sesión
+agent/      Rust · app Tauri por sesión (el servicio de Windows está pospuesto)
 backend/    NestJS + Prisma (PostgreSQL en Supabase)
 frontend/   React + Vite: revisión diaria, catálogo, reportes
 shared/     Contratos: evento (JSON Schema) y API (OpenAPI)
@@ -28,7 +28,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
-| Instalador | MSI per-machine (WiX, `ALLUSERS=1`) | — |
+| Instalador | `deploy/servidor/instalar-agente.ps1` (probado) o MSI per-machine con WiX, sin probar aún | — |
 
 **Backend**
 
@@ -88,7 +88,7 @@ Agente (en Windows):
 
 ```bash
 pnpm dev:agent                       # app de sesión con recarga
-cd agent && cargo test --workspace   # también corre en Linux (el servicio solo es funcional en Windows)
+cd agent && cargo test --workspace   # también corre en Linux
 pnpm build:agent                     # binarios de producción en agent/target/release
 ```
 
@@ -97,13 +97,13 @@ Compila el agente para producción con `pnpm build:agent`, no con `cargo build -
 ## Contratos
 
 - `shared/events.schema.json`: evento que envía el agente. Los ejemplos de `shared/fixtures/events/` lo amarran de los dos lados: el backend prueba que cumplen el esquema y el agente prueba que serializa exactamente esos archivos. Si cambias el evento, actualiza el esquema, los ejemplos y `agent/crates/common/src/event.rs`.
-- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts`; la CI falla si quedó desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato: cuando exista el primer endpoint, agrega una prueba e2e que valide sus peticiones y respuestas contra este archivo.
-- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test`, van en el repo y la CI falla si quedaron desactualizados.
+- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts` y súbelo; si después de correrlo `git status` muestra cambios, estaba desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato. `backend/test/api-contract.e2e-spec.ts` comprueba que las rutas de Nest y las del contrato sean las mismas (no necesita base de datos: `pnpm --filter backend test:e2e test/api-contract`); los cuerpos de las peticiones y respuestas todavía no se validan contra el contrato.
+- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test` y van en el repo: si después de `cargo test` hay cambios, súbelos.
 
 ## Actualizar versiones
 
 - **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. En npm, la etiqueta `latest` de `prisma` apunta a una RC de la 8: instala con versión explícita (`pnpm add -E prisma@7.x.y`), nunca con `--latest`.
 - **Tauri:** el crate `tauri` y los paquetes `@tauri-apps/api` y `@tauri-apps/cli` deben compartir versión mayor.menor; se actualizan juntos. `tauri-specta` está fijado en una RC que exige una `specta` exacta (ver `agent/Cargo.toml`).
 - **TypeScript:** backend y raíz siguen en 6.x hasta que sus herramientas soporten la 7 ([decisión 002](docs/decision-registro.md)).
-- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos; la CI usa esa misma versión.
+- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos.
 - **Paquetes recién publicados:** pnpm rechaza versiones con menos de un día en npm. Espera a que cumplan ese plazo en vez de agregar excepciones en `pnpm-workspace.yaml`.

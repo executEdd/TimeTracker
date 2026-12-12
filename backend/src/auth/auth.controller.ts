@@ -56,6 +56,8 @@ class WebCodeDto {
 
 const publicUser = { id: true, name: true, email: true, role: true } as const;
 const TOKEN_TTL = '12h';
+/** El agente guarda su token cifrado con DPAPI: así no pide la contraseña cada mañana. */
+const AGENT_TOKEN_TTL = '30d';
 const WEB_CODE_TTL_MS = 60_000;
 const hashOf = (code: string) => createHash('sha256').update(code).digest('hex');
 
@@ -67,6 +69,7 @@ export class AuthController {
   ) {}
 
   @Post('auth/login')
+  @HttpCode(200)
   async login(@Body() { email, password }: LoginDto) {
     return this.session(await this.checkPassword(email, password));
   }
@@ -181,7 +184,9 @@ export class AuthController {
       ...(agentId ? { aid: agentId } : {}),
     };
     return {
-      access_token: await this.jwt.signAsync(payload, { expiresIn: TOKEN_TTL }),
+      access_token: await this.jwt.signAsync(payload, {
+        expiresIn: agentId ? AGENT_TOKEN_TTL : TOKEN_TTL,
+      }),
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
     };
   }

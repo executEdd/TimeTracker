@@ -67,6 +67,40 @@ describe('menú según el rol', () => {
   });
 });
 
+// Las etiquetas de las pestañas, en orden.
+const tabsOf = (html: string) => [...html.matchAll(/role="tab"[^>]*>([^<]+)/g)].map((m) => m[1]);
+
+describe('reportes según el rol', () => {
+  it('el administrador ve la pestaña Rentabilidad', async () => {
+    loginAs('admin');
+    expect(tabsOf(await render('/reportes'))).toContain('Rentabilidad');
+  });
+
+  it('supervisión no ve la pestaña Rentabilidad, pero sí las demás', async () => {
+    // La simulación no tiene supervisor (el seed tampoco): la sesión se arma aquí.
+    setSession({
+      token: 'mock-u-supervisora',
+      user: {
+        id: 'u-supervisora',
+        name: 'Supervisora',
+        email: 'supervisora@despacho.test',
+        role: 'SUPERVISOR',
+      },
+    });
+    expect(tabsOf(await render('/reportes'))).toEqual([
+      'Actividad top',
+      'Horas',
+      'Tiempo no registrado',
+      'Reprocesos',
+    ]);
+  });
+
+  it('un contador tampoco la ve', async () => {
+    loginAs('contador1');
+    expect(tabsOf(await render('/reportes'))).not.toContain('Rentabilidad');
+  });
+});
+
 describe('login', () => {
   it('sin sesión, cualquier sección redirige a /login', async () => {
     const router = await load('/reportes');
