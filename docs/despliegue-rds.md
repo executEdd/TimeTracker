@@ -23,7 +23,7 @@ Desde la versión 1.1, el backend también sale a internet a `api.anthropic.com`
 
 `GEMINI_API_KEY` se deja **vacía** en el servidor: con ella, las notas de voz del bot se mandan a Google (decisión 011). Sin ella, el bot pide que escriban o usen el dictado del teclado.
 
-El agente ya no se pasa por privado: `timetracker-session.exe` se baja del [Release v1.1.0](https://github.com/executEdd/TimeTracker/releases/tag/v1.1.0) (pide iniciar sesión en GitHub).
+El agente ya no se pasa por privado: `timetracker-session.exe` se baja del [último Release](https://github.com/executEdd/TimeTracker/releases/latest) (hoy v2.0.0) (pide iniciar sesión en GitHub).
 
 ## Paso a paso
 
@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File .\demo\crear-archivos-prueba.ps1
 powershell -ExecutionPolicy Bypass -File .\demo\instalar-aspel-demo.ps1
 ```
 
-**6. Agente.** Baja `timetracker-session.exe` del Release v1.1.0 a Descargas. El script instala WebView2 si falta, copia el `.exe` a `C:\Program Files\TimeTracker\`, crea el acceso en Inicio y registra la tarea "Al iniciar sesión" (`registrar-agente.ps1`):
+**6. Agente.** Baja `timetracker-session.exe` del último Release (hoy v2.0.0) a Descargas. El script instala WebView2 si falta, copia el `.exe` a `C:\Program Files\TimeTracker\`, crea el acceso en Inicio y registra la tarea "Al iniciar sesión" (`registrar-agente.ps1`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File C:\TimeTracker\deploy\servidor\instalar-agente.ps1 -Exe C:\Users\Administrador\Downloads\timetracker-session.exe
 ```
