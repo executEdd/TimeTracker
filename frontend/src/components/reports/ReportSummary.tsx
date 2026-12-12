@@ -1,6 +1,6 @@
 // Lo de arriba de los reportes: las cifras del periodo comparadas con el periodo anterior y las
-// alertas ("Para revisar"). Todo lo calcula el backend con reglas fijas, sin IA. Los contadores
-// (OPERATOR) no ven dinero: el backend manda esos campos en null y aquí no se muestran.
+// alertas ("Para revisar"). Todo lo calcula el backend con reglas fijas, sin IA. El dinero solo lo
+// ven ADMIN y SUPERUSER: a los demás el backend se lo manda en null y aquí no se muestra.
 import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 import type { ReportAlert, ReportSummary as Summary } from '../../api/types';
 import { rangeLabel } from '../../lib/periods';

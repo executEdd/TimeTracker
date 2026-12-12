@@ -39,7 +39,7 @@ describe('comparación con el periodo anterior', () => {
 });
 
 describe('resumen del periodo', () => {
-  it('supervisión ve horas, jornada, reprocesos y dinero, con el periodo comparado', () => {
+  it('administración ve horas, jornada, reprocesos y dinero, con el periodo comparado', () => {
     const html = renderToString(<ReportSummary summary={summary()} />);
     for (const label of [
       'Horas confirmadas',
@@ -55,7 +55,7 @@ describe('resumen del periodo', () => {
     expect(html).toContain('1 al 4 de nov');
   });
 
-  it('un contador (dinero en null) no ve ingreso, costo ni margen', () => {
+  it('supervisión o un contador (dinero en null) no ve ingreso, costo ni margen', () => {
     const noMoney = { revenue: null, cost: null, margin: null };
     const html = renderToString(
       <ReportSummary summary={summary({ current: totals(noMoney), previous: totals(noMoney) })} />,

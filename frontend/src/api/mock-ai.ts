@@ -1,13 +1,18 @@
 // Simulación de la IA (decisión 010) para trabajar sin backend (VITE_MOCK=1): respuestas fijas
-// con los clientes del seed, para ver los botones y los textos sin gastar en la API.
+// con los clientes del seed, para ver los botones y los textos sin gastar en la API. Como en el
+// backend, la explicación de la rentabilidad solo es para ADMIN y SUPERUSER.
 import type { Middleware } from 'openapi-fetch';
+import { canSeeProfitability } from '../auth/session';
+import { mockUsers } from './mock';
 
-const json = (body: unknown) =>
-  new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 export const mockAiMiddleware: Middleware = {
   onRequest({ request, schemaPath }) {
     if (!schemaPath.startsWith('/ai/')) return undefined;
+    const token = request.headers.get('Authorization')?.replace('Bearer ', '');
+    const me = mockUsers.find((u) => `mock-${u.id}` === token);
     switch (schemaPath) {
       case '/ai/status':
         return json({ enabled: true, model: 'claude-haiku-5-5' });
@@ -26,6 +31,7 @@ export const mockAiMiddleware: Middleware = {
           description: 'Revisión de la prenómina en Excel y cálculo de la nómina en Aspel NOI.',
         });
       case '/ai/profitability/explanation':
+        if (!canSeeProfitability(me)) return json({ message: 'Solo administración' }, 403);
         return json({
           explanation: [
             '- Planeta deja pérdida: su tarifa ($260 por hora) está por debajo del costo de los contadores ($280–$340).',
