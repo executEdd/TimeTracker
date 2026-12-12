@@ -199,7 +199,7 @@ paths:
               $ref: "#/components/schemas/AgentLoginInput"
       responses:
         "200":
-          description: Token JWT (12 h) del agente y el usuario
+          description: Token JWT (30 días) del agente y el usuario
           content:
             application/json:
               schema:

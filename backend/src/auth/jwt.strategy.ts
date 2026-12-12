@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PrismaService } from '../common/prisma.service';
-import { isCurrentToken } from './current-token';
+import { currentUser } from './current-token';
 import type { AuthUser } from './roles';
 
 @Injectable()
@@ -19,7 +19,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: AuthUser): Promise<AuthUser> {
-    if (!(await isCurrentToken(this.prisma, payload))) throw new UnauthorizedException();
-    return payload;
+    const user = await currentUser(this.prisma, payload);
+    if (!user) throw new UnauthorizedException();
+    return user;
   }
 }

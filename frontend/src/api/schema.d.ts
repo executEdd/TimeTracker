@@ -1507,7 +1507,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Token JWT (12 h) del agente y el usuario */
+            /** @description Token JWT (30 días) del agente y el usuario */
             200: {
                 headers: {
                     [name: string]: unknown;
