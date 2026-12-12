@@ -31,7 +31,8 @@ describe('administración (B7)', () => {
   afterAll(async () => {
     await prisma.client.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
     await prisma.process.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
-    await prisma.user.deleteMany({ where: { email: { startsWith: 'e2e-' } } });
+    // Solo la suya: las demás suites corren en paralelo con otras cuentas e2e-.
+    await prisma.user.deleteMany({ where: { email: 'e2e-user@timetracker.test' } });
     await prisma.setting.deleteMany();
     await app.close();
   });

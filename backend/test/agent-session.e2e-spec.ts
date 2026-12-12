@@ -137,7 +137,17 @@ describe('una cuenta, un agente', () => {
     const b2 = await agentLogin(agentB);
     expect(b2.status).toBe(200);
     expect((await ingest(b2.body.access_token)).status).not.toBe(401);
-    expect((await webLogin()).status).toBe(201);
+    expect((await webLogin()).status).toBe(200);
+  });
+
+  it('el token del agente dura 30 días y el de la web, 12 horas', async () => {
+    const hours = (token: string) => {
+      const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString();
+      const { iat, exp } = JSON.parse(payload) as { iat: number; exp: number };
+      return (exp - iat) / 3600;
+    };
+    expect(hours((await agentLogin(agentB)).body.access_token)).toBe(30 * 24);
+    expect(hours((await webLogin()).body.access_token)).toBe(12);
   });
 
   it('un código de "Ver mi día" vencido no sirve', async () => {
