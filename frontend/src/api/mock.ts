@@ -315,16 +315,14 @@ export function patchMockBlock(id: string, patch: BlockPatch): MockResult<MockBl
   return { data: block };
 }
 
-// Confirma unos bloques o todos los pendientes del día. Un "Sin clasificar" no se confirma.
+// Confirma unos bloques o todos los pendientes del día. Como el backend, también los "Sin
+// clasificar": la web avisa antes de confirmarlos.
 export function confirmMockBlocks(input: ConfirmInput): MockResult<MockBlock[]> {
   const targets =
     'date' in input
       ? blocksOf(input.date).filter((b) => b.status === 'PENDING')
       : input.ids.map((id) => findBlock(id)).filter((b) => b?.status === 'PENDING');
   const blocks = targets as MockBlock[];
-  if (blocks.some((b) => b.client_id === null)) {
-    return fail(400, 'Asigna un cliente a los bloques "Sin clasificar" antes de confirmar');
-  }
   for (const b of blocks) b.status = 'CONFIRMED';
   return { data: blocks };
 }
