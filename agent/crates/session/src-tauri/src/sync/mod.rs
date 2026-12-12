@@ -89,13 +89,17 @@ async fn run(app: AppHandle, queue: Queue, mut wake: mpsc::UnboundedReceiver<()>
     // La conexión de SQLite no se comparte entre hilos: se usa con el candado y nunca a
     // través de un `await`.
     let queue = Mutex::new(queue);
-    let http = reqwest::Client::new();
+    let mut http = reqwest::Client::new();
     let mut failures = 0u32;
     loop {
         let wait = match sync_once(&app, &queue, &http, &mut failures).await {
             // Quedaron más eventos de los que caben en un lote: sigue sin esperar.
             Some(Outcome::Sent(_)) if lock(&queue).len().unwrap_or(0) > 0 => Duration::ZERO,
-            Some(Outcome::Failed) => batch::retry_delay(failures),
+            Some(Outcome::Failed) => {
+                // Pudo cambiar la red: sin las conexiones ni el proxy de la anterior.
+                http = reqwest::Client::new();
+                batch::retry_delay(failures)
+            }
             _ => EVERY,
         };
         if wait.is_zero() {

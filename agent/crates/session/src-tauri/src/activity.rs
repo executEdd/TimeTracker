@@ -13,7 +13,7 @@ use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use timetracker_common::event::{ActivityEvent, WindowInfo};
 use timetracker_session_core::capture;
-use timetracker_session_core::idle::prompt::AwayTracker;
+use timetracker_session_core::idle::prompt::{AwayTracker, MIN_AWAY};
 use timetracker_session_core::idle::{self, IdleState};
 use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
@@ -35,6 +35,8 @@ pub enum ActivityState {
     Idle,
     Locked,
     Paused,
+    /// Fuera del horario de captura del despacho: no se lee ninguna ventana.
+    OffHours,
 }
 
 /// Lo que el agente está registrando ahora: el "Ahora" del panel.
@@ -101,15 +103,28 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
     let mut window: Option<WindowInfo> = None;
     let mut since = Utc::now();
     let mut last_state = ActivityState::Active;
+    let mut last_tick = since;
     let mut away = AwayTracker::default();
 
     loop {
         let now = Utc::now();
-        // En cada vuelta: si el administrador cambia el umbral en Ajustes, aplica sin reiniciar.
+        // En cada vuelta: si el administrador cambia los Ajustes, aplican sin reiniciar.
         let threshold = app.state::<Auth>().idle_threshold();
+        let schedule = app.state::<Auth>().schedule();
+
+        // Entre dos vueltas pasan 2 s. Si pasó mucho más, el equipo estuvo suspendido, y la tecla
+        // que lo despierta haría parecer que el usuario nunca se fue: la ausencia empieza en la
+        // última vuelta. En una reunión no, porque ese tiempo ya se está contando.
+        if last_state == ActivityState::Active && now - last_tick >= MIN_AWAY {
+            away.update(Some(last_tick), last_tick, &schedule);
+        }
+        last_tick = now;
+
         let idle_state = idle::current(threshold);
         let state = if app.state::<PauseState>().get() {
             ActivityState::Paused
+        } else if !schedule.contains(now) {
+            ActivityState::OffHours
         } else {
             match idle_state {
                 IdleState::Active => ActivityState::Active,
@@ -144,7 +159,7 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
             }
             _ => None,
         };
-        if let Some(period) = away.update(away_since, now) {
+        if let Some(period) = away.update(away_since, now, &schedule) {
             idle_prompt::ask(app, period);
         }
 

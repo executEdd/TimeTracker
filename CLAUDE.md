@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Qué es
 
-Registro automático del tiempo de trabajo para un despacho contable, en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión captura qué programa, archivo y página usa cada contador; el backend detecta el **cliente** y el **proceso** (Nóminas, Impuestos…) y los consolida en bloques; cada contador revisa y confirma su día en el frontend, y los reportes muestran **la rentabilidad por cliente**. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
+Registro automático del tiempo de trabajo para un despacho contable, en Windows: en la laptop de cada contador o en un servidor multisesión con Escritorio Remoto (RDS), con el mismo agente (decisión 014). Un agente en cada sesión captura qué programa, archivo y página usa cada contador; el backend detecta el **cliente** y el **proceso** (Nóminas, Impuestos…) y los consolida en bloques; cada contador revisa y confirma su día en el frontend, y los reportes muestran **la rentabilidad por cliente**. La especificación funcional es un PDF fuera del repo; el código la cita como "spec §N" (§2 captura, §3 clasificación, §4 consolidación, §5 inactividad/manual, §6 bandeja, §7 etapas).
 
 El agente es **solo para Windows**: no propongas tecnología ni soporte para macOS. También quedan fuera del alcance el aprendizaje de correcciones, Google Calendar, Firebase y cualquier conexión al sistema del despacho (`platform-adapter` se queda con el mock). El bot de Telegram sí entró (decisión 011).
 
-El sistema funciona de punta a punta: agente, backend, web, IA (decisión 010) y bot de Telegram (decisión 011). `docs/arquitectura.md` describe el diseño. Lo que falta para producción es sobre todo del servidor ("Pendientes" en `docs/servidor-tt-server.md`) y legal (`docs/privacidad.md`).
+El sistema funciona de punta a punta: agente, backend, web, IA (decisión 010) y bot de Telegram (decisión 011). `docs/arquitectura.md` describe el diseño. Lo que falta para producción está en "Pendientes" de `docs/produccion.md` y, lo legal, en `docs/privacidad.md`.
 
 ## Comandos
 
@@ -53,9 +53,8 @@ Las pruebas e2e del backend escriben y borran datos en la base de `DATABASE_URL`
 
 ## Arquitectura
 
-- **`agent/crates/service`**: servicio de Windows **pospuesto** y fuera del workspace (decisión 005). No lo uses ni lo actualices; al agente de sesión lo abre una tarea programada "Al iniciar sesión".
-- **`agent/crates/session`**: app Tauri, una instancia por sesión (`tauri-plugin-single-instance`), con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`ui/src/App.tsx`); hoy el agente crea `tray` (el panel, donde también van la reunión y la actividad manual), `idle` (el aviso de Aura) y `dashboard` (`dashboard.rs`), que no usa esa UI sino el build de `frontend/`, con la sesión del agente. Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite normal; el payload de cada evento va cifrado con DPAPI de usuario, decisión 006) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `idle/` pregunta qué hacer con el tiempo inactivo.
-- **`agent/crates/common`**: tipos compartidos por los dos binarios (`ActivityEvent`, `AgentConfig`, logging).
+- **`agent/crates/session`**: app Tauri, una instancia por sesión (`tauri-plugin-single-instance`), abierta al iniciar sesión por la clave `Run` del usuario, con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`ui/src/App.tsx`); hoy el agente crea `tray` (el panel, donde también van la reunión y la actividad manual), `idle` (el aviso de Aura) y `dashboard` (`dashboard.rs`), que no usa esa UI sino el build de `frontend/`, con la sesión del agente. Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite normal; el payload de cada evento va cifrado con DPAPI de usuario, decisión 006) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `schedule.rs` limita la captura al horario de los Ajustes e `idle/` pregunta qué hacer con el tiempo inactivo.
+- **`agent/crates/common`**: tipos que no dependen de la app de sesión (`ActivityEvent`, `AgentConfig`, logging).
 - **`backend`** (NestJS + Prisma): un módulo por etapa del flujo: `ingest` → `classification` (reglas por ruta de carpeta, encabezado del software, alias y cercanía temporal) → `consolidation` (un bloque por usuario + fecha + cliente + actividad) → `blocks` (revisión del usuario: confirmar, unir, dividir, descartar, reprocesos) → `reports`. Aparte: `auth`, `admin`, `catalog`, `agent`, `ai` (decisión 010) y `telegram` (decisión 011). `reconciliation`, `reprocessing` y `learning` son módulos vacíos, y nadie llama a `platform-adapter` (mock). Prisma 7 usa el generador `prisma-client` con salida en `src/generated/prisma` (CJS) y el adaptador `@prisma/adapter-pg`. La app usa `DATABASE_URL` (pooler de Supabase, puerto 6543) y las migraciones usan `DIRECT_URL` (ver `prisma.config.ts`).
 - **`frontend`** (React + Vite + React Router): las secciones están en `src/pages/index.ts`, que alimenta tanto las rutas (`src/routes.tsx`) como el menú. Las llamadas a la API pasan por el cliente `api` de `src/api/client.ts` (openapi-fetch, tipado con el contrato). Corre en el navegador y en la ventana Dashboard del agente: lo propio del agente está en `src/desktop/` y se distingue con `isDesktop()`.
 
@@ -69,12 +68,14 @@ Las pruebas e2e del backend escriben y borran datos en la base de `DATABASE_URL`
 
 **Privacidad (la exige el despacho):** sin capturas de pantalla, sin hooks de teclado y sin leer el contenido de celdas, mensajes ni formularios. Solo proceso, título, ruta y URL.
 
-**Multiusuario en RDS** (el agente se prueba en un PC, pero corre con varios usuarios a la vez):
-1. Datos del usuario solo en `%LOCALAPPDATA%\TimeTracker\` (`agent.db`, `token.bin`, `config.json`).
+**Laptop o servidor multisesión** (el agente se prueba en un PC, pero en un servidor corre con varios usuarios a la vez):
+1. Datos del usuario solo en `%LOCALAPPDATA%\TimeTracker\` (`agent.db`, `token.bin`, `config.json`, `settings.json`…).
 2. Una instancia por **sesión** (`tauri-plugin-single-instance`); nunca un mutex `Global\`.
 3. La URL del backend sale de `AgentConfig.api_base_url`; nunca `localhost` fijo.
 4. Sin permisos de administrador. DPAPI de usuario, no de máquina.
-5. Sesión bloqueada o desconectada = inactividad.
+5. Sesión bloqueada, desconectada o equipo suspendido = inactividad.
+6. Sin conexión no se pierde nada: un evento sale de la cola solo cuando el backend lo confirma.
+7. Fuera del horario de captura no se lee ninguna ventana.
 
 **Nunca commitear** `.env`, cadenas de conexión de Supabase, tokens ni archivos `~$*`.
 
@@ -109,7 +110,7 @@ No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bi
 - **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. La etiqueta `latest` de npm apunta a una RC de la 8: instala con versión explícita.
 - **Tauri:** el crate `tauri` y `@tauri-apps/api` y `@tauri-apps/cli` comparten versión mayor.menor. `tauri-specta` es una RC que exige una `specta` exacta.
 - **Dos `windows` conviven:** la de Tauri (0.62) y la nuestra (0.101). Sus tipos no se mezclan: un `HWND` de Tauri se pasa como `HWND(hwnd.0)`.
-- **Rust** está fijado en `agent/rust-toolchain.toml`. `[workspace.lints.cargo]` avisa de dependencias sin usar; el aviso de `windows-service` es normal mientras el servicio esté fuera del workspace (decisión 005).
+- **Rust** está fijado en `agent/rust-toolchain.toml`. `[workspace.lints.cargo]` avisa de dependencias sin usar.
 - **pnpm rechaza paquetes con menos de un día en npm** (`minimumReleaseAge`). Si un `pnpm add` agrega `minimumReleaseAgeExclude` a `pnpm-workspace.yaml`, revierte el cambio y elige una versión anterior.
 - **Producción del agente:** compila con `pnpm build:agent` (CLI de Tauri, feature `custom-protocol`). Un `cargo build --release` directo deja la app de sesión cargando `http://localhost:1420`.
 

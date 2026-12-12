@@ -1,9 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/common", "crates/session/src-tauri"]
-# El servicio de Windows queda fuera mientras el agente arranca con una tarea programada
-# (decisión 005). Para recuperarlo, volver a ponerlo en `members`.
-exclude = ["crates/service"]
 
 [workspace.package]
 version = "2.1.0"
@@ -14,7 +11,6 @@ publish = false
 timetracker-common = { path = "crates/common" }
 
 # Windows
-windows-service = "0.8.1"
 # Tauri trae su propia versión de `windows` (0.62). Conviven sin problema, pero sus tipos
 # no se mezclan: un HWND de Tauri (p. ej. `WebviewWindow::hwnd()`) se pasa a esta versión
 # con `HWND(hwnd.0)`.

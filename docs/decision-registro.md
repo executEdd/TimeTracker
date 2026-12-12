@@ -30,7 +30,7 @@ Cada entrada: fecha, decisión, motivo y estado.
 
 **Decisión:** el agente de sesión se abre con una tarea programada "Al iniciar sesión", una instancia por sesión (`tauri-plugin-single-instance`). `crates/service` sale del workspace (`exclude`) pero se conserva.
 **Motivo:** el servicio exige lanzar procesos como el usuario desde SYSTEM (`WTSQueryUserToken` + `CreateProcessAsUser`), solo se prueba en un RDS real y casi no se ve en la demo. La app detecta por su cuenta el bloqueo y la desconexión (`WTSRegisterSessionNotification`). Se pierde el relanzamiento automático si el usuario cierra la app o esta falla.
-**Estado:** aceptada. Revisar para producción si hace falta que el registro no se pueda saltar.
+**Estado:** aceptada, cambiada por la 014: sigue sin haber servicio, pero el agente ya no arranca con una tarea programada sino con el registro de inicio del usuario, y `crates/service` se borró.
 
 ## 006 · SQLite normal con el payload cifrado con DPAPI · 2026-12-03
 
@@ -54,7 +54,7 @@ Cada entrada: fecha, decisión, motivo y estado.
 
 **Decisión:** el agente entra con `POST /auth/agent/login`, que aparta la cuenta para su instalación (`agent_id` en `%LOCALAPPDATA%\TimeTracker\`, uno por perfil de Windows). Si otra sesión de Windows la tiene, responde 409 con el equipo y el usuario de Windows. El apartado no vence por tiempo: solo lo libera esa instalación con "Cerrar sesión" o al cerrar el agente, y eso sube `User.tokenVersion`, que invalida todos los tokens de la cuenta (web y agente). "Ver mi día" abre `/acceso#code=…` con un código de un solo uso (60 s) para entrar a la web sin contraseña. La web conserva su propio login, que no aparta la cuenta, y su "Salir" solo cierra la web.
 **Motivo:** en RDS dos sesiones podían registrar tiempo con la misma cuenta y mezclarlo en los bloques de un contador. Sin servidor local en `localhost`, porque en RDS lo verían las demás sesiones.
-**Estado:** aceptada. Requiere publicar a la vez el backend y el agente nuevo: el agente 1.0.0 sigue usando `/auth/login` y no queda bloqueado, y los tokens sin `ver` dejan de servir (todos vuelven a entrar una vez).
+**Estado:** aceptada. Requiere publicar a la vez el backend y el agente nuevo: el agente 1.0.0 sigue usando `/auth/login` y no queda bloqueado, y los tokens sin `ver` dejan de servir (todos vuelven a entrar una vez). Desde la 014, "Ver mi día" abre la ventana Dashboard con la sesión del agente, sin código; `/acceso` se conserva para los agentes anteriores. Una cuenta, un agente sigue igual: ahora también evita que la misma cuenta registre en dos laptops.
 
 ## 010 · IA en la web con Claude Haiku 5.5 · 2026-12-04
 
@@ -79,3 +79,16 @@ Cada entrada: fecha, decisión, motivo y estado.
 **Decisión:** el token del agente dura 30 días; el de la web sigue en 12 h. En cada petición el backend revisa que la cuenta esté activa y que su `tokenVersion` no haya cambiado (decisión 009), y toma el rol de la base, no del token.
 **Motivo:** con 12 h el agente pedía la contraseña cada mañana y, mientras nadie la escribiera, los eventos esperaban en la cola local sin llegar a la web. El token va cifrado con DPAPI en el perfil de Windows y se revoca al momento al cerrar sesión en el agente o al desactivar la cuenta. Leer el rol de la base hace que un cambio de rol aplique sin esperar a que el token venza.
 **Estado:** aceptada.
+
+## 014 · Una app para laptops y servidores multisesión · 2026-12-12
+
+**Decisión:** el mismo agente sirve en la laptop de cada contador y en un servidor multisesión (Escritorio Remoto), sin pasos propios para ninguno de los dos.
+- **Instalador por usuario** (NSIS, sin administrador): cada quien lo instala en su perfil de Windows y se abre solo con la clave `Run` de su registro. Reemplaza al MSI, a la tarea programada y a los scripts de TT-SERVER, que eran del hackathon y se borraron. También se borra el servicio de Windows (`crates/service`): necesitaría permisos de administrador.
+- **Dashboard:** el agente incluye la web en su propia ventana, con su misma sesión.
+- **Actualizaciones** firmadas desde GitHub Releases: cada cambio que deba llegar a los usuarios es un release.
+- **Horario de captura** que fija el administrador en Ajustes (días, inicio y fin, hora de Ciudad de México). Fuera de él, el agente no lee ventanas ni pregunta por inactividad; las reuniones y lo manual se registran siempre. Por omisión, lunes a viernes de 8:00 a 19:00.
+- **Sin conexión:** la cola, los Ajustes y las carpetas de los clientes quedan en el equipo, y solo sale de la cola lo que el backend confirma.
+- **Backend en internet:** límite de intentos en los logins (10 cada 15 min por correo e IP, 100 por IP) y encabezados de seguridad (`helmet`).
+
+**Motivo:** los despachos trabajan en laptops, en servidores o en los dos, y mantener dos formas de instalar duplicaba el trabajo. Una laptop se suspende, cambia de red y se lleva a casa: por eso el horario, que además limita la captura a la jornada, y la tolerancia a días sin internet. El horario se aplica en el agente y no en el backend, para que lo de fuera de horario ni siquiera se capture.
+**Estado:** aceptada. Cambia la 005 y la 009. La zona horaria es fija, la misma con que el backend arma los días. El límite de intentos se guarda en memoria: con más de un backend habría que compartirlo.

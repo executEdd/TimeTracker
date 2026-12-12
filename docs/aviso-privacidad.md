@@ -11,7 +11,7 @@
 ## 2. Datos que tratamos
 
 - **Cuenta:** nombre, correo, rol, usuario de Windows y equipo donde abre el agente.
-- **Actividad en las sesiones de Escritorio Remoto**, con el agente abierto: programa activo, título de la ventana, ruta del archivo, URL y título de la pestaña del navegador, con hora de inicio y fin.
+- **Actividad en la computadora o sesión de trabajo donde está instalado el agente**, con el agente abierto y solo dentro del horario de captura ([LUNES A VIERNES DE 8:00 A 19:00]): programa activo, título de la ventana, ruta del archivo, URL y título de la pestaña del navegador, con hora de inicio y fin.
 - **Inactividad:** periodos sin teclado ni ratón (desde [5] minutos) o con la sesión bloqueada o desconectada, y lo que usted decida sobre ellos.
 - **Lo que usted registra:** correcciones y confirmación de su día, notas, reuniones, llamadas y actividades manuales.
 - **Su costo por hora**, para calcular la rentabilidad. [VALIDAR: puede ser un dato patrimonial, art. 7]

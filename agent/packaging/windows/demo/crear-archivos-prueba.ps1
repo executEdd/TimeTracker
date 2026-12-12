@@ -1,6 +1,6 @@
-# R4 · Archivos de prueba para la demo (spec §3: regla de ruta y de alias).
+# Archivos de prueba (spec §3: regla de ruta y de alias). Ver README.md.
 #
-# Ejecutar en TT-SERVER, PowerShell como Administrador (usa Excel por COM):
+# Ejecutar en PowerShell como Administrador (usa Excel por COM):
 #   powershell -ExecutionPolicy Bypass -File .\crear-archivos-prueba.ps1
 #
 # Crea, por cada cliente del seed (backend/prisma/seed.ts), en

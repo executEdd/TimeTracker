@@ -10,6 +10,7 @@ import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import { Field, Input } from '../components/ui/controls';
 import { rise } from '../components/ui/motion';
+import { messageOf } from '../lib/errors';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -28,10 +29,12 @@ export default function Login() {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const { data } = await api.POST('/auth/login', { body: { email, password } });
+    const { data, error, response } = await api.POST('/auth/login', { body: { email, password } });
     setPending(false);
     if (!data) {
-      setError('Correo o contraseña incorrectos');
+      const wrong = 'Correo o contraseña incorrectos';
+      // 429: demasiados intentos; el backend dice cuánto esperar.
+      setError(response.status === 429 ? messageOf(error, wrong) : wrong);
       aura.current?.play('alert', 1800);
       return;
     }

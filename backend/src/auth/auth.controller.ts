@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { compare } from 'bcryptjs';
 import { IsEmail, IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 import { PrismaService } from '../common/prisma.service';
@@ -70,6 +71,7 @@ export class AuthController {
 
   @Post('auth/login')
   @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
   async login(@Body() { email, password }: LoginDto) {
     return this.session(await this.checkPassword(email, password));
   }
@@ -77,6 +79,7 @@ export class AuthController {
   /** Login del agente: si otra instalación tiene la cuenta, 409 con dónde está abierta. */
   @Post('auth/agent/login')
   @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
   async agentLogin(@Body() dto: AgentLoginDto) {
     // La contraseña va primero: el 409 no se le revela a quien no la conoce.
     const user = await this.checkPassword(dto.email, dto.password);

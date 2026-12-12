@@ -1,13 +1,13 @@
 # TimeTracker
 
-Registro automático del tiempo de trabajo en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
+Registro automático del tiempo de trabajo en Windows, en la laptop de cada contador o en un servidor multisesión (Escritorio Remoto). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
 
-Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md).
+Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md). Puesta en producción: [docs/produccion.md](docs/produccion.md).
 
 ## Estructura
 
 ```
-agent/      Rust · app Tauri por sesión (el servicio de Windows está pospuesto)
+agent/      Rust · app Tauri, una por sesión de Windows
 backend/    NestJS + Prisma (PostgreSQL en Supabase)
 frontend/   React + Vite: revisión diaria, catálogo, reportes
 shared/     Contratos: evento (JSON Schema) y API (OpenAPI)
@@ -21,7 +21,6 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Pieza | Tecnología | Versión |
 |---|---|---|
 | Lenguaje | Rust (fijado en `agent/rust-toolchain.toml`) | 1.100.1 |
-| Servicio SYSTEM (pospuesto, fuera del workspace) | windows-service | 0.8.1 |
 | APIs de Windows (WTS, ventana, UI Automation, inactividad, DPAPI) | windows | 0.101.0 |
 | App por sesión | Tauri + tauri-specta | 2.13.0 · 2.0.0-rc.29 |
 | UI del agente | React + TypeScript + Tailwind | 19.3.1 · 7.0.2 · 4.3.5 |
@@ -37,6 +36,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Framework | NestJS (+ config, jwt, passport, swagger) | 12.6.3 |
 | Auth | passport-jwt | 4.0.1 |
 | Validación | class-validator | 0.15.1 |
+| Seguridad (encabezados y límite de intentos de login) | helmet · @nestjs/throttler | 9.0.0 · 6.8.0 |
 | ORM | Prisma + @prisma/adapter-pg + pg | 7.10.1 · 7.10.1 · 8.23.1 |
 | Base de datos | PostgreSQL en Supabase (pooler 6543 + SSL) | — |
 | Pruebas | Jest + @nestjs/testing | 30.5.2 · 12.6.3 |

@@ -162,6 +162,7 @@ const absentLabel: Record<ActivityNow['state'], string> = {
   idle: 'Inactivo',
   locked: 'Sesión bloqueada',
   paused: 'Captura en pausa',
+  off_hours: 'Fuera de horario',
 };
 
 // Un clic con el mouse no deja el botón enfocado: el contorno de foco (que WebKitGTK y a
@@ -282,8 +283,10 @@ export default function TrayMenu() {
     activity?.state === 'active' && !!activity.process_name && !!user,
   );
 
-  // Sin nadie frente a la computadora (inactivo o sesión bloqueada) no se registra nada.
-  const away = activity?.state === 'idle' || activity?.state === 'locked';
+  // Sin nadie frente a la computadora (inactivo o sesión bloqueada) o fuera del horario del
+  // despacho no se registra nada.
+  const away =
+    activity?.state === 'idle' || activity?.state === 'locked' || activity?.state === 'off_hours';
 
   // Estado de fondo: grabando (los ojos siguen el cursor), dormido en pausa o sin nadie
   // (al volver despierta solo), o atento a los botones rápidos. Los momentos breves

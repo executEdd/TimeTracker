@@ -917,6 +917,16 @@ export interface components {
         Settings: {
             idle_threshold_minutes: number;
             workday_hours: number;
+            capture_schedule: components["schemas"]["CaptureSchedule"];
+        };
+        /** @description Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora. */
+        CaptureSchedule: {
+            /** @description Días de la semana, de 1 (lunes) a 7 (domingo) */
+            days: number[];
+            /** @description Hora de inicio, HH:MM */
+            start: string;
+            /** @description Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día */
+            end: string;
         };
         ClassificationPreview: {
             client: null | {
@@ -1495,6 +1505,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     agentLogin: {
@@ -1537,6 +1554,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentSessionConflict"];
                 };
+            };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1919,6 +1943,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Settings"];
                 };
+            };
+            /** @description Un valor fuera de rango, o un horario que termina antes de empezar */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

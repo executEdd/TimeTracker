@@ -17,11 +17,13 @@ Qué datos captura el sistema, dónde quedan, quién los ve y con qué base lega
 | Chat de Telegram vinculado y texto de los mensajes al bot | `backend/src/telegram` (decisión 011) | Sí: el identificador del chat en `User` y cada mensaje como evento `manual` | Consentimiento: es voluntario |
 | Notas de voz al bot | `telegram.bot.ts` | No: se transcriben y el audio no se guarda | Consentimiento |
 
+La ventana activa solo se lee dentro del horario que fija el administrador en Ajustes (decisión 014). Las reuniones, las llamadas y las actividades manuales las inicia el contador y se registran a cualquier hora.
+
 Sin capturas de pantalla, sin registro de teclas y sin leer el contenido de archivos, celdas, correos, mensajes ni formularios.
 
 ## Almacenamiento local
 
-La cola local se guarda en SQLite. El payload de cada evento (título, ruta, URL) se cifra con DPAPI de usuario y solo lo puede abrir el mismo usuario de Windows. Quedan sin cifrar el `event_id`, las fechas y el estado de sincronización. El token del agente también va cifrado con DPAPI (`token.bin`).
+La cola local se guarda en SQLite. El payload de cada evento (título, ruta, URL) se cifra con DPAPI de usuario y solo lo puede abrir el mismo usuario de Windows. Quedan sin cifrar el `event_id`, las fechas y el estado de sincronización. El token del agente y la lista de carpetas de los clientes también van cifrados con DPAPI (`token.bin`, `folders.bin`).
 
 ## Quién ve qué
 

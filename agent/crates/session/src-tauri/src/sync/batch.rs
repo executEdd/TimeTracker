@@ -132,7 +132,7 @@ mod tests {
     use uuid::Uuid;
 
     use super::*;
-    use crate::test_server::{fake_backend, fake_backend_seq};
+    use crate::test_server::{Reply, fake_backend, fake_backend_seq, flaky_backend};
 
     fn temp_queue() -> (Queue, std::path::PathBuf) {
         let dir = std::env::temp_dir().join(format!("timetracker-sync-{}", Uuid::new_v4()));
@@ -338,6 +338,54 @@ mod tests {
         );
         // En Windows no se puede borrar un archivo abierto: primero se cierra la base.
         drop(queue);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn varios_dias_sin_red_estable_no_pierden_ni_duplican_eventos() {
+        let dir = std::env::temp_dir().join(format!("timetracker-sync-{}", Uuid::new_v4()));
+        let path = dir.join("agent.db");
+        // Tres días de trabajo: 250 eventos, tres lotes.
+        let events: Vec<_> = (0..250).map(|i| event(&format!("ventana {i}"))).collect();
+        {
+            let queue = Queue::open(&path).unwrap();
+            for e in &events {
+                queue.enqueue(e).unwrap();
+            }
+        }
+
+        let (url, stored) = flaky_backend(vec![
+            // El wifi de un hotel contesta 200 con su propia página.
+            Reply::Portal,
+            Reply::Unavailable,
+            // El lote llegó, pero la red se cortó antes de la respuesta.
+            Reply::LostResponse,
+            Reply::Ok,
+            Reply::LostResponse,
+            Reply::Portal,
+            Reply::Ok,
+            Reply::Ok,
+        ]);
+        let mut now = Utc::now();
+        // Sin red: el agente sigue intentando durante días.
+        for _ in 0..3 {
+            let queue = Queue::open(&path).unwrap();
+            let offline = sync_once(&queue, &closed_port_url(), now).await;
+            assert_eq!(offline, Some(Outcome::Failed));
+            assert_eq!(queue.len().unwrap(), 250);
+            now += TimeDelta::days(1);
+        }
+        // Con red inestable, y el equipo reiniciado antes de cada intento.
+        for _ in 0..8 {
+            let queue = Queue::open(&path).unwrap();
+            sync_once(&queue, &url, now).await;
+            now += TimeDelta::minutes(5);
+        }
+        assert!(Queue::open(&path).unwrap().is_empty().unwrap());
+
+        // Llegaron todos y en orden; el backend guardó cada uno una sola vez.
+        let sent: Vec<_> = events.iter().map(|e| e.event_id).collect();
+        assert_eq!(*stored.lock().unwrap(), sent);
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

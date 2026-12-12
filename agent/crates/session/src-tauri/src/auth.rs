@@ -12,7 +12,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use std::{fs, io};
 
@@ -22,6 +21,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 use tauri_specta::Event;
 use timetracker_common::config::AgentConfig;
+use timetracker_session_core::schedule::Schedule;
 use timetracker_session_core::storage::{protect, unprotect};
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
@@ -72,6 +72,15 @@ impl Device {
     }
 }
 
+/// Lo que el agente usa de los Ajustes del despacho (`GET /settings`). La última versión recibida
+/// queda en `settings.json`: al abrir el agente sin conexión se sigue respetando.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct FirmSettings {
+    pub idle_threshold_minutes: u64,
+    #[serde(default)]
+    pub capture_schedule: Schedule,
+}
+
 /// Configuración y sesión del usuario de Windows actual.
 pub struct Auth {
     config: AgentConfig,
@@ -79,9 +88,9 @@ pub struct Auth {
     agent_id: String,
     token_path: PathBuf,
     session: Mutex<Option<Session>>,
-    /// Minutos de inactividad que fijó el administrador en Ajustes (`GET /settings`); 0 = aún no
-    /// llegan y se usa el de `config.json`.
-    idle_minutes_from_settings: AtomicU64,
+    /// Los Ajustes del despacho; `None` = nunca han llegado y valen los de fábrica.
+    settings: Mutex<Option<FirmSettings>>,
+    settings_path: PathBuf,
 }
 
 impl Auth {
@@ -91,12 +100,15 @@ impl Auth {
         let agent_id = load_or_create_agent_id(&dir.join("agent_id"));
         let token_path = dir.join("token.bin");
         let session = read_session(&token_path);
+        let settings_path = dir.join("settings.json");
+        let settings = read_settings(&settings_path);
         Self {
             config,
             agent_id,
             token_path,
             session: Mutex::new(session),
-            idle_minutes_from_settings: AtomicU64::new(0),
+            settings: Mutex::new(settings),
+            settings_path,
         }
     }
 
@@ -117,16 +129,38 @@ impl Auth {
     /// Tiempo sin actividad antes de preguntar (spec §5.1): el que fijó el administrador en Ajustes
     /// si ya llegó del backend, si no el de `config.json`. Siempre entre 3 y 10 minutos.
     pub fn idle_threshold(&self) -> Duration {
-        match self.idle_minutes_from_settings.load(Ordering::Relaxed) {
-            0 => self.config.idle_threshold(),
-            minutes => Duration::from_secs(minutes.clamp(3, 10) * 60),
+        match self.settings().as_ref() {
+            None => self.config.idle_threshold(),
+            Some(s) => Duration::from_secs(s.idle_threshold_minutes.clamp(3, 10) * 60),
         }
     }
 
-    /// Guarda el umbral de inactividad que mandó el backend (`idle_threshold_minutes`).
-    pub fn set_idle_minutes_from_settings(&self, minutes: u64) {
-        self.idle_minutes_from_settings
-            .store(minutes, Ordering::Relaxed);
+    /// Cuándo se captura: el horario de los Ajustes del despacho.
+    pub fn schedule(&self) -> Schedule {
+        self.settings()
+            .as_ref()
+            .map(|s| s.capture_schedule.clone())
+            .unwrap_or_default()
+    }
+
+    /// Aplica los Ajustes que mandó el backend y los guarda para cuando no haya conexión.
+    pub fn set_settings(&self, settings: FirmSettings) {
+        let mut current = self.settings();
+        if current.as_ref() == Some(&settings) {
+            return;
+        }
+        let written = serde_json::to_vec(&settings)
+            .map_err(io::Error::other)
+            .and_then(|json| fs::write(&self.settings_path, json));
+        if let Err(e) = written {
+            tracing::error!("no se pudo guardar {}: {e}", self.settings_path.display());
+        }
+        tracing::info!("Ajustes del despacho: {settings:?}");
+        *current = Some(settings);
+    }
+
+    fn settings(&self) -> std::sync::MutexGuard<'_, Option<FirmSettings>> {
+        self.settings.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// Guarda la sesión en memoria y en `token.bin`. Si no se puede escribir el archivo, la
@@ -255,6 +289,9 @@ async fn request_session(
         StatusCode::UNAUTHORIZED | StatusCode::BAD_REQUEST => {
             Err("Correo o contraseña incorrectos".to_string())
         }
+        StatusCode::TOO_MANY_REQUESTS => {
+            Err("Demasiados intentos. Espera 15 minutos y vuelve a intentarlo".to_string())
+        }
         // Otra sesión de Windows tiene la cuenta: el backend dice dónde.
         StatusCode::CONFLICT => {
             #[derive(Deserialize)]
@@ -354,6 +391,21 @@ fn load_config(path: &Path) -> AgentConfig {
     }
 }
 
+/// Los últimos Ajustes del despacho recibidos, si los hay y se entienden.
+fn read_settings(path: &Path) -> Option<FirmSettings> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return None,
+        Err(e) => {
+            tracing::error!("no se pudo leer {}: {e}", path.display());
+            return None;
+        }
+    };
+    serde_json::from_slice(&bytes)
+        .inspect_err(|e| tracing::error!("{} no es válido, se ignora: {e}", path.display()))
+        .ok()
+}
+
 /// La sesión de `token.bin`, si existe y se puede descifrar (solo el mismo usuario de Windows).
 fn read_session(path: &Path) -> Option<Session> {
     let bytes = match fs::read(path) {
@@ -449,13 +501,44 @@ mod tests {
         // Mientras no llegan los Ajustes del backend, vale config.json.
         assert_eq!(auth.idle_threshold(), Duration::from_secs(5 * 60));
 
-        auth.set_idle_minutes_from_settings(8);
+        let set = |minutes| {
+            auth.set_settings(FirmSettings {
+                idle_threshold_minutes: minutes,
+                capture_schedule: Schedule::default(),
+            })
+        };
+        set(8);
         assert_eq!(auth.idle_threshold(), Duration::from_secs(8 * 60));
         // Siempre entre 3 y 10 minutos (spec §5.1), aunque el backend mande otra cosa.
-        auth.set_idle_minutes_from_settings(30);
+        set(30);
         assert_eq!(auth.idle_threshold(), Duration::from_secs(10 * 60));
-        auth.set_idle_minutes_from_settings(1);
+        set(1);
         assert_eq!(auth.idle_threshold(), Duration::from_secs(3 * 60));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn sin_conexion_sigue_valiendo_el_ultimo_horario_del_despacho() {
+        let dir = temp_dir();
+        let auth = Auth::load(&dir);
+        // Recién instalado, el de fábrica.
+        assert_eq!(auth.schedule(), Schedule::default());
+
+        // Como lo manda `GET /settings`, con campos que el agente no usa.
+        let settings: FirmSettings = serde_json::from_str(
+            r#"{"idle_threshold_minutes":7,"workday_hours":8,
+                "capture_schedule":{"days":[1,6],"start":"09:30","end":"14:00"}}"#,
+        )
+        .unwrap();
+        auth.set_settings(settings.clone());
+
+        let reopened = Auth::load(&dir);
+        assert_eq!(reopened.schedule(), settings.capture_schedule);
+        assert_eq!(reopened.idle_threshold(), Duration::from_secs(7 * 60));
+
+        // Dañado: vuelve al de fábrica, sin fallar.
+        fs::write(dir.join("settings.json"), b"basura").unwrap();
+        assert_eq!(Auth::load(&dir).schedule(), Schedule::default());
         fs::remove_dir_all(dir).unwrap();
     }
 

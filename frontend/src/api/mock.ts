@@ -466,14 +466,22 @@ export function mockTimeline(
 }
 
 // Ajustes del despacho, en memoria. Los mismos límites que el agente (AgentConfig::idle_threshold).
-const settings: Settings = { idle_threshold_minutes: 5, workday_hours: 8 };
+const settings: Settings = {
+  idle_threshold_minutes: 5,
+  workday_hours: 8,
+  capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+};
 
 export function updateMockSettings(input: Settings): MockResult<Settings> {
-  const { idle_threshold_minutes: idle, workday_hours: hours } = input;
+  const { idle_threshold_minutes: idle, workday_hours: hours, capture_schedule } = input;
   if (!Number.isInteger(idle) || idle < 3 || idle > 10)
     return fail(400, 'El umbral de inactividad va de 3 a 10 minutos');
   if (!(hours >= 1 && hours <= 12)) return fail(400, 'La jornada va de 1 a 12 horas');
-  Object.assign(settings, { idle_threshold_minutes: idle, workday_hours: hours });
+  const { days, start, end } = capture_schedule;
+  if (days.length === 0) return fail(400, 'Elige al menos un día');
+  if (end !== '00:00' && end <= start)
+    return fail(400, 'El horario debe terminar después de la hora de inicio');
+  Object.assign(settings, { idle_threshold_minutes: idle, workday_hours: hours, capture_schedule });
   return { data: { ...settings } };
 }
 

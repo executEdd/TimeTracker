@@ -99,7 +99,9 @@ export type ActivityNow_Serialize = {
 	since_ms: number | null,
 };
 
-export type ActivityState = "active" | "idle" | "locked" | "paused";
+export type ActivityState = "active" | "idle" | "locked" | "paused" | 
+/**  Fuera del horario de captura del despacho: no se lee ninguna ventana. */
+"off_hours";
 
 export type Catalog = {
 	clients: CatalogItem[],

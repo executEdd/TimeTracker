@@ -181,6 +181,8 @@ paths:
                     $ref: "#/components/schemas/SessionUser"
         "401":
           description: Correo o contraseña incorrectos
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/login:
     post:
@@ -218,6 +220,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentSessionConflict"
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/logout:
     post:
@@ -503,6 +507,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Settings"
+        "400":
+          description: Un valor fuera de rango, o un horario que termina antes de empezar
 
   /classification/preview:
     post:
@@ -1361,7 +1367,7 @@ components:
 
     Settings:
       type: object
-      required: [idle_threshold_minutes, workday_hours]
+      required: [idle_threshold_minutes, workday_hours, capture_schedule]
       properties:
         idle_threshold_minutes:
           type: number
@@ -1371,6 +1377,33 @@ components:
           type: number
           minimum: 1
           maximum: 12
+        capture_schedule:
+          $ref: "#/components/schemas/CaptureSchedule"
+
+    CaptureSchedule:
+      type: object
+      description: >-
+        Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna
+        ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora.
+      required: [days, start, end]
+      properties:
+        days:
+          type: array
+          description: Días de la semana, de 1 (lunes) a 7 (domingo)
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de inicio, HH:MM
+        end:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día
 
     ClassificationPreview:
       type: object

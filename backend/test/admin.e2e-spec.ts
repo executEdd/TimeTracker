@@ -152,13 +152,32 @@ describe('administración (B7)', () => {
   });
 
   it('ajustes: valores por omisión, validación y guardado', async () => {
-    expect((await call('contador1', 'GET', '/settings')).body).toEqual({
+    const defaults = {
       idle_threshold_minutes: 5,
       workday_hours: 8,
-    });
-    const bad = { idle_threshold_minutes: 2, workday_hours: 8 };
+      capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+    };
+    expect((await call('contador1', 'GET', '/settings')).body).toEqual(defaults);
+    const bad = { ...defaults, idle_threshold_minutes: 2 };
     expect((await call('admin', 'PUT', '/settings', bad)).status).toBe(400);
-    const ok = { idle_threshold_minutes: 7, workday_hours: 7.5 };
+    const ok = {
+      idle_threshold_minutes: 7,
+      workday_hours: 7.5,
+      capture_schedule: { days: [1, 6], start: '09:30', end: '00:00' },
+    };
     expect((await call('admin', 'PUT', '/settings', ok)).body).toEqual(ok);
+    expect((await call('contador1', 'GET', '/settings')).body).toEqual(ok);
+  });
+
+  it.each([
+    ['sin horario', undefined],
+    ['sin días', { days: [], start: '08:00', end: '19:00' }],
+    ['día que no existe', { days: [0], start: '08:00', end: '19:00' }],
+    ['día repetido', { days: [1, 1], start: '08:00', end: '19:00' }],
+    ['hora mal escrita', { days: [1], start: '8:00', end: '19:00' }],
+    ['termina antes de empezar', { days: [1], start: '19:00', end: '08:00' }],
+  ])('rechaza un horario de captura %s', async (_, capture_schedule) => {
+    const body = { idle_threshold_minutes: 5, workday_hours: 8, capture_schedule };
+    expect((await call('admin', 'PUT', '/settings', body)).status).toBe(400);
   });
 });

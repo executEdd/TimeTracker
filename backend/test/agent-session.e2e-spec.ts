@@ -5,6 +5,7 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { hash } from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma.service';
@@ -37,7 +38,11 @@ describe('una cuenta, un agente', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      // Aquí se entra más de 10 veces con la misma cuenta; el límite se prueba en security.e2e-spec.ts.
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.listen(0);
