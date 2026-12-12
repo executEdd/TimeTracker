@@ -341,9 +341,10 @@ fn access_url(base: &str, code: &str) -> String {
 
 #[cfg(windows)]
 fn open_in_browser(url: &str) -> std::io::Result<()> {
-    // El Explorador abre la dirección con el navegador predeterminado del usuario.
-    std::process::Command::new("explorer")
-        .arg(url)
+    // Abre la dirección con el navegador predeterminado del usuario. No con `explorer`: si la
+    // dirección lleva `#` (el código de acceso), el Explorador abre la carpeta Documentos.
+    std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
         .spawn()
         .map(drop)
 }
