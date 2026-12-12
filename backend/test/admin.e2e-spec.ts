@@ -10,6 +10,8 @@ describe('administración (B7)', () => {
   let prisma: PrismaService;
   let base: string;
   const token: Record<string, string> = {};
+  // Los ajustes que ya tenía la base (los del seed): se quitan para probar y al final se devuelven.
+  let previous: { key: string; value: string }[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -18,6 +20,8 @@ describe('administración (B7)', () => {
     await app.listen(0);
     base = await app.getUrl();
     prisma = app.get(PrismaService);
+    previous = await prisma.setting.findMany();
+    await prisma.setting.deleteMany();
     for (const who of ['contador1', 'admin']) {
       const res = await fetch(`${base}/auth/login`, {
         method: 'POST',
@@ -31,8 +35,11 @@ describe('administración (B7)', () => {
   afterAll(async () => {
     await prisma.client.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
     await prisma.process.deleteMany({ where: { name: { startsWith: 'E2E ' } } });
-    await prisma.user.deleteMany({ where: { email: { startsWith: 'e2e-' } } });
+    // Solo la suya: las demás suites corren en paralelo con otras cuentas e2e-.
+    await prisma.user.deleteMany({ where: { email: 'e2e-user@timetracker.test' } });
+    await prisma.privacyAcceptance.deleteMany({ where: { text: { contains: firm.firm_name } } });
     await prisma.setting.deleteMany();
+    await prisma.setting.createMany({ data: previous });
     await app.close();
   });
 
@@ -43,6 +50,20 @@ describe('administración (B7)', () => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  };
+
+  const firm = {
+    firm_name: 'E2E Despacho',
+    address: 'Calle 1',
+    contact_email: 'privacidad@despacho.test',
+    full_notice_url: 'https://despacho.test/aviso',
+  };
+  const settings = {
+    idle_threshold_minutes: 5,
+    workday_hours: 8,
+    capture_schedule: { days: [1], start: '08:00', end: '19:00' },
+    retention_days: 90,
+    privacy_notice: firm,
   };
 
   const client = {
@@ -151,13 +172,84 @@ describe('administración (B7)', () => {
   });
 
   it('ajustes: valores por omisión, validación y guardado', async () => {
-    expect((await call('contador1', 'GET', '/settings')).body).toEqual({
+    const defaults = {
       idle_threshold_minutes: 5,
       workday_hours: 8,
-    });
-    const bad = { idle_threshold_minutes: 2, workday_hours: 8 };
+      capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+      retention_days: 90,
+      privacy_notice: { firm_name: '', address: '', contact_email: '', full_notice_url: '' },
+    };
+    expect((await call('contador1', 'GET', '/settings')).body).toEqual(defaults);
+    const bad = { ...defaults, idle_threshold_minutes: 2 };
     expect((await call('admin', 'PUT', '/settings', bad)).status).toBe(400);
-    const ok = { idle_threshold_minutes: 7, workday_hours: 7.5 };
+    const ok = {
+      idle_threshold_minutes: 7,
+      workday_hours: 7.5,
+      capture_schedule: { days: [1, 6], start: '09:30', end: '00:00' },
+      retention_days: 365,
+      privacy_notice: firm,
+    };
     expect((await call('admin', 'PUT', '/settings', ok)).body).toEqual(ok);
+    expect((await call('contador1', 'GET', '/settings')).body).toEqual(ok);
+  });
+
+  it.each([
+    ['sin horario', undefined],
+    ['sin días', { days: [], start: '08:00', end: '19:00' }],
+    ['día que no existe', { days: [0], start: '08:00', end: '19:00' }],
+    ['día repetido', { days: [1, 1], start: '08:00', end: '19:00' }],
+    ['hora mal escrita', { days: [1], start: '8:00', end: '19:00' }],
+    ['termina antes de empezar', { days: [1], start: '19:00', end: '08:00' }],
+  ])('rechaza un horario de captura %s', async (_, capture_schedule) => {
+    const body = { ...settings, capture_schedule };
+    expect((await call('admin', 'PUT', '/settings', body)).status).toBe(400);
+  });
+
+  it.each([
+    ['menos de 30 días de detalle', { retention_days: 29 }],
+    ['días de detalle con decimales', { retention_days: 90.5 }],
+    ['un correo mal escrito', { privacy_notice: { ...firm, contact_email: 'sin-arroba' } }],
+    [
+      'un aviso que no es página web',
+      { privacy_notice: { ...firm, full_notice_url: 'file:///c' } },
+    ],
+  ])('rechaza %s', async (_, change) => {
+    expect((await call('admin', 'PUT', '/settings', { ...settings, ...change })).status).toBe(400);
+  });
+
+  it('aviso de privacidad: se acepta una vez por versión y guarda dónde, cuándo y qué texto', async () => {
+    const status = (who: string) => call(who, 'GET', '/me/privacy');
+    const accept = (who: string, version: unknown) => call(who, 'POST', '/me/privacy', { version });
+
+    // Sin los datos del despacho no hay nada que aceptar.
+    await prisma.setting.deleteMany();
+    expect((await status('contador1')).body).toEqual({ notice: null, accepted_at: null });
+    expect((await accept('contador1', 'x')).status).toBe(409);
+
+    await call('admin', 'PUT', '/settings', settings);
+    const { body } = await status('contador1');
+    const notice = body.notice as { version: string; text: string };
+    expect(notice.text).toContain(firm.firm_name);
+    expect(body.accepted_at).toBeNull();
+
+    const first = await accept('contador1', notice.version);
+    expect(first.status).toBe(200);
+    expect(first.body.accepted_at).not.toBeNull();
+    // Aceptar otra vez (en la web y en el agente) conserva la primera fecha.
+    expect((await accept('contador1', notice.version)).body).toEqual(first.body);
+    expect((await status('contador1')).body).toEqual(first.body);
+    // Es de cada quien.
+    expect((await status('admin')).body.accepted_at).toBeNull();
+    expect(
+      await prisma.privacyAcceptance.findMany({ where: { version: notice.version } }),
+    ).toMatchObject([{ text: notice.text, source: 'WEB' }]);
+
+    // Si cambian los datos del despacho, hay que aceptar la versión nueva.
+    await call('admin', 'PUT', '/settings', {
+      ...settings,
+      privacy_notice: { ...firm, address: 'Otra calle 2' },
+    });
+    expect((await status('contador1')).body.accepted_at).toBeNull();
+    expect((await accept('contador1', notice.version)).status).toBe(409);
   });
 });

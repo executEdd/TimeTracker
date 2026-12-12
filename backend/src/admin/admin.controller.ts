@@ -17,25 +17,34 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { hash } from 'bcryptjs';
+import { Type } from 'class-transformer';
 import {
+  ArrayNotEmpty,
+  ArrayUnique,
   IsBoolean,
+  IsDefined,
   IsEmail,
   IsIn,
+  IsInt,
   IsISO8601,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { JwtAuthGuard, Roles, RolesGuard } from '../auth/roles';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma, Role } from '../generated/prisma/client';
+import type { FirmNotice } from '../privacy/notice';
 import { planNewRate } from './rates';
 
 const ROLES = ['OPERATOR', 'SUPERVISOR', 'ADMIN', 'SUPERUSER'] as const;
@@ -96,6 +105,47 @@ class NewRateDto {
   valid_to?: string | null;
 }
 
+const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+class CaptureScheduleDto {
+  /** 1 (lunes) a 7 (domingo). */
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(7, { each: true })
+  days: number[];
+
+  @Matches(HOUR)
+  start: string;
+
+  /** 00:00 es la medianoche con que termina el día. */
+  @Matches(HOUR)
+  end: string;
+}
+
+const notEmpty = (_: unknown, value: unknown) => value !== '';
+
+/** Datos del despacho para el aviso de privacidad. Vacíos, todavía no hay aviso. */
+class PrivacyNoticeDto implements FirmNotice {
+  @IsString()
+  @MaxLength(200)
+  firm_name: string;
+
+  @IsString()
+  @MaxLength(300)
+  address: string;
+
+  @ValidateIf(notEmpty)
+  @IsEmail()
+  contact_email: string;
+
+  @ValidateIf(notEmpty)
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @MaxLength(500)
+  full_notice_url: string;
+}
+
 class SettingsDto {
   @IsNumber()
   @Min(3)
@@ -106,9 +156,32 @@ class SettingsDto {
   @Min(1)
   @Max(12)
   workday_hours: number;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => CaptureScheduleDto)
+  capture_schedule: CaptureScheduleDto;
+
+  /** Lo que se borre no se recupera: el mínimo evita perder el mes en curso por un error. */
+  @IsInt()
+  @Min(30)
+  @Max(1825)
+  retention_days: number;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => PrivacyNoticeDto)
+  privacy_notice: PrivacyNoticeDto;
 }
 
-export const DEFAULT_SETTINGS = { idle_threshold_minutes: 5, workday_hours: 8 };
+/** El mismo horario por omisión que el agente (Schedule::default). */
+export const DEFAULT_SETTINGS: SettingsDto = {
+  idle_threshold_minutes: 5,
+  workday_hours: 8,
+  capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+  retention_days: 90,
+  privacy_notice: { firm_name: '', address: '', contact_email: '', full_notice_url: '' },
+};
 
 const userSelect = {
   id: true,
@@ -141,11 +214,12 @@ const uuid = new ParseUUIDPipe();
 /** Lee los ajustes del despacho, con sus valores por omisión. */
 export async function readSettings(prisma: PrismaService) {
   const rows = await prisma.setting.findMany();
-  const out = { ...DEFAULT_SETTINGS };
-  for (const r of rows) {
-    if (r.key in out) out[r.key as keyof typeof out] = Number(r.value);
-  }
-  return out;
+  // Cada valor se guarda como JSON; los números de antes ("7.5") se leen igual.
+  const saved = rows.filter((r) => r.key in DEFAULT_SETTINGS);
+  return {
+    ...DEFAULT_SETTINGS,
+    ...Object.fromEntries(saved.map((r) => [r.key, JSON.parse(r.value)])),
+  } as SettingsDto;
 }
 
 @Controller()
@@ -276,15 +350,27 @@ export class AdminController {
   @Put('settings')
   @Roles('ADMIN', 'SUPERUSER')
   async saveSettings(@Body() dto: SettingsDto) {
+    const { days, start, end } = dto.capture_schedule;
+    if (end !== '00:00' && end <= start) {
+      throw new BadRequestException('El horario debe terminar después de la hora de inicio');
+    }
     await this.prisma.$transaction(
       Object.entries({
         idle_threshold_minutes: dto.idle_threshold_minutes,
         workday_hours: dto.workday_hours,
+        capture_schedule: { days: [...days].sort(), start, end },
+        retention_days: dto.retention_days,
+        privacy_notice: {
+          firm_name: dto.privacy_notice.firm_name.trim(),
+          address: dto.privacy_notice.address.trim(),
+          contact_email: dto.privacy_notice.contact_email,
+          full_notice_url: dto.privacy_notice.full_notice_url,
+        },
       }).map(([key, value]) =>
         this.prisma.setting.upsert({
           where: { key },
-          create: { key, value: String(value) },
-          update: { value: String(value) },
+          create: { key, value: JSON.stringify(value) },
+          update: { value: JSON.stringify(value) },
         }),
       ),
     );

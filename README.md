@@ -1,13 +1,13 @@
 # TimeTracker
 
-Registro automático del tiempo de trabajo en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
+Registro automático del tiempo de trabajo en Windows, en la laptop de cada contador o en un servidor multisesión (Escritorio Remoto). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
 
-Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md).
+Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md). Puesta en producción: [docs/produccion.md](docs/produccion.md).
 
 ## Estructura
 
 ```
-agent/      Rust · app Tauri por sesión (el servicio de Windows está pospuesto)
+agent/      Rust · app Tauri, una por sesión de Windows
 backend/    NestJS + Prisma (PostgreSQL en Supabase)
 frontend/   React + Vite: revisión diaria, catálogo, reportes
 shared/     Contratos: evento (JSON Schema) y API (OpenAPI)
@@ -21,14 +21,13 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Pieza | Tecnología | Versión |
 |---|---|---|
 | Lenguaje | Rust (fijado en `agent/rust-toolchain.toml`) | 1.100.1 |
-| Servicio SYSTEM (pospuesto, fuera del workspace) | windows-service | 0.8.1 |
 | APIs de Windows (WTS, ventana, UI Automation, inactividad, DPAPI) | windows | 0.101.0 |
 | App por sesión | Tauri + tauri-specta | 2.13.0 · 2.0.0-rc.29 |
 | UI del agente | React + TypeScript + Tailwind | 19.3.1 · 7.0.2 · 4.3.5 |
 | Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
-| Instalador | `deploy/servidor/instalar-agente.ps1` (probado) o MSI per-machine con WiX, sin probar aún | — |
+| Instalador y actualizaciones | NSIS por usuario (Tauri) + tauri-plugin-updater ([docs/actualizaciones.md](docs/actualizaciones.md)) | 2.14.1 |
 
 **Backend**
 
@@ -37,6 +36,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Framework | NestJS (+ config, jwt, passport, swagger) | 12.6.3 |
 | Auth | passport-jwt | 4.0.1 |
 | Validación | class-validator | 0.15.1 |
+| Seguridad (encabezados y límite de intentos de login) | helmet · @nestjs/throttler | 9.0.0 · 6.8.0 |
 | ORM | Prisma + @prisma/adapter-pg + pg | 7.10.1 · 7.10.1 · 8.23.1 |
 | Base de datos | PostgreSQL en Supabase (pooler 6543 + SSL) | — |
 | Pruebas | Jest + @nestjs/testing | 30.5.2 · 12.6.3 |
@@ -65,7 +65,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 - Node 26 y pnpm 12
 - [rustup](https://rustup.rs): instala solo la versión de `agent/rust-toolchain.toml` la primera vez que corres `cargo`
 - Docker (Postgres y Mailpit para desarrollo), usable sin `sudo`
-- Para compilar el agente: Windows con WebView2 y WiX (para el MSI)
+- Para compilar el agente: Windows con WebView2
 
 ## Primeros pasos
 
@@ -74,7 +74,8 @@ pnpm install
 docker compose up -d
 cp backend/.env.example backend/.env
 
-pnpm --filter backend prisma migrate dev
+pnpm --filter backend prisma migrate deploy
+pnpm --filter backend prisma db seed   # usuarios, catálogo y datos del despacho de ejemplo
 pnpm dev:backend      # http://localhost:3000, documentación en /docs
 pnpm dev:frontend     # http://localhost:5173
 
@@ -82,17 +83,19 @@ pnpm test             # pruebas de backend y frontend
 pnpm lint             # Biome; `pnpm lint:fix` aplica los arreglos
 ```
 
-El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`).
+El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`) y, si la web queda en otro dominio que la API, agrégalo a `CORS_ORIGINS` del backend. Para compilarla hace falta el `pnpm install` de la raíz: usa archivos de la UI del agente (`@aura`, `@agent`).
+
+El mismo frontend va dentro del agente, en la ventana **Dashboard** (`frontend/src/desktop/`): `pnpm build:agent` lo compila con `build:desktop` y `pnpm dev:agent` lo sirve con recarga.
 
 Agente (en Windows):
 
 ```bash
-pnpm dev:agent                       # app de sesión con recarga
+pnpm dev:agent                       # app de sesión y dashboard con recarga
 cd agent && cargo test --workspace   # también corre en Linux
 pnpm build:agent                     # binarios de producción en agent/target/release
 ```
 
-Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El MSI se arma después con WiX (ver `agent/packaging/windows/installer.wxs`).
+Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El instalador lo arma `agent/packaging/windows/publicar-release.ps1`.
 
 ## Contratos
 

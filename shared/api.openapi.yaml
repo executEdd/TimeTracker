@@ -181,6 +181,8 @@ paths:
                     $ref: "#/components/schemas/SessionUser"
         "401":
           description: Correo o contraseña incorrectos
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/login:
     post:
@@ -218,6 +220,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentSessionConflict"
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/logout:
     post:
@@ -295,6 +299,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SessionUser"
+
+  /me/privacy:
+    get:
+      summary: Aviso de privacidad vigente y si el usuario ya lo aceptó
+      description: >-
+        El agente no captura nada hasta que el usuario acepta la versión vigente, y la web se la
+        muestra al entrar. El texto se arma con los datos del despacho en los Ajustes; si cambian,
+        cambia la versión y hay que aceptarla otra vez.
+      operationId: getPrivacy
+      responses:
+        "200":
+          description: Aviso y aceptación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyStatus"
+    post:
+      summary: Acepta el aviso de privacidad vigente
+      description: Guarda el usuario, la versión, el texto, la fecha y si fue en el agente o en la web.
+      operationId: acceptPrivacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: string
+                  description: La versión que leyó el usuario
+      responses:
+        "200":
+          description: Aceptado (si ya lo estaba, conserva la primera fecha)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyStatus"
+        "409":
+          description: El aviso cambió mientras lo leía; hay que mostrar el nuevo
 
   /me/telegram-link:
     post:
@@ -503,6 +547,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Settings"
+        "400":
+          description: Un valor fuera de rango, o un horario que termina antes de empezar
 
   /classification/preview:
     post:
@@ -1361,7 +1407,8 @@ components:
 
     Settings:
       type: object
-      required: [idle_threshold_minutes, workday_hours]
+      required:
+        [idle_threshold_minutes, workday_hours, capture_schedule, retention_days, privacy_notice]
       properties:
         idle_threshold_minutes:
           type: number
@@ -1371,6 +1418,84 @@ components:
           type: number
           minimum: 1
           maximum: 12
+        capture_schedule:
+          $ref: "#/components/schemas/CaptureSchedule"
+        retention_days:
+          type: integer
+          minimum: 30
+          maximum: 1825
+          description: >-
+            Días que se conserva el detalle de la actividad (títulos, rutas, URL y notas de los
+            eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran.
+        privacy_notice:
+          $ref: "#/components/schemas/PrivacyNoticeSettings"
+
+    PrivacyNoticeSettings:
+      type: object
+      description: >-
+        Datos del despacho para el aviso de privacidad simplificado. Mientras falten el nombre, el
+        domicilio o el correo no hay aviso, y los agentes no capturan.
+      required: [firm_name, address, contact_email, full_notice_url]
+      properties:
+        firm_name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+          maxLength: 300
+        contact_email:
+          type: string
+          description: Correo para limitar el uso de los datos, o vacío
+        full_notice_url:
+          type: string
+          description: Dirección http(s) del aviso integral, o vacío si se pide por correo
+
+    PrivacyStatus:
+      type: object
+      required: [notice, accepted_at]
+      properties:
+        notice:
+          description: null = al despacho le falta completar sus datos en los Ajustes
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [version, text, full_notice_url]
+              properties:
+                version:
+                  type: string
+                text:
+                  type: string
+                full_notice_url:
+                  type: [string, "null"]
+        accepted_at:
+          type: [string, "null"]
+          format: date-time
+          description: Cuándo aceptó el usuario esta versión; null si falta
+
+    CaptureSchedule:
+      type: object
+      description: >-
+        Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna
+        ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora.
+      required: [days, start, end]
+      properties:
+        days:
+          type: array
+          description: Días de la semana, de 1 (lunes) a 7 (domingo)
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de inicio, HH:MM
+        end:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día
 
     ClassificationPreview:
       type: object

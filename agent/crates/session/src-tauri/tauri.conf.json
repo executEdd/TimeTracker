@@ -1,11 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "TimeTracker",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "identifier": "app.timetracker.agent",
   "build": {
-    "beforeDevCommand": "pnpm --filter session-ui dev",
-    "beforeBuildCommand": "pnpm --filter session-ui build",
+    "beforeDevCommand": "pnpm --parallel --filter session-ui --filter frontend dev:desktop",
+    "beforeBuildCommand": "pnpm --filter session-ui build && pnpm --filter frontend build:desktop",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../ui/dist"
   },
@@ -28,7 +28,32 @@
     }
   },
   "bundle": {
-    "active": false,
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"]
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "publisher": "TimeTracker",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Spanish"],
+        "installerHooks": "../../../packaging/windows/instalador.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU0QjEzNjYxQzhDQzQ4MkEKUldRcVNNeklZVGF4VkdlcFlQVC9TalVMd3FFazhCUXFMcmZPUStDdVBBdDcrZlg3eVRMUmo4bEUK",
+      "endpoints": [
+        "https://github.com/executEdd/TimeTracker/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
   }
 }

@@ -94,6 +94,7 @@ model User {
   cost               UserCost?
   agentSession       AgentSession?
   webLoginCodes      WebLoginCode[]
+  privacyAcceptances PrivacyAcceptance[]
   clientsResponsible Client[]
   events             Event[]
   blocks             Block[]
@@ -176,6 +177,7 @@ model Event {
   block   Block?   @relation(fields: [blockId], references: [id], onDelete: SetNull)
 
   @@index([userId, startedAt])
+  @@index([startedAt])
   @@index([blockId])
 }
 
@@ -195,6 +197,9 @@ model Block {
   isRework        Boolean      @default(false)
   reworkCause     ReworkCause?
   confirmedAt     DateTime?
+  // Cuándo se borraron sus eventos por antigüedad (retention). Desde entonces no se recalcula: con
+  // los eventos que quedaran perdería sus horas.
+  detailPurgedAt  DateTime?
 
   user    User     @relation(fields: [userId], references: [id])
   client  Client?  @relation(fields: [clientId], references: [id])
@@ -231,4 +236,22 @@ model WebLoginCode {
   user User @relation(fields: [userId], references: [id])
 
   @@index([userId])
+}
+
+enum AcceptanceSource {
+  AGENT
+  WEB
+}
+
+// Constancia de que el usuario aceptó una versión del aviso de privacidad, con el texto que leyó.
+model PrivacyAcceptance {
+  userId     String           @db.Uuid
+  version    String
+  text       String
+  source     AcceptanceSource
+  acceptedAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, version])
 }

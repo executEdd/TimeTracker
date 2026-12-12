@@ -27,7 +27,8 @@ pub struct IngestResult {
 pub enum SendError {
     /// 401: el token venció o no sirve; hay que volver a pedir login.
     Unauthorized,
-    /// Sin conexión, tiempo agotado o un error del backend: se reintenta más tarde.
+    /// Sin conexión, tiempo agotado, un error del backend o una respuesta que no es suya: se
+    /// reintenta más tarde.
     Failed(String),
     /// El backend no acepta el lote tal como va (400, 413 o 422): reintentarlo igual no sirve.
     Rejected(String),
@@ -54,13 +55,12 @@ pub async fn send(
         .map_err(|e| SendError::Failed(format!("no se pudo conectar con {url}: {e}")))?;
 
     match response.status() {
-        status if status.is_success() => {
-            // El lote ya llegó aunque la respuesta no se entienda: no se reenvía.
-            Ok(response.json().await.unwrap_or_else(|e| {
-                tracing::warn!("respuesta de ingest inesperada: {e}");
-                IngestResult::default()
-            }))
-        }
+        // Un 200 que no es del backend (la página de acceso de un wifi público, un proxy) no quiere
+        // decir que el lote llegó. Si sí había llegado, el reenvío no duplica nada.
+        status if status.is_success() => response
+            .json()
+            .await
+            .map_err(|e| SendError::Failed(format!("respuesta de ingest inesperada: {e}"))),
         StatusCode::UNAUTHORIZED => Err(SendError::Unauthorized),
         status @ (StatusCode::BAD_REQUEST
         | StatusCode::PAYLOAD_TOO_LARGE

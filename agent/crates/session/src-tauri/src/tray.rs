@@ -76,11 +76,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     app.manage(PauseState::default());
 
     let open = MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?;
+    let dashboard = MenuItem::with_id(app, "dashboard", "Dashboard", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", pause_label(false), true, None::<&str>)?;
     let _ = app.state::<PauseState>().menu_item.set(pause.clone());
     let logout = MenuItem::with_id(app, "logout", "Cerrar sesión", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &logout, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &dashboard, &pause, &logout, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("TimeTracker")
@@ -88,6 +89,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_panel(app, None),
+            "dashboard" => crate::dashboard::open(app),
             "pause" => {
                 let paused = !app.state::<PauseState>().get();
                 set_paused(app, paused);

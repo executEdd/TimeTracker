@@ -215,6 +215,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aviso de privacidad vigente y si el usuario ya lo aceptó
+         * @description El agente no captura nada hasta que el usuario acepta la versión vigente, y la web se la muestra al entrar. El texto se arma con los datos del despacho en los Ajustes; si cambian, cambia la versión y hay que aceptarla otra vez.
+         */
+        get: operations["getPrivacy"];
+        put?: never;
+        /**
+         * Acepta el aviso de privacidad vigente
+         * @description Guarda el usuario, la versión, el texto, la fecha y si fue en el agente o en la web.
+         */
+        post: operations["acceptPrivacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/telegram-link": {
         parameters: {
             query?: never;
@@ -917,6 +941,41 @@ export interface components {
         Settings: {
             idle_threshold_minutes: number;
             workday_hours: number;
+            capture_schedule: components["schemas"]["CaptureSchedule"];
+            /** @description Días que se conserva el detalle de la actividad (títulos, rutas, URL y notas de los eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran. */
+            retention_days: number;
+            privacy_notice: components["schemas"]["PrivacyNoticeSettings"];
+        };
+        /** @description Datos del despacho para el aviso de privacidad simplificado. Mientras falten el nombre, el domicilio o el correo no hay aviso, y los agentes no capturan. */
+        PrivacyNoticeSettings: {
+            firm_name: string;
+            address: string;
+            /** @description Correo para limitar el uso de los datos, o vacío */
+            contact_email: string;
+            /** @description Dirección http(s) del aviso integral, o vacío si se pide por correo */
+            full_notice_url: string;
+        };
+        PrivacyStatus: {
+            /** @description null = al despacho le falta completar sus datos en los Ajustes */
+            notice: null | {
+                version: string;
+                text: string;
+                full_notice_url: string | null;
+            };
+            /**
+             * Format: date-time
+             * @description Cuándo aceptó el usuario esta versión; null si falta
+             */
+            accepted_at: string | null;
+        };
+        /** @description Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora. */
+        CaptureSchedule: {
+            /** @description Días de la semana, de 1 (lunes) a 7 (domingo) */
+            days: number[];
+            /** @description Hora de inicio, HH:MM */
+            start: string;
+            /** @description Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día */
+            end: string;
         };
         ClassificationPreview: {
             client: null | {
@@ -1495,6 +1554,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     agentLogin: {
@@ -1537,6 +1603,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentSessionConflict"];
                 };
+            };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1654,6 +1727,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SessionUser"];
                 };
+            };
+        };
+    };
+    getPrivacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aviso y aceptación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyStatus"];
+                };
+            };
+        };
+    };
+    acceptPrivacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description La versión que leyó el usuario */
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Aceptado (si ya lo estaba, conserva la primera fecha) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyStatus"];
+                };
+            };
+            /** @description El aviso cambió mientras lo leía; hay que mostrar el nuevo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1919,6 +2046,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Settings"];
                 };
+            };
+            /** @description Un valor fuera de rango, o un horario que termina antes de empezar */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

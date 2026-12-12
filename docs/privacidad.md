@@ -17,11 +17,26 @@ Qué datos captura el sistema, dónde quedan, quién los ve y con qué base lega
 | Chat de Telegram vinculado y texto de los mensajes al bot | `backend/src/telegram` (decisión 011) | Sí: el identificador del chat en `User` y cada mensaje como evento `manual` | Consentimiento: es voluntario |
 | Notas de voz al bot | `telegram.bot.ts` | No: se transcriben y el audio no se guarda | Consentimiento |
 
+La ventana activa solo se lee dentro del horario que fija el administrador en Ajustes (decisión 014). Las reuniones, las llamadas y las actividades manuales las inicia el contador y se registran a cualquier hora.
+
+El agente no captura nada hasta que el usuario acepta el aviso de privacidad vigente (decisión 015). La aceptación queda en `PrivacyAcceptance` con la versión, el texto, la fecha y dónde fue.
+
 Sin capturas de pantalla, sin registro de teclas y sin leer el contenido de archivos, celdas, correos, mensajes ni formularios.
 
 ## Almacenamiento local
 
-La cola local se guarda en SQLite. El payload de cada evento (título, ruta, URL) se cifra con DPAPI de usuario y solo lo puede abrir el mismo usuario de Windows. Quedan sin cifrar el `event_id`, las fechas y el estado de sincronización. El token del agente también va cifrado con DPAPI (`token.bin`).
+La cola local se guarda en SQLite. El payload de cada evento (título, ruta, URL) se cifra con DPAPI de usuario y solo lo puede abrir el mismo usuario de Windows. Quedan sin cifrar el `event_id`, las fechas y el estado de sincronización. El token del agente y la lista de carpetas de los clientes también van cifrados con DPAPI (`token.bin`, `folders.bin`).
+
+## Cuánto se conserva
+
+| Dato | Plazo | Cómo se borra |
+|---|---|---|
+| Eventos: títulos, rutas, URL y notas | 90 días, configurable de 30 a 1825 en Ajustes | Solo, una vez al día (`backend/src/retention`). No se puede recuperar |
+| Bloques: horas por cliente y proceso, programas usados y nota | Sin límite | No se borran: de ellos salen los reportes |
+| Constancias de aceptación del aviso | Sin límite | No se borran |
+| Cola local del agente | Hasta que el backend confirma cada evento | Solo |
+
+Los respaldos de la base (Supabase) conservan lo borrado hasta que vencen.
 
 ## Quién ve qué
 
@@ -61,7 +76,7 @@ Fuentes: [términos comerciales de Anthropic](https://www.anthropic.com/legal/co
 ## Pendientes antes de producción
 
 - [ ] Que un abogado valide las bases legales y el [aviso de privacidad](aviso-privacidad.md), y entregarlo a cada contador (con acuse) antes de instalar el agente.
-- [ ] Mostrar el aviso simplificado en el inicio de sesión del agente y de la web, con el enlace al integral (LFPDPPP art. 16, fr. II). Falta el texto final del despacho.
-- [ ] Definir cuánto tiempo se conservan los eventos detallados y los bloques, y programar la depuración: hoy el sistema no borra nada solo.
+- [ ] Escribir en Ajustes los datos del despacho para el aviso simplificado y publicar el integral: sin ellos los agentes no capturan.
+- [ ] Definir con el abogado cuánto se conservan los bloques y las constancias: el sistema solo borra el detalle.
 - [ ] Transcribir voz solo con una llave de Gemini de un proyecto con facturación activa, o dejar `GEMINI_API_KEY` vacía: el bot pide entonces que se escriba el mensaje.
 - [ ] Decidir si TimeTracker será el registro electrónico de jornada que pide la reforma a la LFT (art. 132, fr. XXXIV; sus reglas aplican desde 2027). Ese registro solo necesita la hora de inicio y fin.

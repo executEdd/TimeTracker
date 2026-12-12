@@ -2,15 +2,17 @@
 //! `ui/src/bindings.ts`, que va en el repo: se regenera con `pnpm dev:agent` o `cargo test`,
 //! y la CI falla si quedó desactualizado.
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
 
 use crate::activity::{ActivityNow, CurrentActivity};
 use crate::auth::{self, Auth, SessionChanged, SessionUser};
 use crate::catalog::{self, Catalog};
+use crate::dashboard;
 use crate::external::{self, ExternalChanged, ExternalKind, ExternalNow, ExternalState};
 use crate::idle_prompt::{self, IdleAsk, IdleAsked, IdleChoice, PendingIdle};
 use crate::manual::{self, ManualActivity};
 use crate::panel::{self, Detected, TodaySummary};
+use crate::privacy::{self, Privacy, PrivacyChanged, PrivacyState};
 use crate::sync::SyncChanged;
 use crate::tray::{self, PauseChanged, PauseState};
 
@@ -34,13 +36,20 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             classify_now,
             today_summary,
             save_manual,
-            open_day,
+            open_dashboard,
+            dashboard_token,
+            dashboard_token_rejected,
+            privacy_state,
+            accept_privacy,
+            refresh_privacy,
+            open_full_notice,
             quit
         ])
         .events(tauri_specta::collect_events![
             PauseChanged,
             ActivityNow,
             SessionChanged,
+            PrivacyChanged,
             SyncChanged,
             IdleAsked,
             ExternalChanged
@@ -187,11 +196,55 @@ async fn save_manual(app: AppHandle, activity: ManualActivity) -> Result<(), Str
     manual::save(&app, activity).await
 }
 
-/// "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente.
+/// "Ver mi día": abre la ventana Dashboard, que empieza en la revisión diaria.
 #[tauri::command]
 #[specta::specta]
-async fn open_day(app: AppHandle) -> Result<(), String> {
-    panel::open_day(&app).await
+fn open_dashboard(app: AppHandle) {
+    dashboard::open(&app);
+}
+
+/// El token de la sesión del agente, solo para la ventana Dashboard; `null` si hay que entrar.
+#[tauri::command]
+#[specta::specta]
+fn dashboard_token(window: WebviewWindow, state: State<'_, Auth>) -> Option<String> {
+    dashboard::is_dashboard(&window)
+        .then(|| state.token())
+        .flatten()
+}
+
+/// El backend rechazó (401) el token que usaba el dashboard: se pide login otra vez.
+#[tauri::command]
+#[specta::specta]
+fn dashboard_token_rejected(app: AppHandle, token: String) {
+    auth::expire(&app, &token);
+}
+
+/// Si el usuario ya aceptó el aviso de privacidad, o cuál falta que acepte.
+#[tauri::command]
+#[specta::specta]
+fn privacy_state(state: State<'_, Privacy>) -> PrivacyState {
+    state.get()
+}
+
+/// Acepta la versión del aviso que se leyó en el panel (`POST /me/privacy`). Necesita conexión.
+#[tauri::command]
+#[specta::specta]
+async fn accept_privacy(app: AppHandle, version: String) -> Result<(), String> {
+    privacy::accept(&app, &version).await
+}
+
+/// El aviso se aceptó en la ventana Dashboard: se vuelve a preguntar para empezar a capturar.
+#[tauri::command]
+#[specta::specta]
+async fn refresh_privacy(app: AppHandle) {
+    privacy::refresh(&app).await;
+}
+
+/// Abre el aviso de privacidad integral en el navegador.
+#[tauri::command]
+#[specta::specta]
+fn open_full_notice(app: AppHandle) {
+    privacy::open_full_notice(&app);
 }
 
 /// Escribe los tipos de TypeScript de los comandos en `ui/src/bindings.ts`.

@@ -6,5 +6,10 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // La ventana Dashboard es el frontend, que en desarrollo corre aparte (dev:desktop).
+    proxy: { '/dashboard': 'http://localhost:5174' },
+  },
 });

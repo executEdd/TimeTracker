@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "vite",
     "build": "tsc && vite build",
     "tauri": "cd .. && tauri"
   },

@@ -8,7 +8,6 @@ La autoridad es el **`CLAUDE.md` de la raíz**: si algo de aquí lo contradice, 
 | [dev2-agente-app.md](dev2-agente-app.md) | Dev 2 · Agente: app y datos | Ícono en la bandeja + mini panel con datos falsos |
 | [dev3-backend.md](dev3-backend.md) | Dev 3 · Backend | Hora 0: contratos y esquema de base de datos |
 | [dev4-web.md](dev4-web.md) | Dev 4 · Web | Rutas, login y "Revisión diaria" con datos simulados |
-| [redes-infra.md](redes-infra.md) | Redes · Infra y demo | Descargar Windows Server 2025 y montar la VM |
 
 ## Preparar tu máquina (todos, 15 min)
 
@@ -73,7 +72,7 @@ El código que llama a Windows va bajo `#[cfg(windows)]`: las pruebas de Rust co
 
 ## Reglas para que funcione en el servidor RDS
 
-Están en `CLAUDE.md` ("Multiusuario en RDS"). En corto: datos solo en `%LOCALAPPDATA%\TimeTracker\`, una instancia por sesión, URL del backend desde la configuración, sin administrador, DPAPI de usuario, y bloqueo o desconexión cuentan como inactividad.
+Están en `CLAUDE.md` ("Laptop o servidor multisesión"). En corto: datos solo en `%LOCALAPPDATA%\TimeTracker\`, una instancia por sesión, URL del backend desde la configuración, sin administrador, DPAPI de usuario, y bloqueo o desconexión cuentan como inactividad.
 
 ## Puntos de control
 

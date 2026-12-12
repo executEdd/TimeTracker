@@ -1,4 +1,4 @@
-> **BORRADOR: un abogado debe validarlo antes de usarlo.** Cita la LFPDPPP (DOF 20/03/2025) y la Ley Federal del Trabajo (LFT), revisadas en diciembre de 2026. Lo que va entre corchetes lo completa el despacho. Entréguelo antes de instalar el agente; el aviso simplificado (al final) va en el agente y en la web (LFPDPPP art. 16, fr. II). Detalle técnico de cada dato en [privacidad.md](privacidad.md).
+> **BORRADOR: un abogado debe validarlo antes de usarlo.** Cita la LFPDPPP (DOF 20/03/2025) y la Ley Federal del Trabajo (LFT), revisadas en diciembre de 2026. Lo que va entre corchetes lo completa el despacho. Entréguelo antes de instalar el agente; el aviso simplificado (al final) lo muestran el agente y la web al entrar, con los datos que se escriben en Ajustes (LFPDPPP art. 16, fr. II; decisión 015). Detalle técnico de cada dato en [privacidad.md](privacidad.md).
 
 # Aviso de privacidad integral para el personal: sistema de registro de tiempo
 
@@ -11,7 +11,7 @@
 ## 2. Datos que tratamos
 
 - **Cuenta:** nombre, correo, rol, usuario de Windows y equipo donde abre el agente.
-- **Actividad en las sesiones de Escritorio Remoto**, con el agente abierto: programa activo, título de la ventana, ruta del archivo, URL y título de la pestaña del navegador, con hora de inicio y fin.
+- **Actividad en la computadora o sesión de trabajo donde está instalado el agente**, con el agente abierto y solo dentro del horario de captura ([LUNES A VIERNES DE 8:00 A 19:00]): programa activo, título de la ventana, ruta del archivo, URL y título de la pestaña del navegador, con hora de inicio y fin.
 - **Inactividad:** periodos sin teclado ni ratón (desde [5] minutos) o con la sesión bloqueada o desconectada, y lo que usted decida sobre ellos.
 - **Lo que usted registra:** correcciones y confirmación de su día, notas, reuniones, llamadas y actividades manuales.
 - **Su costo por hora**, para calcular la rentabilidad. [VALIDAR: puede ser un dato patrimonial, art. 7]
@@ -63,11 +63,13 @@ Solo transferimos sus datos en los casos del art. 36 de la LFPDPPP, como cuando 
 
 ## 7. Conservación
 
-- Actividad detallada (títulos, rutas y URL): [90 DÍAS] tras confirmar el día.
+- Actividad detallada (títulos, rutas, URL y notas de cada registro): [90 DÍAS] desde que se registró. [Debe coincidir con "Conservar el detalle" en Ajustes.]
 - Bloques confirmados: [PLAZO; si son control de asistencia, el último año de la relación y uno más, LFT art. 804].
 - Vínculo con Telegram: hasta que usted lo cancele.
 
-Después se eliminan (LFPDPPP art. 10). [PENDIENTE TÉCNICO: hoy el sistema no borra nada solo; hay que programar la depuración antes de publicar este aviso.]
+- Constancia de que usted aceptó este aviso: [PLAZO].
+
+Después se eliminan (LFPDPPP art. 10). El sistema borra solo la actividad detallada; [los demás plazos los aplica el Despacho a mano].
 
 ## 8. Cómo limitar el uso de sus datos
 
@@ -83,7 +85,9 @@ Avisaremos de cambios por [CORREO / AVISO EN LA WEB] con [X] días de anticipaci
 
 ## Aviso simplificado (agente y página de acceso)
 
-> [NOMBRE DEL DESPACHO], [DOMICILIO], registra el programa, la ventana, el archivo y la página que usa en las sesiones de trabajo y su inactividad, y usa su costo por hora, para medir el tiempo por cliente y proceso y calcular la rentabilidad. No toma capturas ni registra teclas. Telegram y la transcripción de voz son voluntarios. Para limitar el uso de sus datos: [CORREO DE CONTACTO]. Aviso integral: [URL].
+Es el texto que muestra el sistema. Si se cambia aquí, hay que cambiarlo en `backend/src/privacy/notice.ts`.
+
+> [NOMBRE DEL DESPACHO], con domicilio en [DOMICILIO], registra el programa, la ventana, el archivo y la página que usa en la computadora o sesión donde está instalado TimeTracker, solo dentro del horario de captura, y su inactividad. Con eso y con su costo por hora mide el tiempo por cliente y proceso y calcula la rentabilidad. No toma capturas de pantalla, no registra teclas ni lee el contenido de sus archivos o mensajes. El bot de Telegram y la transcripción de notas de voz son voluntarios. Para limitar el uso de sus datos escriba a [CORREO DE CONTACTO]. Aviso integral: [URL].
 
 ## Acuse de recibo
 

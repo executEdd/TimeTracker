@@ -2,7 +2,10 @@
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
 use std::thread;
+
+use uuid::Uuid;
 
 /// Servidor de una sola petición: devuelve la petición recibida y responde `status` y `body`.
 pub fn fake_backend(
@@ -37,6 +40,73 @@ pub fn fake_backend_seq(
             .collect()
     });
     (url, handle)
+}
+
+/// Qué pasa con cada lote que recibe [`flaky_backend`].
+pub enum Reply {
+    /// Lo guarda y contesta.
+    Ok,
+    /// Lo guarda, pero la conexión se corta antes de contestar.
+    LostResponse,
+    /// No llega al backend: contesta 200 la página de acceso de un wifi público.
+    Portal,
+    /// 503, sin guardar nada.
+    Unavailable,
+}
+
+/// `POST /ingest/events` con una red inestable: atiende una petición por cada `reply` y, como el
+/// backend de verdad, guarda cada `event_id` una sola vez. Devuelve los guardados, en orden. No hay
+/// que esperar al hilo: si el agente deja de enviar antes de tiempo, la prueba falla sin colgarse.
+pub fn flaky_backend(replies: Vec<Reply>) -> (String, Arc<Mutex<Vec<Uuid>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/", listener.local_addr().unwrap());
+    let store = Arc::new(Mutex::new(Vec::new()));
+    let shared = store.clone();
+    thread::spawn(move || {
+        for reply in replies {
+            let (mut stream, _) = listener.accept().unwrap();
+            let request = read_request(&mut stream);
+            let body: serde_json::Value =
+                serde_json::from_str(&request[request.find("\r\n\r\n").unwrap() + 4..]).unwrap();
+            let ids: Vec<Uuid> = body["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|e| e["event_id"].as_str().unwrap().parse().unwrap())
+                .collect();
+
+            let mut stored = shared.lock().unwrap();
+            let before = stored.len();
+            if matches!(reply, Reply::Ok | Reply::LostResponse) {
+                for id in &ids {
+                    if !stored.contains(id) {
+                        stored.push(*id);
+                    }
+                }
+            }
+            let accepted = stored.len() - before;
+            drop(stored);
+            let (status, body) = match reply {
+                Reply::LostResponse => continue,
+                Reply::Ok => (
+                    "200 OK",
+                    format!(
+                        r#"{{"accepted":{accepted},"duplicates":{}}}"#,
+                        ids.len() - accepted
+                    ),
+                ),
+                Reply::Portal => ("200 OK", "<html>Acepta los términos</html>".to_string()),
+                Reply::Unavailable => ("503 Service Unavailable", "{}".to_string()),
+            };
+            write!(
+                stream,
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+        }
+    });
+    (url, store)
 }
 
 /// Encabezados y luego el cuerpo según Content-Length.

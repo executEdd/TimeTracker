@@ -9,6 +9,9 @@ import { groupEvents } from './group';
 import { matchBlocks } from './reuse';
 import { untouchedAutoBlocks } from './untouched';
 
+/** Con la base remota, una transacción puede esperar a otra del mismo día antes de empezar. */
+const TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
+
 @Injectable()
 export class ConsolidationService {
   constructor(private readonly prisma: PrismaService) {}
@@ -27,6 +30,10 @@ export class ConsolidationService {
     const date = new Date(`${day}T00:00:00Z`);
 
     await this.prisma.$transaction(async (tx) => {
+      // Un día a la vez por usuario: si el agente reenvía un lote mientras el anterior sigue en
+      // proceso, las dos transacciones agruparían los mismos eventos y el tiempo contaría doble.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${userId}|${day}`}, 0))`;
+
       // Los automáticos pendientes que nadie tocó se rehacen. Un reproceso o una nota no cambian
       // el origen (no son tiempo ajustado), pero se perderían al rehacer el bloque.
       const existing = await tx.block.findMany({
@@ -71,6 +78,6 @@ export class ConsolidationService {
           data: { blockId: block.id },
         });
       }
-    });
+    }, TRANSACTION);
   }
 }
