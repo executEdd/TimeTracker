@@ -19,6 +19,7 @@ use timetracker_session_core::spans::{self, SpanBuilder};
 use timetracker_session_core::storage::Queue;
 
 use crate::auth::Auth;
+use crate::privacy::Privacy;
 use crate::tray::PauseState;
 use crate::{external, idle_prompt};
 
@@ -37,6 +38,8 @@ pub enum ActivityState {
     Paused,
     /// Fuera del horario de captura del despacho: no se lee ninguna ventana.
     OffHours,
+    /// El usuario no ha aceptado el aviso de privacidad vigente: tampoco.
+    NoticePending,
 }
 
 /// Lo que el agente está registrando ahora: el "Ahora" del panel.
@@ -123,6 +126,8 @@ fn run(app: &AppHandle, stop: &mpsc::Receiver<()>) {
         let idle_state = idle::current(threshold);
         let state = if app.state::<PauseState>().get() {
             ActivityState::Paused
+        } else if !app.state::<Privacy>().accepted() {
+            ActivityState::NoticePending
         } else if !schedule.contains(now) {
             ActivityState::OffHours
         } else {

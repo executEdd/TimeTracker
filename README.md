@@ -74,7 +74,8 @@ pnpm install
 docker compose up -d
 cp backend/.env.example backend/.env
 
-pnpm --filter backend prisma migrate dev
+pnpm --filter backend prisma migrate deploy
+pnpm --filter backend prisma db seed   # usuarios, catálogo y datos del despacho de ejemplo
 pnpm dev:backend      # http://localhost:3000, documentación en /docs
 pnpm dev:frontend     # http://localhost:5173
 

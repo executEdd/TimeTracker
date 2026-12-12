@@ -47,6 +47,10 @@ export type UserRef = Schemas['UserRef'];
 export type NewRateInput = Body<operations['createRate']>;
 export type Settings = Schemas['Settings'];
 
+// Aviso de privacidad.
+export type PrivacyStatus = Schemas['PrivacyStatus'];
+export type PrivacyNotice = NonNullable<PrivacyStatus['notice']>;
+
 // Sesión.
 export type LoginInput = Body<operations['login']>;
 export type LoginResult = Ok<operations['login']>;

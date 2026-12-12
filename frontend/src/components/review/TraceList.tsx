@@ -10,7 +10,12 @@ const timeOf = (iso: string) =>
 
 export default function TraceList({ events }: { events: ActivityEvent[] | null }) {
   if (!events) return <p className="text-ink-3 text-xs">Cargando…</p>;
-  if (events.length === 0) return <p className="text-ink-3 text-xs">Sin eventos</p>;
+  if (events.length === 0)
+    return (
+      <p className="text-ink-3 text-xs">
+        Sin detalle: no tiene eventos o ya se borró por antigüedad
+      </p>
+    );
   return (
     <ul className="space-y-1.5 py-1 text-xs">
       {events.map((e) => (

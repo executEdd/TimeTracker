@@ -18,7 +18,7 @@ Desde la raíz (monorepo pnpm: `backend`, `frontend`, `agent/crates/session/ui`)
 pnpm install
 docker compose up -d                  # Postgres 17 + Mailpit (solo desarrollo)
 cp backend/.env.example backend/.env
-pnpm --filter backend prisma migrate dev
+pnpm --filter backend prisma migrate deploy && pnpm --filter backend prisma db seed
 
 pnpm dev:backend        # Nest en :3000, Swagger en /docs
 pnpm dev:frontend       # Vite en :5173; /api se reenvía al backend
@@ -55,7 +55,7 @@ Las pruebas e2e del backend escriben y borran datos en la base de `DATABASE_URL`
 
 - **`agent/crates/session`**: app Tauri, una instancia por sesión (`tauri-plugin-single-instance`), abierta al iniciar sesión por la clave `Run` del usuario, con ícono en la bandeja y sin ventanas al arrancar (`"windows": []`). Las ventanas se crean en tiempo de ejecución y la UI elige qué mostrar según la *etiqueta* de la ventana (`ui/src/App.tsx`); hoy el agente crea `tray` (el panel, donde también van la reunión y la actividad manual), `idle` (el aviso de Aura) y `dashboard` (`dashboard.rs`), que no usa esa UI sino el build de `frontend/`, con la sesión del agente. Flujo: `capture/` (ventana activa, ruta de archivo, URL) → `spans.rs` (junta muestras en tramos con inicio y fin en UTC) → `storage/` (cola en SQLite normal; el payload de cada evento va cifrado con DPAPI de usuario, decisión 006) → `sync/` (lotes a `POST /ingest/events` con reintentos; el backend deduplica por `event_id`). `schedule.rs` limita la captura al horario de los Ajustes e `idle/` pregunta qué hacer con el tiempo inactivo.
 - **`agent/crates/common`**: tipos que no dependen de la app de sesión (`ActivityEvent`, `AgentConfig`, logging).
-- **`backend`** (NestJS + Prisma): un módulo por etapa del flujo: `ingest` → `classification` (reglas por ruta de carpeta, encabezado del software, alias y cercanía temporal) → `consolidation` (un bloque por usuario + fecha + cliente + actividad) → `blocks` (revisión del usuario: confirmar, unir, dividir, descartar, reprocesos) → `reports`. Aparte: `auth`, `admin`, `catalog`, `agent`, `ai` (decisión 010) y `telegram` (decisión 011). `reconciliation`, `reprocessing` y `learning` son módulos vacíos, y nadie llama a `platform-adapter` (mock). Prisma 7 usa el generador `prisma-client` con salida en `src/generated/prisma` (CJS) y el adaptador `@prisma/adapter-pg`. La app usa `DATABASE_URL` (pooler de Supabase, puerto 6543) y las migraciones usan `DIRECT_URL` (ver `prisma.config.ts`).
+- **`backend`** (NestJS + Prisma): un módulo por etapa del flujo: `ingest` → `classification` (reglas por ruta de carpeta, encabezado del software, alias y cercanía temporal) → `consolidation` (un bloque por usuario + fecha + cliente + actividad) → `blocks` (revisión del usuario: confirmar, unir, dividir, descartar, reprocesos) → `reports`. Aparte: `auth`, `admin`, `catalog`, `agent`, `ai` (decisión 010), `telegram` (decisión 011), `privacy` (aviso y su aceptación) y `retention` (borrado del detalle antiguo, decisión 015). `reconciliation`, `reprocessing` y `learning` son módulos vacíos, y nadie llama a `platform-adapter` (mock). Prisma 7 usa el generador `prisma-client` con salida en `src/generated/prisma` (CJS) y el adaptador `@prisma/adapter-pg`. La app usa `DATABASE_URL` (pooler de Supabase, puerto 6543) y las migraciones usan `DIRECT_URL` (ver `prisma.config.ts`).
 - **`frontend`** (React + Vite + React Router): las secciones están en `src/pages/index.ts`, que alimenta tanto las rutas (`src/routes.tsx`) como el menú. Las llamadas a la API pasan por el cliente `api` de `src/api/client.ts` (openapi-fetch, tipado con el contrato). Corre en el navegador y en la ventana Dashboard del agente: lo propio del agente está en `src/desktop/` y se distingue con `isDesktop()`.
 
 ## Decisiones del sistema
@@ -75,7 +75,9 @@ Las pruebas e2e del backend escriben y borran datos en la base de `DATABASE_URL`
 4. Sin permisos de administrador. DPAPI de usuario, no de máquina.
 5. Sesión bloqueada, desconectada o equipo suspendido = inactividad.
 6. Sin conexión no se pierde nada: un evento sale de la cola solo cuando el backend lo confirma.
-7. Fuera del horario de captura no se lee ninguna ventana.
+7. Fuera del horario de captura, o sin el aviso de privacidad aceptado (decisión 015), no se lee ninguna ventana.
+
+**Borrado automático:** un backend encendido borra de su base los eventos de más de `retention_days` (90 por omisión) un minuto después de arrancar y luego cada día, sin vuelta atrás. También si se corre en desarrollo con un `.env` que apunta a Supabase.
 
 **Nunca commitear** `.env`, cadenas de conexión de Supabase, tokens ni archivos `~$*`.
 
@@ -104,6 +106,7 @@ No edites a mano `backend/src/generated/`, `frontend/src/api/schema.d.ts` ni `bi
 
 ## Versiones: restricciones que no son obvias
 
+- **Migraciones:** `prisma migrate dev` falla al crear una nueva, porque la migración de RLS toca `_prisma_migrations`, que no existe en la base temporal. Genera el SQL con `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` contra la base local, agrega el `ENABLE ROW LEVEL SECURITY` de las tablas nuevas y aplícalo con `prisma migrate deploy`.
 - **Fija versiones exactas** cuando el usuario las indique. El stack y sus versiones están en `README.md`; las decisiones, en `docs/decision-registro.md`.
 - **TypeScript dividido:** el frontend y la UI del agente usan TS 7. El backend y la raíz (`openapi-typescript`) siguen en TS 6, porque TS 7 no expone la API del compilador en JS y las herramientas de Nest, ts-jest y openapi-typescript la necesitan (decisión 002).
 - **Lint con Biome, no ESLint:** typescript-eslint exige `typescript < 6.1` (decisión 003). En el backend está apagado `useImportType`, porque la inyección de dependencias de Nest necesita los imports de clases como valores.

@@ -20,6 +20,10 @@ Todavía no hay hospedaje del backend: se contrata cuando haya un cliente.
 - `CORS_ORIGINS`: la dirección de la web, si está en otro dominio que la API.
 - `TELEGRAM_BOT_TOKEN`: en un solo backend encendido a la vez; si lo tienen dos, el bot contesta a veces.
 
+Al desplegar una versión nueva, aplica las migraciones pendientes antes de arrancar el backend (`prisma migrate deploy`). Un minuto después de arrancar, y luego cada día, el backend **borra para siempre** el detalle más viejo que el plazo de Ajustes (90 días por omisión).
+
+Lo primero que hace administración es entrar a la web y completar el aviso de privacidad en Ajustes: sin el nombre, el domicilio y el correo del despacho, los agentes no capturan.
+
 ## Agente
 
 El instalador es por usuario y no pide permisos de administrador ([actualizaciones.md](actualizaciones.md)). Si falta WebView2, lo descarga.
@@ -36,6 +40,7 @@ Las carpetas de los clientes se buscan en la ruta que tenga el catálogo (por ej
 | Síntoma | Qué revisar |
 |---|---|
 | El agente dice "Sin conexión" | Que el backend responda y que `api_base_url` de `%LOCALAPPDATA%\TimeTracker\config.json` sea la correcta. Lo capturado se queda en la cola y se envía después |
+| Dice "Sin registrar" | Falta iniciar sesión, que el contador acepte el aviso de privacidad o que administración lo complete en Ajustes |
 | Dice "Fuera de horario" | El horario de captura en Ajustes |
 | Un archivo de una unidad de red sale "Sin clasificar" justo al entrar | El agente reintenta cada 30 s mientras la unidad no esté conectada |
 | Dos clientes tienen un archivo con el mismo nombre y sale "Sin clasificar" | El agente elige con los Recientes de Windows: que no esté activa la política "No conservar el historial de documentos abiertos recientemente" |

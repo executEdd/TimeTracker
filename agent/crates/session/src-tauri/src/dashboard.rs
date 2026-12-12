@@ -152,7 +152,7 @@ fn is_app_url(url: &Url) -> bool {
 }
 
 /// Solo `http(s)`: un enlace no debe abrir un archivo ni un programa.
-fn open_external(url: &Url) {
+pub fn open_external(url: &Url) {
     if !matches!(url.scheme(), "http" | "https") {
         tracing::warn!("no se abre un enlace {}:", url.scheme());
         return;

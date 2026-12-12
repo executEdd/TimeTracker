@@ -11,7 +11,7 @@
 
 ## Flujo de un evento
 
-1. **Captura** (`capture/`): cada 2 s, proceso y título de la ventana activa, ruta del archivo (el nombre del título buscado en las carpetas de clientes y en los Recientes de Windows) y URL de la pestaña (UI Automation).
+1. **Captura** (`capture/`): solo si el usuario aceptó el aviso de privacidad vigente (`privacy.rs`, decisión 015). Cada 2 s, proceso y título de la ventana activa, ruta del archivo (el nombre del título buscado en las carpetas de clientes y en los Recientes de Windows) y URL de la pestaña (UI Automation).
 2. **Tramos** (`spans.rs`): las muestras iguales seguidas se juntan en un evento con inicio y fin en UTC; un tramo largo se guarda cada 5 min.
 3. **Horario e inactividad** (`schedule.rs`, `idle/`): fuera del horario que fija el administrador en Ajustes (por omisión, lunes a viernes de 8:00 a 19:00, hora de Ciudad de México) no se lee ninguna ventana. Dentro de él, tras 5 min sin entrada (configurable de 3 a 10), o con bloqueo, desconexión o suspensión, el agente pregunta si descartar, mantener o reasignar ese tiempo. La ausencia termina al cierre del horario: la noche no cuenta.
 4. **Cola local** (`storage/`): SQLite normal; el payload de cada evento se cifra con DPAPI de usuario.
@@ -19,7 +19,8 @@
 6. **Clasificación** (`classification/rules`): por ruta de carpeta, encabezado del software, alias y cercanía temporal.
 7. **Consolidación** (`consolidation/`): un bloque por `[Usuario + Fecha + Cliente + Actividad]`.
 8. **Revisión** (`blocks/`): el usuario confirma, reasigna, fusiona, divide o descarta bloques; marca reprocesos.
-9. **Salida** (`reports/`): rentabilidad (solo ADMIN y SUPERUSER, decisión 012), horas, actividad top, tiempo no registrado y reprocesos. El envío a la plataforma del despacho (`platform-adapter/`) quedó fuera del alcance.
+9. **Borrado** (`retention/`): una vez al día se borran los eventos de más de 90 días (configurable). Los bloques se conservan y ya no se recalculan.
+10. **Salida** (`reports/`): rentabilidad (solo ADMIN y SUPERUSER, decisión 012), horas, actividad top, tiempo no registrado y reprocesos. El envío a la plataforma del despacho (`platform-adapter/`) quedó fuera del alcance.
 
 ## Sin conexión
 

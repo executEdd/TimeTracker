@@ -15,6 +15,8 @@ export async function connectDesktop(): Promise<void> {
   try {
     // Al entrar o salir en la bandeja, la página arranca de nuevo con la sesión que haya.
     await events.sessionChanged.listen(() => window.location.reload());
+    // Igual si el aviso de privacidad se acepta en la bandeja, o si hay uno nuevo.
+    await events.privacyChanged.listen(() => window.location.reload());
 
     const token = await commands.dashboardToken();
     if (!token) {

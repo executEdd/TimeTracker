@@ -13,6 +13,7 @@ mod external;
 mod idle_prompt;
 mod manual;
 mod panel;
+mod privacy;
 mod sync;
 #[cfg(test)]
 mod test_server;
@@ -70,6 +71,7 @@ fn main() {
         .setup(move |app| {
             specta.mount_events(app);
             auth::init(app.handle())?;
+            privacy::init(app.handle())?;
             tray::create(app.handle())?;
             // Después del ícono: si quedó una reunión en curso, la retoma con la captura en pausa.
             external::init(app.handle())?;
@@ -77,6 +79,7 @@ fn main() {
             activity::start(app.handle())?;
             sync::start(app.handle());
             panel::start_folder_refresh(app.handle());
+            privacy::start(app.handle());
             updater::start(app.handle());
             if dashboard::requested(std::env::args()) {
                 dashboard::open(app.handle());

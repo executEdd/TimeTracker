@@ -5,7 +5,8 @@ import type { Prisma } from '../generated/prisma/client';
 /**
  * Bloques automáticos pendientes que el contador no ha tocado: los únicos que se rehacen. Un
  * reproceso o una nota no cambian el origen (no son tiempo ajustado), pero se perderían al rehacer
- * el bloque; cambiar cliente, proceso o tiempo ya lo pasa a ADJUSTED (blocks.service.ts).
+ * el bloque; cambiar cliente, proceso o tiempo ya lo pasa a ADJUSTED (blocks.service.ts). Uno al que
+ * ya se le borró el detalle por antigüedad (retention) tampoco: perdería sus horas.
  */
 export function untouchedAutoBlocks(userId: string, date: Date) {
   return {
@@ -15,5 +16,6 @@ export function untouchedAutoBlocks(userId: string, date: Date) {
     status: 'PENDING',
     isRework: false,
     notes: null,
+    detailPurgedAt: null,
   } satisfies Prisma.BlockWhereInput;
 }

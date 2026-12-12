@@ -31,6 +31,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Matches,
   Max,
@@ -43,6 +44,7 @@ import {
 import { JwtAuthGuard, Roles, RolesGuard } from '../auth/roles';
 import { PrismaService } from '../common/prisma.service';
 import type { Prisma, Role } from '../generated/prisma/client';
+import type { FirmNotice } from '../privacy/notice';
 import { planNewRate } from './rates';
 
 const ROLES = ['OPERATOR', 'SUPERVISOR', 'ADMIN', 'SUPERUSER'] as const;
@@ -122,6 +124,28 @@ class CaptureScheduleDto {
   end: string;
 }
 
+const notEmpty = (_: unknown, value: unknown) => value !== '';
+
+/** Datos del despacho para el aviso de privacidad. Vacíos, todavía no hay aviso. */
+class PrivacyNoticeDto implements FirmNotice {
+  @IsString()
+  @MaxLength(200)
+  firm_name: string;
+
+  @IsString()
+  @MaxLength(300)
+  address: string;
+
+  @ValidateIf(notEmpty)
+  @IsEmail()
+  contact_email: string;
+
+  @ValidateIf(notEmpty)
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+  @MaxLength(500)
+  full_notice_url: string;
+}
+
 class SettingsDto {
   @IsNumber()
   @Min(3)
@@ -137,6 +161,17 @@ class SettingsDto {
   @ValidateNested()
   @Type(() => CaptureScheduleDto)
   capture_schedule: CaptureScheduleDto;
+
+  /** Lo que se borre no se recupera: el mínimo evita perder el mes en curso por un error. */
+  @IsInt()
+  @Min(30)
+  @Max(1825)
+  retention_days: number;
+
+  @IsDefined()
+  @ValidateNested()
+  @Type(() => PrivacyNoticeDto)
+  privacy_notice: PrivacyNoticeDto;
 }
 
 /** El mismo horario por omisión que el agente (Schedule::default). */
@@ -144,6 +179,8 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   idle_threshold_minutes: 5,
   workday_hours: 8,
   capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+  retention_days: 90,
+  privacy_notice: { firm_name: '', address: '', contact_email: '', full_notice_url: '' },
 };
 
 const userSelect = {
@@ -322,6 +359,13 @@ export class AdminController {
         idle_threshold_minutes: dto.idle_threshold_minutes,
         workday_hours: dto.workday_hours,
         capture_schedule: { days: [...days].sort(), start, end },
+        retention_days: dto.retention_days,
+        privacy_notice: {
+          firm_name: dto.privacy_notice.firm_name.trim(),
+          address: dto.privacy_notice.address.trim(),
+          contact_email: dto.privacy_notice.contact_email,
+          full_notice_url: dto.privacy_notice.full_notice_url,
+        },
       }).map(([key, value]) =>
         this.prisma.setting.upsert({
           where: { key },

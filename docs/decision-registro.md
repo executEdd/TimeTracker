@@ -92,3 +92,15 @@ Cada entrada: fecha, decisión, motivo y estado.
 
 **Motivo:** los despachos trabajan en laptops, en servidores o en los dos, y mantener dos formas de instalar duplicaba el trabajo. Una laptop se suspende, cambia de red y se lleva a casa: por eso el horario, que además limita la captura a la jornada, y la tolerancia a días sin internet. El horario se aplica en el agente y no en el backend, para que lo de fuera de horario ni siquiera se capture.
 **Estado:** aceptada. Cambia la 005 y la 009. La zona horaria es fija, la misma con que el backend arma los días. El límite de intentos se guarda en memoria: con más de un backend habría que compartirlo.
+
+## 015 · Aviso de privacidad aceptado y borrado automático del detalle · 2026-12-12
+
+**Decisión:**
+- **Aviso simplificado** al entrar, en el agente y en la web, con el enlace al integral. El texto está en `backend/src/privacy/notice.ts` y se completa con los datos que cada despacho escribe en Ajustes (nombre, domicilio, correo y enlace). La versión sale del texto: si cambia, hay que aceptarlo otra vez.
+- **Constancia** en `PrivacyAcceptance`: usuario, versión, texto que leyó, fecha y si fue en el agente o en la web. No se borra.
+- **Sin aceptar no se captura.** El agente no lee ninguna ventana hasta que el usuario acepta; tampoco si al despacho le faltan sus datos, ni después de cerrar sesión. Sin conexión vale lo que ya aceptó.
+- **Borrado automático:** una vez al día, y al arrancar, el backend borra los eventos (títulos, rutas, URL y notas) de más de 90 días. El plazo se cambia en Ajustes, de 30 a 1825 días. No se puede deshacer.
+- **Los bloques se conservan**, con sus horas, cliente, proceso, programas usados y nota. El bloque que pierde su detalle queda marcado (`Block.detailPurgedAt`) y ya no se recalcula: si llega un evento atrasado de ese día, abre un bloque aparte.
+
+**Motivo:** la LFPDPPP pide informar antes de recabar (art. 16) y no guardar los datos más de lo necesario (art. 10). El detalle sirve para revisar y corregir el día; la rentabilidad sale de los bloques.
+**Estado:** aceptada. El texto y los plazos los debe validar un abogado. La aceptación bloquea la captura en el agente; el backend no rechaza los eventos de quien no ha aceptado.

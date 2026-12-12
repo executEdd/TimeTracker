@@ -19,6 +19,9 @@ export const desktopConfig = (): DesktopConfig | null =>
 
 export const isDesktop = () => desktopConfig() !== null;
 
+/** Se aceptó el aviso de privacidad en esta ventana: el agente ya puede registrar. */
+export const privacyAccepted = () => commands.refreshPrivacy();
+
 /** El backend ya no acepta el token: el agente cierra la sesión y la página se vuelve a cargar. */
 export async function rejectToken(token: string): Promise<void> {
   await commands.dashboardTokenRejected(token);

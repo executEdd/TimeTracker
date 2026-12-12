@@ -9,6 +9,7 @@ import type {
   BlockPatch,
   ConfirmInput,
   ManualBlockInput,
+  PrivacyStatus,
   Settings,
   SplitInput,
 } from './types';
@@ -470,10 +471,18 @@ const settings: Settings = {
   idle_threshold_minutes: 5,
   workday_hours: 8,
   capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
+  retention_days: 90,
+  privacy_notice: {
+    firm_name: 'Despacho Demo',
+    address: 'Av. Reforma 1, Ciudad de México',
+    contact_email: 'privacidad@despacho.test',
+    full_notice_url: '',
+  },
 };
 
 export function updateMockSettings(input: Settings): MockResult<Settings> {
   const { idle_threshold_minutes: idle, workday_hours: hours, capture_schedule } = input;
+  const { retention_days: retention } = input;
   if (!Number.isInteger(idle) || idle < 3 || idle > 10)
     return fail(400, 'El umbral de inactividad va de 3 a 10 minutos');
   if (!(hours >= 1 && hours <= 12)) return fail(400, 'La jornada va de 1 a 12 horas');
@@ -481,8 +490,41 @@ export function updateMockSettings(input: Settings): MockResult<Settings> {
   if (days.length === 0) return fail(400, 'Elige al menos un día');
   if (end !== '00:00' && end <= start)
     return fail(400, 'El horario debe terminar después de la hora de inicio');
-  Object.assign(settings, { idle_threshold_minutes: idle, workday_hours: hours, capture_schedule });
+  if (!Number.isInteger(retention) || retention < 30 || retention > 1825)
+    return fail(400, 'El detalle se conserva de 30 a 1825 días');
+  Object.assign(settings, input);
   return { data: { ...settings } };
+}
+
+// Aviso de privacidad: se acepta una vez por usuario y versión, y se recuerda en este navegador.
+const PRIVACY_KEY = 'mock.privacy';
+
+export function mockPrivacy(userId: string, accept?: string): MockResult<PrivacyStatus> {
+  const { firm_name, address, contact_email, full_notice_url } = settings.privacy_notice;
+  if (!firm_name || !address || !contact_email)
+    return accept
+      ? fail(409, 'El aviso de privacidad cambió; léelo otra vez')
+      : { data: { notice: null, accepted_at: null } };
+  const version = [firm_name, address, contact_email, full_notice_url].join('|');
+  if (accept !== undefined && accept !== version)
+    return fail(409, 'El aviso de privacidad cambió; léelo otra vez');
+
+  const accepted = JSON.parse(localStorage.getItem(PRIVACY_KEY) ?? '{}') as Record<string, string>;
+  const key = `${userId}|${version}`;
+  if (accept && !accepted[key]) {
+    accepted[key] = new Date().toISOString();
+    localStorage.setItem(PRIVACY_KEY, JSON.stringify(accepted));
+  }
+  return {
+    data: {
+      notice: {
+        version,
+        text: `${firm_name}, con domicilio en ${address}, registra el programa, la ventana, el archivo y la página que usa, solo dentro del horario de captura, y su inactividad. No toma capturas de pantalla, no registra teclas ni lee el contenido de sus archivos o mensajes. Para limitar el uso de sus datos escriba a ${contact_email}.`,
+        full_notice_url: full_notice_url || null,
+      },
+      accepted_at: accepted[key] ?? null,
+    },
+  };
 }
 
 const json = (body: unknown, status = 200) =>
@@ -518,6 +560,12 @@ export const mockMiddleware: Middleware = {
       }
       case 'GET /me':
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
+      case 'GET /me/privacy':
+        return user ? reply(mockPrivacy(user.id)) : json({ message: 'Sin sesión' }, 401);
+      case 'POST /me/privacy':
+        return user
+          ? reply(mockPrivacy(user.id, (await request.json()).version))
+          : json({ message: 'Sin sesión' }, 401);
       case 'POST /me/telegram-link':
         return json(
           { code: 'K7MQ2X', expires_at: new Date(Date.now() + 10 * 60_000).toISOString() },

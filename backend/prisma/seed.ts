@@ -194,6 +194,21 @@ async function main(): Promise<void> {
     });
   }
 
+  // Sin los datos del despacho no hay aviso de privacidad y el agente no captura. No pisa los que haya.
+  await prisma.setting.upsert({
+    where: { key: 'privacy_notice' },
+    update: {},
+    create: {
+      key: 'privacy_notice',
+      value: JSON.stringify({
+        firm_name: 'Despacho Demo',
+        address: 'Av. Reforma 1, Ciudad de México',
+        contact_email: 'privacidad@timetracker.test',
+        full_notice_url: '',
+      }),
+    },
+  });
+
   const passwordHash = await hash('demo123', 10);
   for (const { hourlyCost, ...data } of users) {
     const user = await prisma.user.upsert({

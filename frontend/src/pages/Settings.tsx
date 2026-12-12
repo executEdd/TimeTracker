@@ -1,5 +1,5 @@
-// Ajustes del despacho: horario en que captura el agente, umbral de inactividad (3 a 10 min) y
-// jornada en horas.
+// Ajustes del despacho: horario en que captura el agente, umbral de inactividad (3 a 10 min),
+// jornada en horas, días que se conserva el detalle y datos del aviso de privacidad.
 import { Check } from 'lucide-react';
 import { m } from 'motion/react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -15,6 +15,20 @@ import { Reveal } from '../components/ui/EmptyState';
 import { fast } from '../components/ui/motion';
 import PageHeader from '../components/ui/PageHeader';
 import { messageOf } from '../lib/errors';
+
+type NumberKey = 'idle_threshold_minutes' | 'workday_hours' | 'retention_days';
+
+const NOTICE_FIELDS = [
+  { key: 'firm_name', label: 'Nombre del despacho', type: 'text', maxLength: 200 },
+  { key: 'address', label: 'Domicilio', type: 'text', maxLength: 300 },
+  { key: 'contact_email', label: 'Correo de contacto', type: 'email', maxLength: 254 },
+  {
+    key: 'full_notice_url',
+    label: 'Enlace al aviso integral (opcional)',
+    type: 'url',
+    maxLength: 500,
+  },
+] as const;
 
 const DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
@@ -50,11 +64,15 @@ export default function Settings() {
     setSaved(true);
   }
 
-  const change =
-    (key: 'idle_threshold_minutes' | 'workday_hours') => (e: { target: { value: string } }) => {
-      setSaved(false);
-      setForm((f) => f && { ...f, [key]: Number(e.target.value) });
-    };
+  const change = (key: NumberKey) => (e: { target: { value: string } }) => {
+    setSaved(false);
+    setForm((f) => f && { ...f, [key]: Number(e.target.value) });
+  };
+
+  const changeNotice = (patch: Partial<SettingsData['privacy_notice']>) => {
+    setSaved(false);
+    setForm((f) => f && { ...f, privacy_notice: { ...f.privacy_notice, ...patch } });
+  };
 
   const changeSchedule = (patch: Partial<SettingsData['capture_schedule']>) => {
     setSaved(false);
@@ -67,6 +85,9 @@ export default function Settings() {
       days: days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort(),
     });
   };
+
+  const notice = form?.privacy_notice;
+  const noticeReady = !!(notice?.firm_name && notice.address && notice.contact_email);
 
   return (
     <div className="space-y-6">
@@ -157,6 +178,41 @@ export default function Settings() {
                   className="w-28 tabular-nums"
                 />
               </Field>
+              <Field
+                label="Conservar el detalle (días)"
+                hint="De 30 a 1825. Después se borran solos, sin poder recuperarlos, los títulos, rutas, páginas y notas de la actividad. Las horas por cliente y actividad se conservan"
+              >
+                <Input
+                  type="number"
+                  required
+                  min={30}
+                  max={1825}
+                  step={1}
+                  value={form.retention_days}
+                  onChange={change('retention_days')}
+                  disabled={!admin}
+                  className="w-28 tabular-nums"
+                />
+              </Field>
+              <fieldset disabled={!admin} className="space-y-3 border-line border-t pt-5">
+                <legend className="sr-only">Aviso de privacidad</legend>
+                <p className="text-sm">Aviso de privacidad</p>
+                <p className={cx('text-xs', noticeReady ? 'text-ink-3' : 'text-warn')}>
+                  {noticeReady
+                    ? 'Cada usuario lo acepta al entrar. Si cambias estos datos, tendrán que aceptarlo otra vez y el agente no registra hasta que lo hagan.'
+                    : 'Faltan datos: mientras no estén el nombre, el domicilio y el correo, los agentes no registran nada.'}
+                </p>
+                {NOTICE_FIELDS.map(({ key, label, type, maxLength }) => (
+                  <Field key={key} label={label}>
+                    <Input
+                      type={type}
+                      maxLength={maxLength}
+                      value={form.privacy_notice[key]}
+                      onChange={(e) => changeNotice({ [key]: e.target.value })}
+                    />
+                  </Field>
+                ))}
+              </fieldset>
               <div className="flex items-center justify-end gap-3 border-line border-t pt-5">
                 {saved && (
                   <m.span

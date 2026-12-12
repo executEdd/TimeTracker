@@ -10,7 +10,7 @@ const agent = vi.hoisted(() => ({
     dashboardTokenRejected: vi.fn(),
     openPanel: vi.fn(),
   },
-  events: { sessionChanged: { listen: vi.fn() } },
+  events: { sessionChanged: { listen: vi.fn() }, privacyChanged: { listen: vi.fn() } },
 }));
 vi.mock('@agent/bindings', () => agent);
 

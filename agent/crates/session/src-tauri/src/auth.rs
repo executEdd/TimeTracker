@@ -24,6 +24,8 @@ use timetracker_common::config::AgentConfig;
 use timetracker_session_core::schedule::Schedule;
 use timetracker_session_core::storage::{protect, unprotect};
 
+use crate::privacy;
+
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -214,9 +216,13 @@ pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<Sessi
     };
     let session = request_session(&base_url, email, password, &device).await?;
     let user = session.user.clone();
+    // Antes de guardar la sesión: no se captura nada de quien entra hasta saber que aceptó el aviso.
+    privacy::reset(app);
     app.state::<Auth>().save(session);
     tracing::info!("sesión iniciada");
     notify(app, Some(user.clone()));
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move { privacy::refresh(&handle).await });
     // Lo que se acumuló sin sesión se envía ya, sin esperar la siguiente vuelta.
     crate::sync::wake(app);
     Ok(user)
@@ -234,6 +240,7 @@ pub async fn logout(app: &AppHandle) -> Result<(), String> {
         release_session(&base_url, &token).await?;
     }
     app.state::<Auth>().clear();
+    privacy::reset(app);
     tracing::info!("sesión cerrada");
     notify(app, None);
     Ok(())
