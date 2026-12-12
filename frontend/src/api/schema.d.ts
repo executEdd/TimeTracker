@@ -584,7 +584,7 @@ export interface paths {
         };
         /**
          * Totales del periodo, los del periodo anterior y alertas
-         * @description Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos y sin dinero (campos en null, sin alertas de pérdida).
+         * @description Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos. El dinero solo lo ven ADMIN y SUPERUSER: para OPERATOR y SUPERVISOR esos campos van en null y no hay alertas de pérdida.
          */
         get: operations["reportSummary"];
         put?: never;
@@ -603,7 +603,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rentabilidad por cliente (SUPERVISOR o superior)
+         * Rentabilidad por cliente (ADMIN y SUPERUSER)
          * @description Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
          */
         get: operations["reportProfitability"];
@@ -784,7 +784,7 @@ export interface paths {
         put?: never;
         /**
          * Respuesta de la IA a una pregunta sobre los reportes
-         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y no tiene rentabilidad.
+         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y la rentabilidad solo la tienen ADMIN y SUPERUSER.
          */
         post: operations["aiAsk"];
         delete?: never;
@@ -1046,7 +1046,7 @@ export interface components {
             registered_seconds: number | null;
             /** @description La jornada de esos mismos días */
             workday_seconds: number | null;
-            /** @description null para OPERATOR */
+            /** @description null para OPERATOR y SUPERVISOR (el dinero solo lo ven ADMIN y SUPERUSER) */
             revenue: number | null;
             cost: number | null;
             margin: number | null;
@@ -2401,7 +2401,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProfitabilityRow"][];
                 };
             };
-            /** @description OPERATOR no ve la rentabilidad */
+            /** @description Solo administración (OPERATOR y SUPERVISOR no ven la rentabilidad) */
             403: {
                 headers: {
                     [name: string]: unknown;
