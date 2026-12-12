@@ -1,4 +1,4 @@
-# R5 · Instala la simulación de Aspel NOI y COI en TT-SERVER.
+# Instala la simulación de Aspel NOI y COI. Ver README.md.
 #
 # Ejecutar como Administrador desde esta carpeta (junto a ventana.ps1):
 #   powershell -ExecutionPolicy Bypass -File .\instalar-aspel-demo.ps1

@@ -5,6 +5,7 @@ import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { hash } from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma.service';
@@ -37,7 +38,11 @@ describe('una cuenta, un agente', () => {
   };
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      // Aquí se entra más de 10 veces con la misma cuenta; el límite se prueba en security.e2e-spec.ts.
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.listen(0);
@@ -101,7 +106,7 @@ describe('una cuenta, un agente', () => {
 
     // La web sigue entrando con contraseña y no aparta la cuenta.
     const web = await webLogin();
-    expect(web.status).toBe(201); // POST /auth/login responde 201 desde antes de este cambio.
+    expect(web.status).toBe(200);
     expect((await agentLogin(agentB)).status).toBe(409);
 
     // "Ver mi día": el código entra una sola vez.
@@ -137,7 +142,17 @@ describe('una cuenta, un agente', () => {
     const b2 = await agentLogin(agentB);
     expect(b2.status).toBe(200);
     expect((await ingest(b2.body.access_token)).status).not.toBe(401);
-    expect((await webLogin()).status).toBe(201);
+    expect((await webLogin()).status).toBe(200);
+  });
+
+  it('el token del agente dura 30 días y el de la web, 12 horas', async () => {
+    const hours = (token: string) => {
+      const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString();
+      const { iat, exp } = JSON.parse(payload) as { iat: number; exp: number };
+      return (exp - iat) / 3600;
+    };
+    expect(hours((await agentLogin(agentB)).body.access_token)).toBe(30 * 24);
+    expect(hours((await webLogin()).body.access_token)).toBe(12);
   });
 
   it('un código de "Ver mi día" vencido no sirve', async () => {

@@ -49,8 +49,20 @@ export const commands = {
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
-	/**  "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente. */
-	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
+	/**  "Ver mi día": abre la ventana Dashboard, que empieza en la revisión diaria. */
+	openDashboard: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_dashboard", undefined, options),
+	/**  El token de la sesión del agente, solo para la ventana Dashboard; `null` si hay que entrar. */
+	dashboardToken: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("dashboard_token", undefined, options),
+	/**  El backend rechazó (401) el token que usaba el dashboard: se pide login otra vez. */
+	dashboardTokenRejected: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("dashboard_token_rejected", { token }, options),
+	/**  Si el usuario ya aceptó el aviso de privacidad, o cuál falta que acepte. */
+	privacyState: (options?: InvokeOptions) => __TAURI_INVOKE<PrivacyState_Serialize>("privacy_state", undefined, options),
+	/**  Acepta la versión del aviso que se leyó en el panel (`POST /me/privacy`). Necesita conexión. */
+	acceptPrivacy: (version: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("accept_privacy", { version }, options),
+	/**  El aviso se aceptó en la ventana Dashboard: se vuelve a preguntar para empezar a capturar. */
+	refreshPrivacy: (options?: InvokeOptions) => __TAURI_INVOKE<void>("refresh_privacy", undefined, options),
+	/**  Abre el aviso de privacidad integral en el navegador. */
+	openFullNotice: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_full_notice", undefined, options),
 	/**  Cierra el agente por completo (botón Cerrar del panel) y su sesión: ver `crate::shutdown`. */
 	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 };
@@ -61,6 +73,7 @@ export const events = {
 	externalChanged: makeEvent<ExternalChanged_Serialize, ExternalChanged_Deserialize>("external-changed"),
 	idleAsked: makeEvent<IdleAsked_Serialize, IdleAsked_Deserialize>("idle-asked"),
 	pauseChanged: makeEvent<PauseChanged, PauseChanged>("pause-changed"),
+	privacyChanged: makeEvent<PrivacyChanged_Serialize, PrivacyChanged_Deserialize>("privacy-changed"),
 	sessionChanged: makeEvent<SessionChanged_Serialize, SessionChanged_Deserialize>("session-changed"),
 	syncChanged: makeEvent<SyncChanged, SyncChanged>("sync-changed"),
 };
@@ -95,7 +108,11 @@ export type ActivityNow_Serialize = {
 	since_ms: number | null,
 };
 
-export type ActivityState = "active" | "idle" | "locked" | "paused";
+export type ActivityState = "active" | "idle" | "locked" | "paused" | 
+/**  Fuera del horario de captura del despacho: no se lee ninguna ventana. */
+"off_hours" | 
+/**  El usuario no ha aceptado el aviso de privacidad vigente: tampoco. */
+"notice_pending";
 
 export type Catalog = {
 	clients: CatalogItem[],
@@ -232,10 +249,58 @@ export type ManualActivity_Serialize = {
 	notes: string | null,
 };
 
+export type Notice = Notice_Serialize | Notice_Deserialize;
+
+export type Notice_Deserialize = {
+	version: string,
+	text: string,
+	full_notice_url?: string | null,
+};
+
+export type Notice_Serialize = {
+	version: string,
+	text: string,
+	full_notice_url: string | null,
+};
+
 /**  Avisa a las ventanas que la captura se pausó o se reanudó. */
 export type PauseChanged = {
 	paused: boolean,
 };
+
+/**  Avisa a las ventanas que cambió el estado del aviso. */
+export type PrivacyChanged = PrivacyChanged_Serialize | PrivacyChanged_Deserialize;
+
+/**  Avisa a las ventanas que cambió el estado del aviso. */
+export type PrivacyChanged_Deserialize = {
+	privacy: PrivacyState_Deserialize,
+};
+
+/**  Avisa a las ventanas que cambió el estado del aviso. */
+export type PrivacyChanged_Serialize = {
+	privacy: PrivacyState_Serialize,
+};
+
+/**  Cómo está el aviso, para el panel. Solo se captura con `Accepted`. */
+export type PrivacyState = PrivacyState_Serialize | PrivacyState_Deserialize;
+
+/**  Cómo está el aviso, para el panel. Solo se captura con `Accepted`. */
+export type PrivacyState_Deserialize = 
+/**  Todavía no se sabe: no hay sesión o no ha contestado el servidor. */
+{ state: "unknown" } | 
+/**  Administración no ha completado los datos del despacho en Ajustes. */
+{ state: "missing" } | 
+/**  Falta que el usuario lo lea y lo acepte. */
+{ state: "pending"; notice: Notice_Deserialize } | { state: "accepted" };
+
+/**  Cómo está el aviso, para el panel. Solo se captura con `Accepted`. */
+export type PrivacyState_Serialize = 
+/**  Todavía no se sabe: no hay sesión o no ha contestado el servidor. */
+{ state: "unknown" } | 
+/**  Administración no ha completado los datos del despacho en Ajustes. */
+{ state: "missing" } | 
+/**  Falta que el usuario lo lea y lo acepte. */
+{ state: "pending"; notice: Notice_Serialize } | { state: "accepted" };
 
 /**  Avisa a las ventanas que se inició o se cerró la sesión. */
 export type SessionChanged = SessionChanged_Serialize | SessionChanged_Deserialize;

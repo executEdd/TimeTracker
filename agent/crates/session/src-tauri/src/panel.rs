@@ -1,11 +1,13 @@
 //! Datos reales del panel (D2.8):
 //! - "Ahora": `POST /classification/preview` con la ventana activa → cliente y proceso detectados.
 //! - "Hoy": `GET /agent/summary` → total del día y bloques sin clasificar.
-//! - Carpetas de los clientes (`GET /catalog/clients`) para la captura de rutas, cada 10 min.
-//! - "Ver mi día": abre la revisión diaria de la web en el navegador.
+//! - Carpetas de los clientes (`GET /catalog/clients`) para la captura de rutas, cada 10 min. La
+//!   última lista queda cifrada en `folders.bin`: sin ella, al arrancar sin conexión los eventos se
+//!   guardarían sin ruta y ya no se podría saber de qué cliente eran.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+use std::{fs, io};
 
 use reqwest::StatusCode;
 use serde::de::DeserializeOwned;
@@ -13,9 +15,10 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
 use timetracker_session_core::capture;
+use timetracker_session_core::storage::{protect, unprotect};
 
 use crate::activity::CurrentActivity;
-use crate::auth::{self, Auth};
+use crate::auth::{self, Auth, FirmSettings};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 /// Cada cuánto se vuelven a leer las carpetas de los clientes.
@@ -146,24 +149,27 @@ struct ClientFolders {
     folder_paths: Vec<String>,
 }
 
-/// Lo que el agente usa de los Ajustes del despacho (`GET /settings`).
-#[derive(Deserialize)]
-struct FirmSettings {
-    idle_threshold_minutes: u64,
-}
-
 /// Sin sesión, cada cuánto se revisa si ya se inició (para leer los Ajustes justo después).
 const WAIT_FOR_LOGIN: Duration = Duration::from_secs(30);
 /// Si algo faltó (sin conexión con el backend, o `Z:` todavía sin conectar al iniciar sesión),
 /// cada cuánto se reintenta en lugar de esperar los 10 min.
 const RETRY_SOON: Duration = Duration::from_secs(30);
 
-/// Cada 10 min, con sesión: lee los Ajustes del despacho (umbral de inactividad, spec §5.1) y pasa
-/// las carpetas de todos los clientes a la captura de rutas. Sin las carpetas, `file_path` sale
+/// Cada 10 min, con sesión: lee los Ajustes del despacho (horario de captura y umbral de
+/// inactividad, spec §5.1) y pasa las carpetas de todos los clientes a la captura de rutas. Sin las carpetas, `file_path` sale
 /// vacío salvo en archivos abiertos en el navegador. Si algo faltó, reintenta a los 30 s.
 pub fn start_folder_refresh(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
+        let cache = app
+            .path()
+            .local_data_dir()
+            .map(|dir| dir.join("TimeTracker").join("folders.bin"))
+            .inspect_err(|e| tracing::error!("no se encontró la carpeta de datos: {e}"))
+            .ok();
+        if let Some(roots) = cache.as_deref().and_then(read_folders) {
+            index_folders(roots).await;
+        }
         loop {
             if app.state::<Auth>().token().is_none() {
                 tokio::time::sleep(WAIT_FOR_LOGIN).await;
@@ -174,12 +180,7 @@ pub fn start_folder_refresh(app: &AppHandle) {
                     .await
                 {
                     Ok(settings) => {
-                        app.state::<Auth>()
-                            .set_idle_minutes_from_settings(settings.idle_threshold_minutes);
-                        tracing::info!(
-                            "inactividad a los {} min (Ajustes del despacho)",
-                            settings.idle_threshold_minutes
-                        );
+                        app.state::<Auth>().set_settings(settings);
                         true
                     }
                     Err(e) => {
@@ -199,13 +200,10 @@ pub fn start_folder_refresh(app: &AppHandle) {
                         .map(PathBuf::from)
                         .collect();
                     let has_roots = !roots.is_empty();
-                    // En una unidad de red puede tardar: fuera del hilo de la app.
-                    let indexed = tauri::async_runtime::spawn_blocking(move || {
-                        capture::set_client_folders(&roots)
-                    })
-                    .await
-                    .unwrap_or(0);
-                    tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+                    if let Some(Err(e)) = cache.as_deref().map(|path| write_folders(path, &roots)) {
+                        tracing::error!("no se pudieron guardar las carpetas de clientes: {e}");
+                    }
+                    let indexed = index_folders(roots).await;
                     // Hay carpetas en el catálogo pero no se leyó ninguna: la unidad no está lista.
                     indexed > 0 || !has_roots
                 }
@@ -222,6 +220,27 @@ pub fn start_folder_refresh(app: &AppHandle) {
             tokio::time::sleep(wait).await;
         }
     });
+}
+
+/// Indexa las carpetas y devuelve cuántas entradas leyó. En una unidad de red puede tardar: va
+/// fuera del hilo de la app.
+async fn index_folders(roots: Vec<PathBuf>) -> usize {
+    let indexed = tauri::async_runtime::spawn_blocking(move || capture::set_client_folders(&roots))
+        .await
+        .unwrap_or(0);
+    tracing::info!("carpetas de clientes indexadas: {indexed} entradas");
+    indexed
+}
+
+/// Las carpetas de la última vez que hubo conexión, si se pueden leer.
+fn read_folders(path: &Path) -> Option<Vec<PathBuf>> {
+    let plain = unprotect(&fs::read(path).ok()?).ok()?;
+    serde_json::from_slice(&plain).ok()
+}
+
+fn write_folders(path: &Path, roots: &[PathBuf]) -> io::Result<()> {
+    let plain = serde_json::to_vec(roots).map_err(io::Error::other)?;
+    fs::write(path, protect(&plain).map_err(io::Error::other)?)
 }
 
 #[cfg(test)]
@@ -251,6 +270,20 @@ mod tests {
                 .unwrap()
                 .starts_with("POST /classification/preview")
         );
+    }
+
+    #[test]
+    fn las_carpetas_de_clientes_quedan_para_cuando_no_haya_conexion() {
+        let path = std::env::temp_dir().join(format!("folders-{}.bin", uuid::Uuid::new_v4()));
+        assert_eq!(read_folders(&path), None);
+
+        let roots = vec![PathBuf::from(r"Z:\Clientes\BS_ECOLOGICO")];
+        write_folders(&path, &roots).unwrap();
+        assert_eq!(read_folders(&path), Some(roots));
+
+        fs::write(&path, b"basura").unwrap();
+        assert_eq!(read_folders(&path), None);
+        fs::remove_file(&path).unwrap();
     }
 
     #[tokio::test]
@@ -289,101 +322,5 @@ mod tests {
             .unwrap_err();
         assert_eq!(error, ApiError::Unauthorized);
         server.join().unwrap();
-    }
-}
-
-#[derive(Deserialize)]
-struct WebCode {
-    code: String,
-}
-
-/// Abre la revisión diaria de la web en el navegador predeterminado, ya con la sesión del agente:
-/// `{web_base_url}/acceso#code=…`, con un código de un solo uso que vence en 60 s. Si no se
-/// consigue el código (sin conexión), abre `/revision` y la web pide la contraseña.
-pub async fn open_day(app: &AppHandle) -> Result<(), String> {
-    let base = web_base(app.state::<Auth>().web_base_url())?;
-    let code = call::<WebCode>(app, |http, api| {
-        http.post(format!("{api}/auth/agent/web-code"))
-    })
-    .await;
-    let url = match code {
-        Ok(WebCode { code }) => access_url(&base, &code),
-        Err(e) => {
-            tracing::warn!("\"Ver mi día\" se abre sin la sesión del agente: {e}");
-            day_url(&base)
-        }
-    };
-    // El código no va al registro: solo la dirección base.
-    open_in_browser(&url).map_err(|e| {
-        tracing::error!("no se pudo abrir {base}: {e}");
-        "No se pudo abrir el navegador".to_string()
-    })
-}
-
-/// Solo `http(s)://`: la dirección sale de `config.json` y no debe abrir un archivo o programa.
-fn web_base(web_base_url: &str) -> Result<String, String> {
-    let base = web_base_url.trim().trim_end_matches('/');
-    if !(base.starts_with("https://") || base.starts_with("http://")) {
-        tracing::error!("web_base_url no es una dirección web: {base}");
-        return Err("La dirección de la web en config.json no es válida".into());
-    }
-    Ok(base.to_owned())
-}
-
-fn day_url(base: &str) -> String {
-    format!("{base}/revision")
-}
-
-/// El código va en el fragmento (`#`), que el navegador no manda al servidor.
-fn access_url(base: &str, code: &str) -> String {
-    format!("{base}/acceso#code={code}")
-}
-
-#[cfg(windows)]
-fn open_in_browser(url: &str) -> std::io::Result<()> {
-    // El Explorador abre la dirección con el navegador predeterminado del usuario.
-    std::process::Command::new("explorer")
-        .arg(url)
-        .spawn()
-        .map(drop)
-}
-
-/// Solo para desarrollar en Linux; el agente se instala únicamente en Windows.
-#[cfg(not(windows))]
-fn open_in_browser(url: &str) -> std::io::Result<()> {
-    std::process::Command::new("xdg-open")
-        .arg(url)
-        .spawn()
-        .map(drop)
-}
-
-#[cfg(test)]
-mod open_day_tests {
-    use super::{access_url, day_url, web_base};
-
-    #[test]
-    fn ver_mi_dia_sin_sesion_abre_la_revision_diaria() {
-        assert_eq!(
-            day_url(&web_base("https://tt.despacho.mx/").unwrap()),
-            "https://tt.despacho.mx/revision"
-        );
-        assert_eq!(
-            day_url(&web_base("http://localhost:5173").unwrap()),
-            "http://localhost:5173/revision"
-        );
-    }
-
-    #[test]
-    fn ver_mi_dia_con_sesion_lleva_el_codigo_en_el_fragmento() {
-        assert_eq!(
-            access_url(&web_base("https://tt.despacho.mx/").unwrap(), "abc-_1"),
-            "https://tt.despacho.mx/acceso#code=abc-_1"
-        );
-    }
-
-    #[test]
-    fn una_direccion_que_no_es_web_no_se_abre() {
-        assert!(web_base(r"C:\Windows\System32\calc.exe").is_err());
-        assert!(web_base("file:///C:/").is_err());
     }
 }

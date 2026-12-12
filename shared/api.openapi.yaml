@@ -181,6 +181,8 @@ paths:
                     $ref: "#/components/schemas/SessionUser"
         "401":
           description: Correo o contraseña incorrectos
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/login:
     post:
@@ -199,7 +201,7 @@ paths:
               $ref: "#/components/schemas/AgentLoginInput"
       responses:
         "200":
-          description: Token JWT (12 h) del agente y el usuario
+          description: Token JWT (30 días) del agente y el usuario
           content:
             application/json:
               schema:
@@ -218,6 +220,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentSessionConflict"
+        "429":
+          description: Demasiados intentos; hay que esperar 15 minutos
 
   /auth/agent/logout:
     post:
@@ -295,6 +299,113 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SessionUser"
+
+  /me/privacy:
+    get:
+      summary: Aviso de privacidad vigente y si el usuario ya lo aceptó
+      description: >-
+        El agente no captura nada hasta que el usuario acepta la versión vigente, y la web se la
+        muestra al entrar. El texto se arma con los datos del despacho en los Ajustes; si cambian,
+        cambia la versión y hay que aceptarla otra vez.
+      operationId: getPrivacy
+      responses:
+        "200":
+          description: Aviso y aceptación
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyStatus"
+    post:
+      summary: Acepta el aviso de privacidad vigente
+      description: Guarda el usuario, la versión, el texto, la fecha y si fue en el agente o en la web.
+      operationId: acceptPrivacy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version:
+                  type: string
+                  description: La versión que leyó el usuario
+      responses:
+        "200":
+          description: Aceptado (si ya lo estaba, conserva la primera fecha)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrivacyStatus"
+        "409":
+          description: El aviso cambió mientras lo leía; hay que mostrar el nuevo
+
+  /avatars:
+    get:
+      summary: Fotos de los usuarios activos (cualquier usuario)
+      operationId: listAvatars
+      responses:
+        "200":
+          description: Solo quienes tienen foto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, image]
+                  properties:
+                    user_id:
+                      type: string
+                      format: uuid
+                    image:
+                      type: string
+
+  /me/avatar:
+    get:
+      summary: Foto de perfil del usuario
+      operationId: getAvatar
+      responses:
+        "200":
+          description: La foto, o null si no tiene
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+    put:
+      summary: Cambia la foto de perfil
+      operationId: saveAvatar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  maxLength: 100000
+                  description: Data URL en base64 de una imagen WebP, PNG o JPEG
+      responses:
+        "200":
+          description: Foto guardada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+        "400":
+          description: No es una imagen admitida o pesa demasiado
+    delete:
+      summary: Quita la foto de perfil
+      operationId: deleteAvatar
+      responses:
+        "200":
+          description: Sin foto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
 
   /me/telegram-link:
     post:
@@ -430,6 +541,7 @@ paths:
                   $ref: "#/components/schemas/ClientRate"
     post:
       summary: Alta de tarifa con vigencia
+      description: Si el cliente tiene una tarifa vigente sin fecha final que empezó antes, se cierra el día anterior a `valid_from`.
       operationId: createRate
       requestBody:
         required: true
@@ -459,7 +571,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ClientRate"
         "409":
-          description: Se traslapa con otra tarifa del cliente
+          description: Se traslapa con otra tarifa del cliente (que no sea la vigente sin fin que empezó antes)
 
   /rates/{id}:
     parameters:
@@ -502,6 +614,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Settings"
+        "400":
+          description: Un valor fuera de rango, o un horario que termina antes de empezar
 
   /classification/preview:
     post:
@@ -744,8 +858,9 @@ paths:
     patch:
       summary: Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
       description: >-
-        Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a
-        ADJUSTED, para que la consolidación ya no lo rehaga.
+        Cambiar el tiempo exige `adjust_reason`. Cambiar cliente, proceso o tiempo de un bloque
+        automático lo pasa a ADJUSTED; un reproceso o una nota no cambian el origen. Con cualquier
+        cambio, la consolidación ya no rehace el bloque.
       operationId: updateBlock
       requestBody:
         required: true
@@ -833,9 +948,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/Block"
 
+  /reports/summary:
+    get:
+      summary: Totales del periodo, los del periodo anterior y alertas
+      description: >-
+        Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara
+        con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las
+        alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos. El dinero solo lo ven
+        ADMIN y SUPERUSER: para OPERATOR y SUPERVISOR esos campos van en null y no hay alertas de
+        pérdida.
+      operationId: reportSummary
+      parameters:
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+      responses:
+        "200":
+          description: El resumen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSummary"
+
   /reports/profitability:
     get:
-      summary: Rentabilidad por cliente (SUPERVISOR o superior)
+      summary: Rentabilidad por cliente (ADMIN y SUPERUSER)
       description: >-
         Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del
         cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
@@ -853,7 +989,7 @@ paths:
                 items:
                   $ref: "#/components/schemas/ProfitabilityRow"
         "403":
-          description: OPERATOR no ve la rentabilidad
+          description: Solo administración (OPERATOR y SUPERVISOR no ven la rentabilidad)
 
   /reports/hours:
     get:
@@ -931,10 +1067,106 @@ paths:
                 items:
                   $ref: "#/components/schemas/ReworkRow"
 
+  /ai/config:
+    get:
+      summary: La IA del despacho (ADMIN o SUPERUSER)
+      operationId: getAiConfig
+      responses:
+        "200":
+          description: Proveedor, modelo y final de la llave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "403":
+          description: Sin permiso
+    put:
+      summary: Cambia la IA del despacho, después de probarla (ADMIN o SUPERUSER)
+      operationId: saveAiConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, model]
+              properties:
+                provider:
+                  $ref: "#/components/schemas/AiProvider"
+                model:
+                  type: string
+                key:
+                  type: string
+                  description: Sin ella se conserva la guardada, si es del mismo proveedor
+      responses:
+        "200":
+          description: Guardada, cifrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "400":
+          description: Falta la llave o un dato está mal escrito
+        "403":
+          description: Sin permiso
+        "502":
+          description: Ese modelo no sirve para Conti
+        "503":
+          description: La llave no es válida, no tiene crédito o no hay conexión
+    delete:
+      summary: Quita la IA del despacho (ADMIN o SUPERUSER)
+      operationId: deleteAiConfig
+      responses:
+        "200":
+          description: Lo que queda (nada, o la llave del servidor)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "403":
+          description: Sin permiso
+
+  /ai/config/models:
+    post:
+      summary: Modelos que se pueden usar con una llave (ADMIN o SUPERUSER)
+      operationId: listAiModels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  $ref: "#/components/schemas/AiProvider"
+                key:
+                  type: string
+                  description: Sin ella se usa la guardada, si es del mismo proveedor
+      responses:
+        "200":
+          description: Del más nuevo al más viejo, y uno económico sugerido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models, suggested]
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: string
+                  suggested:
+                    type: [string, "null"]
+        "403":
+          description: Sin permiso
+        "503":
+          description: La llave no es válida o no hay conexión
+
   /ai/status:
     get:
-      summary: Si la IA está configurada en este servidor (decisión 010)
-      description: Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+      summary: Si el usuario puede usar la IA del despacho (decisiones 010 y 016)
+      description: La IA está apagada (`enabled` en false) si no hay llave o si administración no la activó para el equipo.
       operationId: aiStatus
       responses:
         "200":
@@ -1032,7 +1264,7 @@ paths:
       summary: Respuesta de la IA a una pregunta sobre los reportes
       description: >-
         La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo
-        ve sus datos y no tiene rentabilidad.
+        ve sus datos y la rentabilidad solo la tienen ADMIN y SUPERUSER.
       operationId: aiAsk
       requestBody:
         required: true
@@ -1254,6 +1486,32 @@ components:
         role:
           $ref: "#/components/schemas/Role"
 
+    AiProvider:
+      type: string
+      enum: [anthropic, openai, gemini, openrouter]
+
+    AiConfig:
+      type: object
+      description: La IA del despacho; todo en null si no hay. La llave nunca se devuelve.
+      required: [provider, model, last4]
+      properties:
+        provider:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AiProvider"
+        model:
+          type: [string, "null"]
+        last4:
+          type: [string, "null"]
+          description: Final de la llave; null si es la del servidor (ANTHROPIC_API_KEY)
+
+    Avatar:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: [string, "null"]
+
     UserRef:
       type: object
       required: [id, name]
@@ -1338,16 +1596,109 @@ components:
 
     Settings:
       type: object
-      required: [idle_threshold_minutes, workday_hours]
+      required:
+        - idle_threshold_minutes
+        - workday_hours
+        - capture_schedule
+        - retention_days
+        - privacy_notice
+        - ai_shared
+        - ai_daily_limit
       properties:
         idle_threshold_minutes:
-          type: number
-          minimum: 3
+          type: integer
+          minimum: 1
           maximum: 10
         workday_hours:
           type: number
           minimum: 1
           maximum: 12
+        capture_schedule:
+          $ref: "#/components/schemas/CaptureSchedule"
+        retention_days:
+          type: integer
+          minimum: 30
+          maximum: 1825
+          description: >-
+            Días que se conserva el detalle de la actividad (títulos, rutas, URL y notas de los
+            eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran.
+        privacy_notice:
+          $ref: "#/components/schemas/PrivacyNoticeSettings"
+        ai_shared:
+          type: boolean
+          description: Si todo el equipo usa la IA del despacho o solo administración
+        ai_daily_limit:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Consultas a la IA por persona y día
+
+    PrivacyNoticeSettings:
+      type: object
+      description: >-
+        Datos del despacho para el aviso de privacidad simplificado. Mientras falten el nombre, el
+        domicilio o el correo no hay aviso, y los agentes no capturan.
+      required: [firm_name, address, contact_email, full_notice_url]
+      properties:
+        firm_name:
+          type: string
+          maxLength: 200
+        address:
+          type: string
+          maxLength: 300
+        contact_email:
+          type: string
+          description: Correo para limitar el uso de los datos, o vacío
+        full_notice_url:
+          type: string
+          description: Dirección http(s) del aviso integral, o vacío si se pide por correo
+
+    PrivacyStatus:
+      type: object
+      required: [notice, accepted_at]
+      properties:
+        notice:
+          description: null = al despacho le falta completar sus datos en los Ajustes
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [version, text, full_notice_url]
+              properties:
+                version:
+                  type: string
+                text:
+                  type: string
+                full_notice_url:
+                  type: [string, "null"]
+        accepted_at:
+          type: [string, "null"]
+          format: date-time
+          description: Cuándo aceptó el usuario esta versión; null si falta
+
+    CaptureSchedule:
+      type: object
+      description: >-
+        Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna
+        ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora.
+      required: [days, start, end]
+      properties:
+        days:
+          type: array
+          description: Días de la semana, de 1 (lunes) a 7 (domingo)
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        start:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de inicio, HH:MM
+        end:
+          type: string
+          pattern: "^([01]\\d|2[0-3]):[0-5]\\d$"
+          description: Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día
 
     ClassificationPreview:
       type: object
@@ -1544,6 +1895,78 @@ components:
         duplicates:
           type: integer
 
+    ReportSummary:
+      type: object
+      required: [from, to, previous_from, previous_to, current, previous, alerts]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        previous_from:
+          type: string
+          format: date
+        previous_to:
+          type: string
+          format: date
+        current:
+          $ref: "#/components/schemas/PeriodTotals"
+        previous:
+          $ref: "#/components/schemas/PeriodTotals"
+        alerts:
+          type: array
+          description: De lo más grave a lo menos, máximo 8
+          items:
+            $ref: "#/components/schemas/ReportAlert"
+
+    PeriodTotals:
+      type: object
+      required:
+        [seconds, rework_count, registered_seconds, workday_seconds, revenue, cost, margin]
+      properties:
+        seconds:
+          type: integer
+          description: Horas confirmadas, en segundos
+        rework_count:
+          type: integer
+        registered_seconds:
+          type: [integer, "null"]
+          description: >-
+            Lo registrado en días hábiles ya terminados, sin pasar de la jornada de cada día. null
+            si no hay días terminados o el rango pasa de tres meses.
+        workday_seconds:
+          type: [integer, "null"]
+          description: La jornada de esos mismos días
+        revenue:
+          type: [number, "null"]
+          description: null para OPERATOR y SUPERVISOR (el dinero solo lo ven ADMIN y SUPERUSER)
+        cost:
+          type: [number, "null"]
+        margin:
+          type: [number, "null"]
+
+    ReportAlert:
+      type: object
+      required: [kind, severity, message, client_id, user_id]
+      properties:
+        kind:
+          type: string
+          enum: [turned_loss, loss, unregistered, rework_up, hours_up]
+        severity:
+          type: string
+          enum: [high, medium]
+        message:
+          type: string
+          description: El aviso, ya redactado en español
+        client_id:
+          type: [string, "null"]
+          format: uuid
+        user_id:
+          type: [string, "null"]
+          format: uuid
+
     ProfitabilityRow:
       type: object
       required: [client_id, client_name, seconds, cost, revenue, margin, margin_pct]
@@ -1639,8 +2062,7 @@ components:
         enabled:
           type: boolean
         model:
-          type: string
-          example: claude-haiku-5-5
+          type: [string, "null"]
 
     AiSuggestion:
       type: object

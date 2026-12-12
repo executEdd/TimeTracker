@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockLogin } from './api/mock';
 import { type Session, setSession } from './auth/session';
+import { markWelcomeSeen } from './lib/welcome';
 import { pages } from './pages';
 import { routes } from './routes';
 import { useMemoryStorage } from './test/memory-storage';
@@ -42,6 +43,13 @@ describe('rutas', () => {
     expect(active[0]).toContain(`href="${path}"`);
   });
 
+  it('/perfil no está en el menú, pero cualquiera llega desde su nombre', async () => {
+    loginAs('contador1');
+    const html = await render('/perfil');
+    expect(html).toContain('Mi perfil</h1>');
+    expect(html).toContain('href="/perfil"');
+  });
+
   it('ya no existe la sección de reglas aprendidas', () => {
     expect(pages.map(({ path }) => path)).not.toContain('/reglas');
   });
@@ -67,8 +75,49 @@ describe('menú según el rol', () => {
   });
 });
 
+// Las etiquetas de las pestañas, en orden.
+const tabsOf = (html: string) => [...html.matchAll(/role="tab"[^>]*>([^<]+)/g)].map((m) => m[1]);
+
+describe('reportes según el rol', () => {
+  it('el administrador ve la pestaña Rentabilidad', async () => {
+    loginAs('admin');
+    expect(tabsOf(await render('/reportes'))).toContain('Rentabilidad');
+  });
+
+  it('supervisión no ve la pestaña Rentabilidad, pero sí las demás', async () => {
+    // La simulación no tiene supervisor (el seed tampoco): la sesión se arma aquí.
+    setSession({
+      token: 'mock-u-supervisora',
+      user: {
+        id: 'u-supervisora',
+        name: 'Supervisora',
+        email: 'supervisora@despacho.test',
+        role: 'SUPERVISOR',
+      },
+    });
+    expect(tabsOf(await render('/reportes'))).toEqual([
+      'Actividad top',
+      'Horas',
+      'Tiempo no registrado',
+      'Reprocesos',
+    ]);
+  });
+
+  it('un contador tampoco la ve', async () => {
+    loginAs('contador1');
+    expect(tabsOf(await render('/reportes'))).not.toContain('Rentabilidad');
+  });
+});
+
 describe('login', () => {
-  it('sin sesión, cualquier sección redirige a /login', async () => {
+  it('la primera vez, sin sesión, se muestran los primeros pasos', async () => {
+    const router = await load('/reportes');
+    expect(router.state.location.pathname).toBe('/bienvenida');
+    expect(await render('/bienvenida')).toContain('Tu tiempo se registra solo');
+  });
+
+  it('después, sin sesión, cualquier sección redirige a /login', async () => {
+    markWelcomeSeen();
     const router = await load('/reportes');
     expect(router.state.location.pathname).toBe('/login');
   });

@@ -78,6 +78,31 @@ describe('consolidación en bloques', () => {
     ]);
   });
 
+  it('mantener suma al cliente anterior aunque su bloque ya no se rehaga', () => {
+    // 15:00–15:30 de A quedó en un bloque confirmado; antes hubo 20 min de B sin tocar.
+    const confirmed = event('15:00', '15:30', 'A', 'nomina');
+    const groups = groupEvents(
+      [
+        event('14:40', '15:00', 'B', 'facturacion'),
+        event('15:30', '15:40', null, null, { kind: 'idle', idleResolution: 'keep' }),
+      ],
+      [confirmed],
+    );
+    expect(groups.map((g) => [g.clientId, g.processId, minutes(g.seconds)])).toEqual([
+      ['B', 'facturacion', 20],
+      ['A', 'nomina', 10],
+    ]);
+    expect(groups.flatMap((g) => g.eventIds)).not.toContain(confirmed.id);
+  });
+
+  it('los eventos de bloques conservados no se vuelven a sumar', () => {
+    const groups = groupEvents(
+      [event('16:00', '16:10', 'A', 'nomina')],
+      [event('15:00', '15:30', 'A', 'nomina')],
+    );
+    expect(groups.map((g) => minutes(g.seconds))).toEqual([10]);
+  });
+
   it('una reunión (externa) lleva su tipo en las herramientas', () => {
     const [group] = groupEvents([
       event('16:00', '16:02', 'A', 'reunion', { kind: 'external', externalType: 'meeting' }),

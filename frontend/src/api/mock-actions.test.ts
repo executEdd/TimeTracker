@@ -57,12 +57,10 @@ describe('acciones de la bandeja (simulación)', () => {
     expect(splitMockBlock(id(d, 1), input)).toMatchObject({ status: 400 });
   });
 
-  it('no se confirma un "Sin clasificar"; ya asignado, sí', () => {
+  it('un "Sin clasificar" también se confirma, como en el backend', () => {
     const d = '2026-11-06';
-    expect(confirmMockBlocks({ ids: [id(d, 4)] })).toMatchObject({ status: 400 });
-
-    patchMockBlock(id(d, 4), { client_id: 'c-bs' });
-    expect(dataOf(confirmMockBlocks({ ids: [id(d, 4)] }))[0].status).toBe('CONFIRMED');
+    const [block] = dataOf(confirmMockBlocks({ ids: [id(d, 4)] }));
+    expect(block).toMatchObject({ client_id: null, status: 'CONFIRMED' });
   });
 
   it('confirmar todo el día confirma todos los pendientes', () => {

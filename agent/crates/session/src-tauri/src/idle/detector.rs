@@ -1,4 +1,4 @@
-//! Detecta inactividad: 5 min sin mouse ni teclado (configurable de 3 a 10), o la sesión
+//! Detecta inactividad: 5 min sin mouse ni teclado (configurable de 1 a 10), o la sesión
 //! bloqueada o desconectada. En Escritorio Remoto, todo esto ya es por sesión.
 
 use std::time::Duration;

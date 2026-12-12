@@ -235,7 +235,9 @@ export function askContext(today: string, role: string, name: string) {
   const scope =
     role === 'OPERATOR'
       ? `Quien pregunta es ${name}, contador: las herramientas solo le dan sus propios datos y no tiene rentabilidad. Si pregunta por otra persona, por todo el despacho o por costos, márgenes o tarifas, dile que con su cuenta solo puede ver su propio trabajo. Puedes ofrecerle sus propias cifras, diciendo claramente que son de ${name}; nunca las presentes como si fueran de otra persona.`
-      : `Quien pregunta es ${name}, de supervisión o administración: las herramientas le dan los datos de todo el despacho.`;
+      : role === 'SUPERVISOR'
+        ? `Quien pregunta es ${name}, de supervisión: las herramientas le dan las horas, actividades, reprocesos y tiempo no registrado de todo el despacho, pero no tiene rentabilidad. Si pregunta por costos, ingresos, márgenes o tarifas, dile que eso solo lo ve la administración.`
+        : `Quien pregunta es ${name}, de administración: las herramientas le dan los datos de todo el despacho.`;
   return `Hoy es ${today} (hora de la Ciudad de México). ${scope}`;
 }
 

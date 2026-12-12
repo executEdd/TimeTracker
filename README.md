@@ -1,13 +1,17 @@
 # TimeTracker
 
-Registro automático del tiempo de trabajo en servidores Windows con Escritorio Remoto (RDS). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
+Registro automático del tiempo de trabajo en Windows, en la laptop de cada contador o en un servidor multisesión (Escritorio Remoto). Un agente en cada sesión de usuario captura en qué se trabaja; el backend lo clasifica por cliente y actividad, y cada usuario revisa y confirma su día.
 
-Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md).
+Arquitectura y flujo de datos: [docs/arquitectura.md](docs/arquitectura.md). Puesta en producción: [docs/produccion.md](docs/produccion.md).
+
+## Usarlo con clientes
+
+Hoy se prueba con el backend y la base en la propia computadora, sin costo. Para un cliente hay que hospedarlos: unos **32 dólares al mes** (backend 7 y base de datos 25, aproximados), más la firma del instalador y la revisión legal. Detalle, opciones y orden de los pasos en [docs/costos.md](docs/costos.md).
 
 ## Estructura
 
 ```
-agent/      Rust · servicio de Windows + app Tauri por sesión
+agent/      Rust · app Tauri, una por sesión de Windows
 backend/    NestJS + Prisma (PostgreSQL en Supabase)
 frontend/   React + Vite: revisión diaria, catálogo, reportes
 shared/     Contratos: evento (JSON Schema) y API (OpenAPI)
@@ -21,14 +25,13 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Pieza | Tecnología | Versión |
 |---|---|---|
 | Lenguaje | Rust (fijado en `agent/rust-toolchain.toml`) | 1.100.1 |
-| Servicio SYSTEM (pospuesto, fuera del workspace) | windows-service | 0.8.1 |
 | APIs de Windows (WTS, ventana, UI Automation, inactividad, DPAPI) | windows | 0.101.0 |
 | App por sesión | Tauri + tauri-specta | 2.13.0 · 2.0.0-rc.29 |
 | UI del agente | React + TypeScript + Tailwind | 19.3.1 · 7.0.2 · 4.3.5 |
 | Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
-| Instalador | MSI per-machine (WiX, `ALLUSERS=1`) | — |
+| Instalador y actualizaciones | NSIS por usuario (Tauri) + tauri-plugin-updater ([docs/actualizaciones.md](docs/actualizaciones.md)) | 2.14.1 |
 
 **Backend**
 
@@ -37,6 +40,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Framework | NestJS (+ config, jwt, passport, swagger) | 12.6.3 |
 | Auth | passport-jwt | 4.0.1 |
 | Validación | class-validator | 0.15.1 |
+| Seguridad (encabezados y límite de intentos de login) | helmet · @nestjs/throttler | 9.0.0 · 6.8.0 |
 | ORM | Prisma + @prisma/adapter-pg + pg | 7.10.1 · 7.10.1 · 8.23.1 |
 | Base de datos | PostgreSQL en Supabase (pooler 6543 + SSL) | — |
 | Pruebas | Jest + @nestjs/testing | 30.5.2 · 12.6.3 |
@@ -65,7 +69,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 - Node 26 y pnpm 12
 - [rustup](https://rustup.rs): instala solo la versión de `agent/rust-toolchain.toml` la primera vez que corres `cargo`
 - Docker (Postgres y Mailpit para desarrollo), usable sin `sudo`
-- Para compilar el agente: Windows con WebView2 y WiX (para el MSI)
+- Para compilar el agente: Windows con WebView2
 
 ## Primeros pasos
 
@@ -74,7 +78,8 @@ pnpm install
 docker compose up -d
 cp backend/.env.example backend/.env
 
-pnpm --filter backend prisma migrate dev
+pnpm --filter backend prisma migrate deploy
+pnpm --filter backend prisma db seed   # usuarios, catálogo y datos del despacho de ejemplo
 pnpm dev:backend      # http://localhost:3000, documentación en /docs
 pnpm dev:frontend     # http://localhost:5173
 
@@ -82,28 +87,30 @@ pnpm test             # pruebas de backend y frontend
 pnpm lint             # Biome; `pnpm lint:fix` aplica los arreglos
 ```
 
-El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`).
+El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`) y, si la web queda en otro dominio que la API, agrégalo a `CORS_ORIGINS` del backend. Para compilarla hace falta el `pnpm install` de la raíz: usa archivos de la UI del agente (`@aura`, `@agent`).
+
+El mismo frontend va dentro del agente, en la ventana **Dashboard** (`frontend/src/desktop/`): `pnpm build:agent` lo compila con `build:desktop` y `pnpm dev:agent` lo sirve con recarga.
 
 Agente (en Windows):
 
 ```bash
-pnpm dev:agent                       # app de sesión con recarga
-cd agent && cargo test --workspace   # también corre en Linux (el servicio solo es funcional en Windows)
+pnpm dev:agent                       # app de sesión y dashboard con recarga
+cd agent && cargo test --workspace   # también corre en Linux
 pnpm build:agent                     # binarios de producción en agent/target/release
 ```
 
-Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El MSI se arma después con WiX (ver `agent/packaging/windows/installer.wxs`).
+Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El instalador lo arma `agent/packaging/windows/publicar-release.ps1`.
 
 ## Contratos
 
 - `shared/events.schema.json`: evento que envía el agente. Los ejemplos de `shared/fixtures/events/` lo amarran de los dos lados: el backend prueba que cumplen el esquema y el agente prueba que serializa exactamente esos archivos. Si cambias el evento, actualiza el esquema, los ejemplos y `agent/crates/common/src/event.rs`.
-- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts`; la CI falla si quedó desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato: cuando exista el primer endpoint, agrega una prueba e2e que valide sus peticiones y respuestas contra este archivo.
-- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test`, van en el repo y la CI falla si quedaron desactualizados.
+- `shared/api.openapi.yaml`: API del backend y fuente de verdad del contrato. Después de cambiarla, corre `pnpm gen:api` para regenerar `frontend/src/api/schema.d.ts` y súbelo; si después de correrlo `git status` muestra cambios, estaba desactualizado. El Swagger de `/docs` lo genera Nest desde el código y sirve para explorar, no es el contrato. `backend/test/api-contract.e2e-spec.ts` comprueba que las rutas de Nest y las del contrato sean las mismas (no necesita base de datos: `pnpm --filter backend test:e2e test/api-contract`); los cuerpos de las peticiones y respuestas todavía no se validan contra el contrato.
+- `agent/crates/session/ui/src/bindings.ts`: tipos de los comandos de Tauri, generados por tauri-specta. Se regeneran con `pnpm dev:agent` o `cargo test` y van en el repo: si después de `cargo test` hay cambios, súbelos.
 
 ## Actualizar versiones
 
 - **Prisma:** `prisma`, `@prisma/client` y `@prisma/adapter-pg` van siempre en la misma versión. En npm, la etiqueta `latest` de `prisma` apunta a una RC de la 8: instala con versión explícita (`pnpm add -E prisma@7.x.y`), nunca con `--latest`.
 - **Tauri:** el crate `tauri` y los paquetes `@tauri-apps/api` y `@tauri-apps/cli` deben compartir versión mayor.menor; se actualizan juntos. `tauri-specta` está fijado en una RC que exige una `specta` exacta (ver `agent/Cargo.toml`).
 - **TypeScript:** backend y raíz siguen en 6.x hasta que sus herramientas soporten la 7 ([decisión 002](docs/decision-registro.md)).
-- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos; la CI usa esa misma versión.
+- **Rust:** cambia `agent/rust-toolchain.toml`, corre `cargo clippy --workspace --all-targets` y corrige los avisos nuevos.
 - **Paquetes recién publicados:** pnpm rechaza versiones con menos de un día en npm. Espera a que cumplan ese plazo en vez de agregar excepciones en `pnpm-workspace.yaml`.

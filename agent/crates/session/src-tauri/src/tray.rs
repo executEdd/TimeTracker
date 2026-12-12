@@ -18,6 +18,8 @@ use tauri::{
 };
 use tauri_specta::Event;
 
+use crate::updater;
+
 const PANEL_LABEL: &str = "tray";
 const PANEL_WIDTH: f64 = 320.0;
 const PANEL_HEIGHT: f64 = 440.0;
@@ -32,7 +34,7 @@ const FOCUS_GRACE: Duration = Duration::from_millis(500);
 static SHOWN_AT: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// Si la captura está en pausa. La respetan el ciclo principal (D2.3) y la UI.
-#[derive(Default)]
+/// Al abrir el agente empieza en pausa: el usuario enciende el registro.
 pub struct PauseState {
     paused: AtomicBool,
     /// "Pausar"/"Reanudar" del menú del ícono, para que siga al estado aunque se pause desde el
@@ -73,14 +75,20 @@ pub fn set_paused(app: &AppHandle, paused: bool) {
 
 /// Crea el ícono de la bandeja con su menú.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    app.manage(PauseState::default());
+    // Salvo si se reinició para actualizarse mientras registraba: sigue como estaba.
+    let paused = !updater::take_resume(app);
+    app.manage(PauseState {
+        paused: AtomicBool::new(paused),
+        menu_item: OnceLock::new(),
+    });
 
     let open = MenuItem::with_id(app, "open", "Abrir", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", pause_label(false), true, None::<&str>)?;
+    let dashboard = MenuItem::with_id(app, "dashboard", "Dashboard", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", pause_label(paused), true, None::<&str>)?;
     let _ = app.state::<PauseState>().menu_item.set(pause.clone());
     let logout = MenuItem::with_id(app, "logout", "Cerrar sesión", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Salir", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &logout, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &dashboard, &pause, &logout, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("TimeTracker")
@@ -88,6 +96,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_panel(app, None),
+            "dashboard" => crate::dashboard::open(app),
             "pause" => {
                 let paused = !app.state::<PauseState>().get();
                 set_paused(app, paused);

@@ -76,10 +76,10 @@ const uuid = new ParseUUIDPipe();
 export class AiController {
   constructor(private readonly ai: AiService) {}
 
-  /** Si la IA está configurada en este servidor; sin ella, la web oculta sus botones. */
+  /** Si este usuario tiene IA (la del despacho, si administración se la dio); sin ella, la web oculta sus botones. */
   @Get('status')
-  status() {
-    return this.ai.status();
+  status(@Req() req: AuthReq) {
+    return this.ai.status(req.user);
   }
 
   @Post('blocks/:id/suggestion')

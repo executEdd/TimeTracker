@@ -1,8 +1,9 @@
 // Login (fuera del menú): correo y contraseña → POST /auth/login; el token queda en localStorage.
+// Dentro del agente inicia la sesión del agente, que es la misma de la bandeja.
 // Aura saluda al entrar, escucha mientras se escribe y se alarma si los datos no son correctos.
 import { m } from 'motion/react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { setSession } from '../auth/session';
 import Aura, { type AuraCristalElement } from '../components/aura/Aura';
@@ -10,6 +11,8 @@ import Alert from '../components/ui/Alert';
 import Button from '../components/ui/Button';
 import { Field, Input } from '../components/ui/controls';
 import { rise } from '../components/ui/motion';
+import { desktopLogin, isDesktop } from '../desktop/bridge';
+import { messageOf } from '../lib/errors';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -28,10 +31,21 @@ export default function Login() {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const { data } = await api.POST('/auth/login', { body: { email, password } });
+    if (isDesktop()) {
+      const failure = await desktopLogin(email, password);
+      // Si entró, la página se vuelve a cargar: se queda en "Entrando…" hasta entonces.
+      if (!failure) return;
+      setPending(false);
+      setError(failure);
+      aura.current?.play('alert', 1800);
+      return;
+    }
+    const { data, error, response } = await api.POST('/auth/login', { body: { email, password } });
     setPending(false);
     if (!data) {
-      setError('Correo o contraseña incorrectos');
+      const wrong = 'Correo o contraseña incorrectos';
+      // 429: demasiados intentos; el backend dice cuánto esperar.
+      setError(response.status === 429 ? messageOf(error, wrong) : wrong);
       aura.current?.play('alert', 1800);
       return;
     }
@@ -85,6 +99,13 @@ export default function Login() {
             {pending ? 'Entrando…' : 'Entrar'}
           </Button>
         </div>
+
+        <Link
+          to="/bienvenida"
+          className="mt-6 block text-center text-ink-3 text-xs transition-colors hover:text-ink"
+        >
+          Ver cómo funciona
+        </Link>
 
         {import.meta.env.VITE_MOCK === '1' && (
           <p className="mt-6 text-center text-ink-3 text-xs">

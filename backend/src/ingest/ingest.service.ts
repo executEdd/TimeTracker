@@ -77,12 +77,12 @@ export class IngestService {
       userId,
       events.map((e) => e.event_id),
     );
-    if (count > 0) {
-      await this.consolidation.consolidate(
-        userId,
-        this.consolidation.daysOf(events.map((e) => new Date(e.started_at))),
-      );
-    }
+    // También si todos eran repetidos: el envío anterior pudo fallar después de guardarlos y antes
+    // de armar sus bloques. Rehacer un día completo da el mismo resultado.
+    await this.consolidation.consolidate(
+      userId,
+      this.consolidation.daysOf(events.map((e) => new Date(e.started_at))),
+    );
     return { accepted: count, duplicates: events.length - count };
   }
 }

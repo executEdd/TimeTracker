@@ -9,6 +9,9 @@ import { groupEvents } from './group';
 import { matchBlocks } from './reuse';
 import { untouchedAutoBlocks } from './untouched';
 
+/** Con la base remota, una transacción puede esperar a otra del mismo día antes de empezar. */
+const TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
+
 @Injectable()
 export class ConsolidationService {
   constructor(private readonly prisma: PrismaService) {}
@@ -27,6 +30,10 @@ export class ConsolidationService {
     const date = new Date(`${day}T00:00:00Z`);
 
     await this.prisma.$transaction(async (tx) => {
+      // Un día a la vez por usuario: si el agente reenvía un lote mientras el anterior sigue en
+      // proceso, las dos transacciones agruparían los mismos eventos y el tiempo contaría doble.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${userId}|${day}`}, 0))`;
+
       // Los automáticos pendientes que nadie tocó se rehacen. Un reproceso o una nota no cambian
       // el origen (no son tiempo ajustado), pero se perderían al rehacer el bloque.
       const existing = await tx.block.findMany({
@@ -46,9 +53,15 @@ export class ConsolidationService {
         where: { userId, blockId: null, startedAt: { gte: start, lt: end } },
       });
 
+      // Los que siguen en un bloque conservado no se reagrupan, pero son la actividad anterior de
+      // un tiempo inactivo que se mantiene.
+      const kept = await tx.event.findMany({
+        where: { userId, blockId: { not: null }, startedAt: { gte: start, lt: end } },
+      });
+
       // Cada grupo se queda con el bloque de su mismo cliente y proceso (el id no cambia); los
       // bloques que se quedan sin grupo se borran.
-      const groups = groupEvents(events).filter((g) => g.seconds > 0);
+      const groups = groupEvents(events, kept).filter((g) => g.seconds > 0);
       const { matched, stale } = matchBlocks(existing, groups);
       if (stale.length > 0) await tx.block.deleteMany({ where: { id: { in: stale } } });
 
@@ -65,6 +78,6 @@ export class ConsolidationService {
           data: { blockId: block.id },
         });
       }
-    });
+    }, TRANSACTION);
   }
 }

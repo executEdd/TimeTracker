@@ -12,7 +12,6 @@ import Button from '../ui/Button';
 import { cx } from '../ui/cx';
 import DataTable from '../ui/DataTable';
 import IconButton from '../ui/IconButton';
-import Stat from '../ui/Stat';
 import { Empty, formatMoney } from './charts';
 
 export default function ProfitabilityTab({
@@ -30,30 +29,11 @@ export default function ProfitabilityTab({
 
   if (rows.length === 0) return <Empty />;
   const sorted = [...rows].sort((a, b) => a.margin - b.margin);
-  const totals = rows.reduce(
-    (t, r) => ({
-      seconds: t.seconds + r.seconds,
-      cost: t.cost + r.cost,
-      revenue: t.revenue + r.revenue,
-    }),
-    { seconds: 0, cost: 0, revenue: 0 },
-  );
-  const margin = totals.revenue - totals.cost;
   const maxAbs = Math.max(...rows.map((r) => Math.abs(r.margin)), 1);
 
+  // Los totales del periodo (horas, ingreso, costo, margen) están en el resumen de arriba.
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label="Horas" value={formatHM(totals.seconds)} />
-        <Stat label="Ingreso" value={formatMoney(totals.revenue)} />
-        <Stat label="Costo" value={formatMoney(totals.cost)} />
-        <Stat
-          label="Margen"
-          value={formatMoney(margin)}
-          tone={margin < 0 ? 'negative' : 'positive'}
-        />
-      </div>
-
       {canExplain && (
         <div className="flex justify-end">
           <Button

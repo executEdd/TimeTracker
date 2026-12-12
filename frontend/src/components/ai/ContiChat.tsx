@@ -1,6 +1,6 @@
 // Conti, el asistente de la web (decisión 010): un botón flotante con la cara del personaje abajo a
 // la derecha, en todas las secciones, que abre un chat para preguntar sobre los reportes (horas,
-// clientes, actividades, reprocesos y, para supervisión y administración, rentabilidad). La IA
+// clientes, actividades, reprocesos y, solo para administración, rentabilidad). La IA
 // consulta los mismos reportes con el rol de quien pregunta.
 //
 // La cara acompaña la conversación: escucha mientras escribes, piensa mientras busca, habla al
@@ -18,7 +18,12 @@ import {
 } from 'react';
 import { api } from '../../api/client';
 import type { AiChatTurn } from '../../api/types';
-import { CONTI_CHAT_PREFIX, getSession } from '../../auth/session';
+import {
+  CONTI_CHAT_PREFIX,
+  canSeeProfitability,
+  getSession,
+  type SessionUser,
+} from '../../auth/session';
 import { messageOf } from '../../lib/errors';
 import Aura, { type AuraState } from '../aura/Aura';
 import { cx } from '../ui/cx';
@@ -28,9 +33,14 @@ import AiText from './AiText';
 
 const TEASER_KEY = 'conti.teaser';
 
-const EXAMPLES: Record<'team' | 'own', string[]> = {
-  team: [
+const EXAMPLES: Record<'admin' | 'team' | 'own', string[]> = {
+  admin: [
     '¿Qué cliente nos deja menos margen este mes?',
+    '¿Quién trabajó más horas esta semana?',
+    '¿Cuántos reprocesos causó cada cliente este mes?',
+  ],
+  team: [
+    '¿Qué cliente se llevó más horas este mes?',
     '¿Quién trabajó más horas esta semana?',
     '¿Cuántos reprocesos causó cada cliente este mes?',
   ],
@@ -40,6 +50,12 @@ const EXAMPLES: Record<'team' | 'own', string[]> = {
     '¿Cuánto tiempo me faltó registrar la semana pasada?',
   ],
 };
+
+/** Las preguntas de ejemplo según lo que ve cada rol: la del margen, solo administración. */
+export function examplesFor(user: SessionUser | undefined): string[] {
+  if (canSeeProfitability(user)) return EXAMPLES.admin;
+  return EXAMPLES[user?.role === 'OPERATOR' ? 'own' : 'team'];
+}
 
 type Turn = AiChatTurn & { failed?: boolean };
 
@@ -55,7 +71,7 @@ const firstName = (name?: string) => name?.split(' ')[0] ?? '';
 
 export default function ContiChat() {
   const session = getSession();
-  const examples = EXAMPLES[session?.user.role === 'OPERATOR' ? 'own' : 'team'];
+  const examples = examplesFor(session?.user);
   const storageKey = `${CONTI_CHAT_PREFIX}${session?.user.id ?? 'anonimo'}`;
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>(() => readTurns(storageKey));

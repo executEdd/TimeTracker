@@ -47,6 +47,10 @@ export type UserRef = Schemas['UserRef'];
 export type NewRateInput = Body<operations['createRate']>;
 export type Settings = Schemas['Settings'];
 
+// Aviso de privacidad.
+export type PrivacyStatus = Schemas['PrivacyStatus'];
+export type PrivacyNotice = NonNullable<PrivacyStatus['notice']>;
+
 // Sesión.
 export type LoginInput = Body<operations['login']>;
 export type LoginResult = Ok<operations['login']>;
@@ -59,7 +63,13 @@ export type HoursRow = Schemas['HoursRow'];
 export type TopActivityRow = Schemas['TopActivityRow'];
 export type UnregisteredRow = Schemas['UnregisteredRow'];
 export type ReworkRow = Schemas['ReworkRow'];
+/** Tarjetas y alertas de arriba de los reportes (GET /reports/summary). */
+export type ReportSummary = Schemas['ReportSummary'];
+export type PeriodTotals = Schemas['PeriodTotals'];
+export type ReportAlert = Schemas['ReportAlert'];
 
 // IA de la web (decisión 010).
+export type AiConfig = Schemas['AiConfig'];
+export type AiProviderId = Schemas['AiProvider'];
 export type AiSuggestion = Schemas['AiSuggestion'];
 export type AiChatTurn = Schemas['AiChatTurn'];

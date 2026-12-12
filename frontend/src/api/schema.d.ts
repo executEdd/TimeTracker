@@ -215,6 +215,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/privacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aviso de privacidad vigente y si el usuario ya lo aceptó
+         * @description El agente no captura nada hasta que el usuario acepta la versión vigente, y la web se la muestra al entrar. El texto se arma con los datos del despacho en los Ajustes; si cambian, cambia la versión y hay que aceptarla otra vez.
+         */
+        get: operations["getPrivacy"];
+        put?: never;
+        /**
+         * Acepta el aviso de privacidad vigente
+         * @description Guarda el usuario, la versión, el texto, la fecha y si fue en el agente o en la web.
+         */
+        post: operations["acceptPrivacy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fotos de los usuarios activos (cualquier usuario) */
+        get: operations["listAvatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Foto de perfil del usuario */
+        get: operations["getAvatar"];
+        /** Cambia la foto de perfil */
+        put: operations["saveAvatar"];
+        post?: never;
+        /** Quita la foto de perfil */
+        delete: operations["deleteAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/telegram-link": {
         parameters: {
             query?: never;
@@ -301,7 +361,10 @@ export interface paths {
         /** Tarifas por hora de los clientes (ADMIN o SUPERUSER) */
         get: operations["listRates"];
         put?: never;
-        /** Alta de tarifa con vigencia */
+        /**
+         * Alta de tarifa con vigencia
+         * @description Si el cliente tiene una tarifa vigente sin fecha final que empezó antes, se cierra el día anterior a `valid_from`.
+         */
         post: operations["createRate"];
         delete?: never;
         options?: never;
@@ -507,7 +570,7 @@ export interface paths {
         head?: never;
         /**
          * Cambia cliente, proceso, tiempo, reproceso o notas de un bloque pendiente
-         * @description Cambiar el tiempo exige `adjust_reason`. Cualquier cambio a un bloque automático lo pasa a ADJUSTED, para que la consolidación ya no lo rehaga.
+         * @description Cambiar el tiempo exige `adjust_reason`. Cambiar cliente, proceso o tiempo de un bloque automático lo pasa a ADJUSTED; un reproceso o una nota no cambian el origen. Con cualquier cambio, la consolidación ya no rehace el bloque.
          */
         patch: operations["updateBlock"];
         trace?: never;
@@ -572,6 +635,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totales del periodo, los del periodo anterior y alertas
+         * @description Lo de arriba de los reportes. Si el periodo empieza el día 1 y no sale del mes, se compara con los mismos días del mes anterior; si no, con el mismo número de días justo antes. Las alertas salen de reglas fijas (sin IA). OPERATOR ve solo sus datos. El dinero solo lo ven ADMIN y SUPERUSER: para OPERATOR y SUPERVISOR esos campos van en null y no hay alertas de pérdida.
+         */
+        get: operations["reportSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/profitability": {
         parameters: {
             query?: never;
@@ -580,7 +663,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Rentabilidad por cliente (SUPERVISOR o superior)
+         * Rentabilidad por cliente (ADMIN y SUPERUSER)
          * @description Solo bloques confirmados. Costo = horas × costo del usuario; ingreso = horas × tarifa del cliente vigente en la fecha del bloque. Ordenado del margen más bajo al más alto.
          */
         get: operations["reportProfitability"];
@@ -666,6 +749,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** La IA del despacho (ADMIN o SUPERUSER) */
+        get: operations["getAiConfig"];
+        /** Cambia la IA del despacho, después de probarla (ADMIN o SUPERUSER) */
+        put: operations["saveAiConfig"];
+        post?: never;
+        /** Quita la IA del despacho (ADMIN o SUPERUSER) */
+        delete: operations["deleteAiConfig"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/config/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Modelos que se pueden usar con una llave (ADMIN o SUPERUSER) */
+        post: operations["listAiModels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/status": {
         parameters: {
             query?: never;
@@ -674,8 +793,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Si la IA está configurada en este servidor (decisión 010)
-         * @description Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+         * Si el usuario puede usar la IA del despacho (decisiones 010 y 016)
+         * @description La IA está apagada (`enabled` en false) si no hay llave o si administración no la activó para el equipo.
          */
         get: operations["aiStatus"];
         put?: never;
@@ -761,7 +880,7 @@ export interface paths {
         put?: never;
         /**
          * Respuesta de la IA a una pregunta sobre los reportes
-         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y no tiene rentabilidad.
+         * @description La IA consulta los mismos reportes de la web con el rol de quien pregunta: OPERATOR solo ve sus datos y la rentabilidad solo la tienen ADMIN y SUPERUSER.
          */
         post: operations["aiAsk"];
         delete?: never;
@@ -843,6 +962,18 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        /** @enum {string} */
+        AiProvider: "anthropic" | "openai" | "gemini" | "openrouter";
+        /** @description La IA del despacho; todo en null si no hay. La llave nunca se devuelve. */
+        AiConfig: {
+            provider: null | components["schemas"]["AiProvider"];
+            model: string | null;
+            /** @description Final de la llave; null si es la del servidor (ANTHROPIC_API_KEY) */
+            last4: string | null;
+        };
+        Avatar: {
+            image: string | null;
+        };
         UserRef: {
             /** Format: uuid */
             id: string;
@@ -894,6 +1025,45 @@ export interface components {
         Settings: {
             idle_threshold_minutes: number;
             workday_hours: number;
+            capture_schedule: components["schemas"]["CaptureSchedule"];
+            /** @description Días que se conserva el detalle de la actividad (títulos, rutas, URL y notas de los eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran. */
+            retention_days: number;
+            privacy_notice: components["schemas"]["PrivacyNoticeSettings"];
+            /** @description Si todo el equipo usa la IA del despacho o solo administración */
+            ai_shared: boolean;
+            /** @description Consultas a la IA por persona y día */
+            ai_daily_limit: number;
+        };
+        /** @description Datos del despacho para el aviso de privacidad simplificado. Mientras falten el nombre, el domicilio o el correo no hay aviso, y los agentes no capturan. */
+        PrivacyNoticeSettings: {
+            firm_name: string;
+            address: string;
+            /** @description Correo para limitar el uso de los datos, o vacío */
+            contact_email: string;
+            /** @description Dirección http(s) del aviso integral, o vacío si se pide por correo */
+            full_notice_url: string;
+        };
+        PrivacyStatus: {
+            /** @description null = al despacho le falta completar sus datos en los Ajustes */
+            notice: null | {
+                version: string;
+                text: string;
+                full_notice_url: string | null;
+            };
+            /**
+             * Format: date-time
+             * @description Cuándo aceptó el usuario esta versión; null si falta
+             */
+            accepted_at: string | null;
+        };
+        /** @description Cuándo captura el agente, en hora de Ciudad de México. Fuera de este horario no lee ninguna ventana; las reuniones y las actividades manuales se pueden registrar a cualquier hora. */
+        CaptureSchedule: {
+            /** @description Días de la semana, de 1 (lunes) a 7 (domingo) */
+            days: number[];
+            /** @description Hora de inicio, HH:MM */
+            start: string;
+            /** @description Hora de fin, HH:MM. Posterior a la de inicio; 00:00 es la medianoche con que termina el día */
+            end: string;
         };
         ClassificationPreview: {
             client: null | {
@@ -1001,6 +1171,45 @@ export interface components {
             accepted: number;
             duplicates: number;
         };
+        ReportSummary: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: date */
+            previous_from: string;
+            /** Format: date */
+            previous_to: string;
+            current: components["schemas"]["PeriodTotals"];
+            previous: components["schemas"]["PeriodTotals"];
+            /** @description De lo más grave a lo menos, máximo 8 */
+            alerts: components["schemas"]["ReportAlert"][];
+        };
+        PeriodTotals: {
+            /** @description Horas confirmadas, en segundos */
+            seconds: number;
+            rework_count: number;
+            /** @description Lo registrado en días hábiles ya terminados, sin pasar de la jornada de cada día. null si no hay días terminados o el rango pasa de tres meses. */
+            registered_seconds: number | null;
+            /** @description La jornada de esos mismos días */
+            workday_seconds: number | null;
+            /** @description null para OPERATOR y SUPERVISOR (el dinero solo lo ven ADMIN y SUPERUSER) */
+            revenue: number | null;
+            cost: number | null;
+            margin: number | null;
+        };
+        ReportAlert: {
+            /** @enum {string} */
+            kind: "turned_loss" | "loss" | "unregistered" | "rework_up" | "hours_up";
+            /** @enum {string} */
+            severity: "high" | "medium";
+            /** @description El aviso, ya redactado en español */
+            message: string;
+            /** Format: uuid */
+            client_id: string | null;
+            /** Format: uuid */
+            user_id: string | null;
+        };
         ProfitabilityRow: {
             /** Format: uuid */
             client_id: string;
@@ -1046,8 +1255,7 @@ export interface components {
         };
         AiStatus: {
             enabled: boolean;
-            /** @example claude-haiku-5-5 */
-            model: string;
+            model: string | null;
         };
         AiSuggestion: {
             /** Format: uuid */
@@ -1433,6 +1641,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     agentLogin: {
@@ -1448,7 +1663,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Token JWT (12 h) del agente y el usuario */
+            /** @description Token JWT (30 días) del agente y el usuario */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1475,6 +1690,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AgentSessionConflict"];
                 };
+            };
+            /** @description Demasiados intentos; hay que esperar 15 minutos */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1591,6 +1813,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionUser"];
+                };
+            };
+        };
+    };
+    getPrivacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aviso y aceptación */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyStatus"];
+                };
+            };
+        };
+    };
+    acceptPrivacy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description La versión que leyó el usuario */
+                    version: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Aceptado (si ya lo estaba, conserva la primera fecha) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyStatus"];
+                };
+            };
+            /** @description El aviso cambió mientras lo leía; hay que mostrar el nuevo */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAvatars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Solo quienes tienen foto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        user_id: string;
+                        image: string;
+                    }[];
+                };
+            };
+        };
+    };
+    getAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La foto, o null si no tiene */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+        };
+    };
+    saveAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Data URL en base64 de una imagen WebP, PNG o JPEG */
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Foto guardada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
+                };
+            };
+            /** @description No es una imagen admitida o pesa demasiado */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sin foto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avatar"];
                 };
             };
         };
@@ -1785,7 +2159,7 @@ export interface operations {
                     "application/json": components["schemas"]["ClientRate"];
                 };
             };
-            /** @description Se traslapa con otra tarifa del cliente */
+            /** @description Se traslapa con otra tarifa del cliente (que no sea la vigente sin fin que empezó antes) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1857,6 +2231,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Settings"];
                 };
+            };
+            /** @description Un valor fuera de rango, o un horario que termina antes de empezar */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2291,6 +2672,31 @@ export interface operations {
             };
         };
     };
+    reportSummary: {
+        parameters: {
+            query: {
+                /** @description Primer día local, AAAA-MM-DD */
+                from: components["parameters"]["From"];
+                /** @description Último día local (incluido), AAAA-MM-DD */
+                to: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description El resumen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSummary"];
+                };
+            };
+        };
+    };
     reportProfitability: {
         parameters: {
             query: {
@@ -2314,7 +2720,7 @@ export interface operations {
                     "application/json": components["schemas"]["ProfitabilityRow"][];
                 };
             };
-            /** @description OPERATOR no ve la rentabilidad */
+            /** @description Solo administración (OPERATOR y SUPERVISOR no ven la rentabilidad) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -2421,6 +2827,162 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReworkRow"][];
                 };
+            };
+        };
+    };
+    getAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proveedor, modelo y final de la llave */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: components["schemas"]["AiProvider"];
+                    model: string;
+                    /** @description Sin ella se conserva la guardada, si es del mismo proveedor */
+                    key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardada, cifrada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Falta la llave o un dato está mal escrito */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ese modelo no sirve para Conti */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La llave no es válida, no tiene crédito o no hay conexión */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteAiConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lo que queda (nada, o la llave del servidor) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiConfig"];
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAiModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    provider: components["schemas"]["AiProvider"];
+                    /** @description Sin ella se usa la guardada, si es del mismo proveedor */
+                    key?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Del más nuevo al más viejo, y uno económico sugerido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        models: string[];
+                        suggested: string | null;
+                    };
+                };
+            };
+            /** @description Sin permiso */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La llave no es válida o no hay conexión */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

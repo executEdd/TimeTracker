@@ -1,28 +1,22 @@
-// IA de la web (decisión 010). Se pregunta una vez por carga si está configurada en el servidor;
-// sin ella (o sin conexión con el backend), la web no muestra sus botones.
-import { useEffect, useState } from 'react';
+// IA de la web (decisiones 010 y 016). Al entrar se pregunta si el usuario la puede usar; si no (o sin
+// conexión con el backend), la web no muestra sus botones.
 import { api } from '../api/client';
+import { createStore } from './store';
 
-let status: Promise<boolean> | null = null;
+/** null mientras no se sabe. */
+const enabled = createStore<boolean | null>(null);
+export const useAiStatus = enabled.use;
+export const useAiEnabled = () => enabled.use() === true;
 
-export function aiEnabled(): Promise<boolean> {
-  status ??= api.GET('/ai/status').then(
-    ({ data }) => data?.enabled ?? false,
-    () => false,
-  );
-  return status;
+export async function loadAiStatus(): Promise<void> {
+  const { data } = await api.GET('/ai/status').catch(() => ({ data: undefined }));
+  enabled.set(data?.enabled ?? null);
 }
 
-export function useAiEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  useEffect(() => {
-    let live = true;
-    aiEnabled().then((value) => live && setEnabled(value));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return enabled;
+/** Al entrar: lo del usuario anterior no vale. */
+export function startAi() {
+  enabled.set(null);
+  loadAiStatus();
 }
 
 /** Separa una respuesta en párrafos y viñetas ("- …"), para mostrarla sin interpretar HTML. */

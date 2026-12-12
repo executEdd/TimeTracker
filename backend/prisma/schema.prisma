@@ -94,6 +94,9 @@ model User {
   cost               UserCost?
   agentSession       AgentSession?
   webLoginCodes      WebLoginCode[]
+  privacyAcceptances PrivacyAcceptance[]
+  avatar             UserAvatar?
+  aiUsage            AiUsage[]
   clientsResponsible Client[]
   events             Event[]
   blocks             Block[]
@@ -176,6 +179,7 @@ model Event {
   block   Block?   @relation(fields: [blockId], references: [id], onDelete: SetNull)
 
   @@index([userId, startedAt])
+  @@index([startedAt])
   @@index([blockId])
 }
 
@@ -195,6 +199,9 @@ model Block {
   isRework        Boolean      @default(false)
   reworkCause     ReworkCause?
   confirmedAt     DateTime?
+  // Cuándo se borraron sus eventos por antigüedad (retention). Desde entonces no se recalcula: con
+  // los eventos que quedaran perdería sus horas.
+  detailPurgedAt  DateTime?
 
   user    User     @relation(fields: [userId], references: [id])
   client  Client?  @relation(fields: [clientId], references: [id])
@@ -231,4 +238,49 @@ model WebLoginCode {
   user User @relation(fields: [userId], references: [id])
 
   @@index([userId])
+}
+
+enum AcceptanceSource {
+  AGENT
+  WEB
+}
+
+// Constancia de que el usuario aceptó una versión del aviso de privacidad, con el texto que leyó.
+model PrivacyAcceptance {
+  userId     String           @db.Uuid
+  version    String
+  text       String
+  source     AcceptanceSource
+  acceptedAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@id([userId, version])
+}
+
+// Foto de perfil, opcional: un data URL pequeño. Aparte de User para no cargarla en cada consulta.
+model UserAvatar {
+  userId String @id @db.Uuid
+  image  String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// La IA del despacho: una sola fila, con la llave cifrada (ai/key-cipher.ts).
+model AiConfig {
+  id        String @id
+  provider  String
+  model     String
+  encrypted String
+}
+
+// Consultas a la IA de cada usuario por día local, para el tope diario.
+model AiUsage {
+  userId String   @db.Uuid
+  date   DateTime @db.Date
+  count  Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
 }

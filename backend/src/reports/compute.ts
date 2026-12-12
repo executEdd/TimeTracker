@@ -1,6 +1,7 @@
 // Cálculo de los reportes (spec §7), en funciones puras para probarlas sin base.
 // Costo = horas × costo por hora del usuario; ingreso = horas × tarifa del cliente vigente
 // en la fecha del bloque. Los tiempos van en segundos y el dinero en MXN.
+import type { AuthUser } from '../auth/roles';
 
 export type ReportBlock = {
   userId: string;
@@ -32,6 +33,10 @@ export function rateOn(rates: Rate[], clientId: string, date: string): number {
   );
   return r?.hourlyRate ?? 0;
 }
+
+/** Quién ve la rentabilidad (costos, tarifas, ingreso y margen): solo ADMIN y SUPERUSER. */
+export const canSeeProfitability = (user: AuthUser) =>
+  user.role === 'ADMIN' || user.role === 'SUPERUSER';
 
 export function profitability(blocks: ReportBlock[], rates: Rate[], costs: Map<string, number>) {
   const rows = new Map<

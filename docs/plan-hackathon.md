@@ -136,7 +136,6 @@ Las tareas, con sus IDs, tiempos, ramas y criterios de éxito, están en un arch
 | Dev 2 · Agente: app y datos | [tareas/dev2-agente-app.md](tareas/dev2-agente-app.md) |
 | Dev 3 · Backend | [tareas/dev3-backend.md](tareas/dev3-backend.md) |
 | Dev 4 · Web | [tareas/dev4-web.md](tareas/dev4-web.md) |
-| Redes · Infra y demo | [tareas/redes-infra.md](tareas/redes-infra.md) |
 
 ---
 

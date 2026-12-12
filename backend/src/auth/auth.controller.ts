@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { compare } from 'bcryptjs';
 import { IsEmail, IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 import { PrismaService } from '../common/prisma.service';
@@ -56,6 +57,8 @@ class WebCodeDto {
 
 const publicUser = { id: true, name: true, email: true, role: true } as const;
 const TOKEN_TTL = '12h';
+/** El agente guarda su token cifrado con DPAPI: así no pide la contraseña cada mañana. */
+const AGENT_TOKEN_TTL = '30d';
 const WEB_CODE_TTL_MS = 60_000;
 const hashOf = (code: string) => createHash('sha256').update(code).digest('hex');
 
@@ -67,6 +70,8 @@ export class AuthController {
   ) {}
 
   @Post('auth/login')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
   async login(@Body() { email, password }: LoginDto) {
     return this.session(await this.checkPassword(email, password));
   }
@@ -74,6 +79,7 @@ export class AuthController {
   /** Login del agente: si otra instalación tiene la cuenta, 409 con dónde está abierta. */
   @Post('auth/agent/login')
   @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
   async agentLogin(@Body() dto: AgentLoginDto) {
     // La contraseña va primero: el 409 no se le revela a quien no la conoce.
     const user = await this.checkPassword(dto.email, dto.password);
@@ -181,7 +187,9 @@ export class AuthController {
       ...(agentId ? { aid: agentId } : {}),
     };
     return {
-      access_token: await this.jwt.signAsync(payload, { expiresIn: TOKEN_TTL }),
+      access_token: await this.jwt.signAsync(payload, {
+        expiresIn: agentId ? AGENT_TOKEN_TTL : TOKEN_TTL,
+      }),
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
     };
   }

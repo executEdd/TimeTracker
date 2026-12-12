@@ -8,14 +8,17 @@ mod activity;
 mod auth;
 mod catalog;
 mod commands;
+mod dashboard;
 mod external;
 mod idle_prompt;
 mod manual;
 mod panel;
+mod privacy;
 mod sync;
 #[cfg(test)]
 mod test_server;
 mod tray;
+mod updater;
 
 use std::time::Duration;
 
@@ -57,14 +60,18 @@ fn main() {
     commands::export_bindings(&specta);
 
     tauri::Builder::default()
-        // Primero: si el agente ya corre en esta sesión, la segunda instancia solo muestra el panel.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            tray::show_panel(app, None)
+        // Primero: si el agente ya corre en esta sesión, la segunda instancia solo abre el dashboard.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            if dashboard::requested(args) {
+                dashboard::open(app);
+            }
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(specta.invoke_handler())
         .setup(move |app| {
             specta.mount_events(app);
             auth::init(app.handle())?;
+            privacy::init(app.handle())?;
             tray::create(app.handle())?;
             // Después del ícono: si quedó una reunión en curso, la retoma con la captura en pausa.
             external::init(app.handle())?;
@@ -72,6 +79,11 @@ fn main() {
             activity::start(app.handle())?;
             sync::start(app.handle());
             panel::start_folder_refresh(app.handle());
+            privacy::start(app.handle());
+            updater::start(app.handle());
+            if dashboard::requested(std::env::args()) {
+                dashboard::open(app.handle());
+            }
             Ok(())
         })
         .build(tauri::generate_context!())

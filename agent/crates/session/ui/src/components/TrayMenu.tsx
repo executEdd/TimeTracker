@@ -17,8 +17,8 @@ import {
 } from '../bindings';
 import { ExternalRunning, ExternalStart, externalLabel, useExternal } from './ExternalActivity';
 import IdleQuestion from './IdleQuestion';
-import LoginForm from './LoginForm';
 import { ManualForm } from './ManualActivity';
+import PrivacyNotice, { usePrivacy } from './PrivacyNotice';
 import QuitConfirm from './QuitConfirm';
 
 // En el navegador (sin Tauri) se muestran datos de ejemplo para revisar el diseño.
@@ -125,7 +125,7 @@ function useSession() {
       unlisten.then((stop) => stop());
     };
   }, []);
-  return [user, setUser] as const;
+  return user;
 }
 
 // En el navegador, `?inactivo` muestra la pregunta por 25 minutos de ausencia (y otra más).
@@ -162,16 +162,18 @@ const absentLabel: Record<ActivityNow['state'], string> = {
   idle: 'Inactivo',
   locked: 'Sesión bloqueada',
   paused: 'Captura en pausa',
+  off_hours: 'Fuera de horario',
+  notice_pending: 'Sin registrar',
 };
 
 // Un clic con el mouse no deja el botón enfocado: el contorno de foco (que WebKitGTK y a
 // veces WebView2 muestran también tras un clic) queda solo para quien navega con el teclado.
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
 
-// "Ver mi día": la revisión diaria en la web. La dirección sale de `config.json` (en Rust); si
-// falla, el motivo queda en el log del agente.
+// "Ver mi día": la ventana Dashboard, que empieza en la revisión diaria. Si falla, el motivo queda
+// en el log del agente.
 function openDay() {
-  if (isTauri()) commands.openDay().catch((e) => console.error('Ver mi día:', e));
+  if (isTauri()) commands.openDashboard();
 }
 
 // Una sola curva y dos duraciones para todo el recuadro.
@@ -210,7 +212,10 @@ function hoursMinutes(seconds: number) {
 }
 
 function usePaused() {
-  const [paused, setPaused] = useState(false);
+  // El agente empieza en pausa. En el navegador, `?pausa` lo muestra así.
+  const [paused, setPaused] = useState(
+    isTauri() || new URLSearchParams(location.search).has('pausa'),
+  );
   useEffect(() => {
     if (!isTauri()) return;
     commands.isPaused().then(setPaused);
@@ -247,9 +252,10 @@ const previewState = isTauri()
 export default function TrayMenu() {
   const [paused, togglePause] = usePaused();
   const [listening, setListening] = useState(false);
-  const [user, setUser] = useSession();
+  const user = useSession();
   const signedOut = user === null;
-  const [signingIn, setSigningIn] = useState(false);
+  const privacy = usePrivacy();
+  const noticePending = !!user && privacy.state !== 'accepted';
   const [idleAsk, setIdleAsk] = usePendingIdle();
   const activity = useActivityNow();
   const elapsed = useElapsed(activity?.since_ms ?? Date.now());
@@ -282,8 +288,9 @@ export default function TrayMenu() {
     activity?.state === 'active' && !!activity.process_name && !!user,
   );
 
-  // Sin nadie frente a la computadora (inactivo o sesión bloqueada) no se registra nada.
-  const away = activity?.state === 'idle' || activity?.state === 'locked';
+  // Sin nadie frente a la computadora (inactivo o sesión bloqueada), fuera del horario del
+  // despacho o sin aceptar el aviso de privacidad no se registra nada.
+  const away = !!activity && activity.state !== 'active' && activity.state !== 'paused';
 
   // Estado de fondo: grabando (los ojos siguen el cursor), dormido en pausa o sin nadie
   // (al volver despierta solo), o atento a los botones rápidos. Los momentos breves
@@ -296,33 +303,39 @@ export default function TrayMenu() {
   // ahí?") o para preguntar por el tiempo inactivo, no hay presentación: Aura aparece directo
   // en su lugar. Se calcula en el render (y no solo con un efecto) para que, si ya se sabe al
   // abrir, el recuadro entre normal desde el primer cuadro.
-  const intro = introPending && !away && !idleAsk;
+  // Espera a que haya sesión y aviso aceptado: es lo primero que se ve después de entrar.
+  const absent = activity?.state === 'idle' || activity?.state === 'locked';
+  const intro = introPending && !!user && !noticePending && !absent && !idleAsk;
+  // El panel se crea oculto: la presentación empieza cuando de verdad se muestra.
+  const [shown, setShown] = useState(!isTauri());
+  const introRunning = intro && shown;
   const [introState, setIntroState] = useState<AuraState>('hello');
   const introRef = useRef(intro);
   introRef.current = intro;
   useEffect(() => {
-    if (!introRef.current) return;
+    if (!introRunning) return;
     const timers = INTRO.map(([s, at]) => setTimeout(() => setIntroState(s), at));
     timers.push(setTimeout(() => setIntro(false), INTRO_MS));
     return () => {
       for (const t of timers) clearTimeout(t);
     };
-  }, []);
+  }, [introRunning]);
 
   // Una vez cancelada, la presentación no vuelve aunque se responda la pregunta.
   useEffect(() => {
-    if (away || idleAsk) setIntro(false);
-  }, [away, idleAsk]);
+    if (absent || idleAsk) setIntro(false);
+  }, [absent, idleAsk]);
 
   // Distancia del lugar del personaje al centro del recuadro, medida antes de pintar.
   const mainRef = useRef<HTMLElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState(0);
   useLayoutEffect(() => {
+    if (!intro) return;
     const main = mainRef.current?.getBoundingClientRect();
     const slot = slotRef.current?.getBoundingClientRect();
     if (main && slot) setLift(main.top + main.height / 2 - (slot.top + slot.height / 2));
-  }, []);
+  }, [intro]);
 
   const state: AuraState =
     previewState ??
@@ -330,17 +343,15 @@ export default function TrayMenu() {
       ? introState
       : quitting
         ? 'sleep'
-        : signingIn
-          ? 'think'
-          : signedOut || (idleAsk && !away) || startingKind || manualOpen
-            ? 'listen'
-            : external
-              ? 'idle'
-              : paused || away
-                ? 'sleep'
-                : listening
-                  ? 'listen'
-                  : 'idle');
+        : signedOut || noticePending || (idleAsk && !away) || startingKind || manualOpen
+          ? 'listen'
+          : external
+            ? 'idle'
+            : paused || away
+              ? 'sleep'
+              : listening
+                ? 'listen'
+                : 'idle');
 
   // Saluda cada vez que se abre el recuadro, salvo en pausa (sigue dormido) o durante la
   // presentación (que ya empieza saludando).
@@ -353,6 +364,7 @@ export default function TrayMenu() {
     const unlisten = getCurrentWindow().onFocusChanged(({ payload: focused }) => {
       // Al ocultarse queda listo para repetir la entrada la próxima vez que se abra.
       setOpen(focused);
+      if (focused) setShown(true);
       if (!focused) setQuitting(false);
       if (focused && !pausedRef.current && !introRef.current) aura.current?.play('hello', 2500);
     });
@@ -385,13 +397,15 @@ export default function TrayMenu() {
 
   // Al reanudar, el personaje despierta solo (gesto de aura-cristal al salir de `sleep`).
 
-  const status = external
-    ? externalLabel[external.kind]
-    : paused
-      ? 'En pausa'
-      : away
-        ? absentLabel[activity?.state ?? 'idle']
-        : 'Grabando';
+  const status = noticePending
+    ? absentLabel.notice_pending
+    : external
+      ? externalLabel[external.kind]
+      : paused
+        ? 'En pausa'
+        : away
+          ? absentLabel[activity?.state ?? 'idle']
+          : 'Grabando';
   const nowKey = paused
     ? 'paused'
     : activity?.state === 'active' && activity.process_name
@@ -471,11 +485,11 @@ export default function TrayMenu() {
               onClick={() => aura.current?.play('happy', 2000)}
               className="rounded-full focus-visible:outline-2 focus-visible:outline-accent"
             >
-              {/* Más chica con el formulario manual abierto, para que quepan sus campos. */}
+              {/* Más chica con el formulario manual o el aviso abiertos, para que quepan. */}
               <aura-cristal
                 ref={aura}
                 state={state}
-                size={manualOpen ? '88px' : '144px'}
+                size={manualOpen || noticePending ? '88px' : '144px'}
                 follow=""
               />
             </button>
@@ -499,13 +513,20 @@ export default function TrayMenu() {
         </m.div>
       ) : signedOut ? (
         <m.div variants={section}>
-          <LoginForm
-            onBusy={setSigningIn}
-            onSignedIn={(signedIn) => {
-              setUser(signedIn);
-              aura.current?.play('hello', 2500);
-            }}
-          />
+          <p className="mb-3 text-center text-ink-2 text-xs">Entra para empezar a registrar</p>
+          <m.button
+            type="button"
+            onMouseDown={noFocusOnClick}
+            onClick={openDay}
+            whileTap={{ scale: 0.97 }}
+            className="h-9 w-full rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+          >
+            Iniciar sesión
+          </m.button>
+        </m.div>
+      ) : noticePending ? (
+        <m.div variants={section}>
+          <PrivacyNotice privacy={privacy} />
         </m.div>
       ) : idleAsk && !away ? (
         <m.div variants={section}>
