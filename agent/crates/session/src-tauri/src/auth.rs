@@ -114,11 +114,6 @@ impl Auth {
         &self.config.api_base_url
     }
 
-    /// URL base de la web, de `config.json`.
-    pub fn web_base_url(&self) -> &str {
-        &self.config.web_base_url
-    }
-
     /// Tiempo sin actividad antes de preguntar (spec §5.1): el que fijó el administrador en Ajustes
     /// si ya llegó del backend, si no el de `config.json`. Siempre entre 3 y 10 minutos.
     pub fn idle_threshold(&self) -> Duration {

@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:desktop": "vite --base /dashboard/ --port 5174 --strictPort",
     "build": "tsc && vite build",
+    "build:desktop": "tsc && vite build --base ./ --outDir ../agent/crates/session/ui/dist/dashboard --emptyOutDir",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests"
   },

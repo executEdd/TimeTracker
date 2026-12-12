@@ -28,7 +28,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 | Base local (payload cifrado con DPAPI) | rusqlite (`bundled`) | 0.43.0 |
 | Async, HTTP, JSON | tokio · reqwest · serde | 1.54.1 · 0.13.5 · 1.0.229 |
 | Utilidades | uuid · chrono · thiserror · tracing | 1.29.3 · 0.4.45 · 2.0.21 · 0.1.44 |
-| Instalador | `deploy/servidor/instalar-agente.ps1` (probado) o MSI per-machine con WiX 5 (probado en Windows 11) | — |
+| Instalador y actualizaciones | NSIS por usuario (Tauri) + tauri-plugin-updater ([docs/actualizaciones.md](docs/actualizaciones.md)) | 2.14.1 |
 
 **Backend**
 
@@ -65,7 +65,7 @@ docs/       Arquitectura, decisiones, despliegue y privacidad
 - Node 26 y pnpm 12
 - [rustup](https://rustup.rs): instala solo la versión de `agent/rust-toolchain.toml` la primera vez que corres `cargo`
 - Docker (Postgres y Mailpit para desarrollo), usable sin `sudo`
-- Para compilar el agente: Windows con WebView2 y WiX (para el MSI)
+- Para compilar el agente: Windows con WebView2
 
 ## Primeros pasos
 
@@ -82,17 +82,19 @@ pnpm test             # pruebas de backend y frontend
 pnpm lint             # Biome; `pnpm lint:fix` aplica los arreglos
 ```
 
-El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`).
+El frontend usa rutas del navegador (`/revision`, `/reportes`…): en producción, el hosting debe responder `index.html` en cualquier ruta que no sea un archivo. Fuera de desarrollo, define `VITE_API_URL` (ver `frontend/.env.example`) y, si la web queda en otro dominio que la API, agrégalo a `CORS_ORIGINS` del backend. Para compilarla hace falta el `pnpm install` de la raíz: usa archivos de la UI del agente (`@aura`, `@agent`).
+
+El mismo frontend va dentro del agente, en la ventana **Dashboard** (`frontend/src/desktop/`): `pnpm build:agent` lo compila con `build:desktop` y `pnpm dev:agent` lo sirve con recarga.
 
 Agente (en Windows):
 
 ```bash
-pnpm dev:agent                       # app de sesión con recarga
+pnpm dev:agent                       # app de sesión y dashboard con recarga
 cd agent && cargo test --workspace   # también corre en Linux
 pnpm build:agent                     # binarios de producción en agent/target/release
 ```
 
-Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El MSI se arma después con WiX (ver `agent/packaging/windows/installer.wxs`).
+Compila el agente para producción con `pnpm build:agent`, no con `cargo build --release`: sin la CLI de Tauri, la app de sesión queda en modo desarrollo y carga `http://localhost:1420` en vez de la UI empaquetada. El instalador lo arma `agent/packaging/windows/publicar-release.ps1`.
 
 ## Contratos
 

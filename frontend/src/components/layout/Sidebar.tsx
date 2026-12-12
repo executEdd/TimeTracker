@@ -4,6 +4,7 @@ import { LogOut } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router';
 import { ROLE_LABELS } from '../../auth/roles';
 import { canSee, clearSession, getSession } from '../../auth/session';
+import { isDesktop } from '../../desktop/bridge';
 import { pages } from '../../pages';
 import Aura from '../aura/Aura';
 import { cx } from '../ui/cx';
@@ -85,7 +86,8 @@ export default function Sidebar() {
           </span>
         </span>
         <TelegramLink />
-        <IconButton icon={LogOut} label="Salir" onClick={logout} />
+        {/* En el agente, la sesión se cierra desde la bandeja: también detiene el envío. */}
+        {!isDesktop() && <IconButton icon={LogOut} label="Salir" onClick={logout} />}
       </div>
     </aside>
   );

@@ -1,6 +1,7 @@
 // Cliente de la API. Los tipos salen de shared/api.openapi.yaml: después de cambiarlo, corre `pnpm gen:api`.
 import createClient, { type Middleware } from 'openapi-fetch';
 import { clearSession, getSession } from '../auth/session';
+import { desktopConfig, isDesktop, rejectToken } from '../desktop/bridge';
 import { mockMiddleware } from './mock';
 import { mockAdminMiddleware } from './mock-admin';
 import { mockAiMiddleware } from './mock-ai';
@@ -10,7 +11,9 @@ import type { paths } from './schema';
 
 export type { components, paths } from './schema';
 
-export const API_BASE_URL: string = import.meta.env.VITE_API_URL ?? '/api';
+// Dentro del agente, la dirección es la de su `config.json`.
+export const API_BASE_URL: string =
+  desktopConfig()?.apiBaseUrl ?? import.meta.env.VITE_API_URL ?? '/api';
 
 // Todas las rutas que usa la web están en el contrato: los tipos de `api` salen solo de él.
 export const api = createClient<paths>({ baseUrl: API_BASE_URL });
@@ -20,16 +23,20 @@ export const api = createClient<paths>({ baseUrl: API_BASE_URL });
 const NOT_A_SESSION_401 = new Set(['/auth/login', '/auth/web-code/exchange']);
 
 // Agrega el token a cada llamada. Con un 401 la sesión ya no sirve (por ejemplo, se cerró la
-// sesión en el agente de la bandeja): se borra y se va al login.
+// sesión en el agente de la bandeja): se borra y se va al login. Dentro del agente, él la cierra.
 export const authMiddleware: Middleware = {
   onRequest({ request }) {
     const session = getSession();
     if (session) request.headers.set('Authorization', `Bearer ${session.token}`);
     return request;
   },
-  onResponse({ response, schemaPath }) {
+  async onResponse({ request, response, schemaPath }) {
     if (response.status === 401 && !NOT_A_SESSION_401.has(schemaPath)) {
       clearSession();
+      if (isDesktop()) {
+        await rejectToken(request.headers.get('Authorization')?.replace('Bearer ', '') ?? '');
+        return;
+      }
       window.location.assign('/login');
     }
   },

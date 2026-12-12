@@ -168,10 +168,10 @@ const absentLabel: Record<ActivityNow['state'], string> = {
 // veces WebView2 muestran también tras un clic) queda solo para quien navega con el teclado.
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
 
-// "Ver mi día": la revisión diaria en la web. La dirección sale de `config.json` (en Rust); si
-// falla, el motivo queda en el log del agente.
+// "Ver mi día": la ventana Dashboard, que empieza en la revisión diaria. Si falla, el motivo queda
+// en el log del agente.
 function openDay() {
-  if (isTauri()) commands.openDay().catch((e) => console.error('Ver mi día:', e));
+  if (isTauri()) commands.openDashboard();
 }
 
 // Una sola curva y dos duraciones para todo el recuadro.

@@ -49,8 +49,12 @@ export const commands = {
 	todaySummary: (options?: InvokeOptions) => __TAURI_INVOKE<TodaySummary>("today_summary", undefined, options),
 	/**  Guarda una actividad manual (`POST /blocks`). Necesita conexión. */
 	saveManual: (activity: ManualActivity_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_manual", { activity }, options),
-	/**  "Ver mi día": abre la revisión diaria de la web en el navegador, ya con la sesión del agente. */
-	openDay: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_day", undefined, options),
+	/**  "Ver mi día": abre la ventana Dashboard, que empieza en la revisión diaria. */
+	openDashboard: (options?: InvokeOptions) => __TAURI_INVOKE<void>("open_dashboard", undefined, options),
+	/**  El token de la sesión del agente, solo para la ventana Dashboard; `null` si hay que entrar. */
+	dashboardToken: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("dashboard_token", undefined, options),
+	/**  El backend rechazó (401) el token que usaba el dashboard: se pide login otra vez. */
+	dashboardTokenRejected: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("dashboard_token_rejected", { token }, options),
 	/**  Cierra el agente por completo (botón Cerrar del panel) y su sesión: ver `crate::shutdown`. */
 	quit: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit", undefined, options),
 };

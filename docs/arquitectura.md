@@ -4,9 +4,9 @@
 
 | Componente | Dónde corre | Qué hace |
 |---|---|---|
-| `agent/crates/session` | Una instancia por sesión de usuario (Tauri), abierta por una tarea programada "Al iniciar sesión" | Captura la ventana activa, la ruta del archivo y la URL. Junta las muestras en eventos con inicio y fin, los guarda cifrados y los sincroniza. Muestra el ícono, el aviso de inactividad y las actividades externas. |
+| `agent/crates/session` | Una instancia por sesión de usuario (Tauri), abierta por una tarea programada "Al iniciar sesión" | Captura la ventana activa, la ruta del archivo y la URL. Junta las muestras en eventos con inicio y fin, los guarda cifrados y los sincroniza. Muestra el ícono, el aviso de inactividad, las actividades externas y la ventana Dashboard. |
 | `backend` | NestJS + Prisma sobre PostgreSQL (Supabase) | Recibe los eventos, los clasifica por cliente y actividad, los consolida en bloques y produce los reportes. |
-| `frontend` | Navegador (React) | Revisión diaria, catálogo, usuarios y tarifas, reportes y ajustes; Conti (IA) y la vinculación con Telegram. |
+| `frontend` | Navegador y ventana Dashboard del agente (React) | Revisión diaria, catálogo, usuarios y tarifas, reportes y ajustes; Conti (IA) y la vinculación con Telegram. |
 | `shared` | — | Contrato del evento (`events.schema.json`) y de la API (`api.openapi.yaml`). |
 
 ## Flujo de un evento
@@ -20,5 +20,14 @@
 7. **Consolidación** (`consolidation/`): un bloque por `[Usuario + Fecha + Cliente + Actividad]`.
 8. **Revisión** (`blocks/`): el usuario confirma, reasigna, fusiona, divide o descarta bloques; marca reprocesos.
 9. **Salida** (`reports/`): rentabilidad (solo ADMIN y SUPERUSER, decisión 012), horas, actividad top, tiempo no registrado y reprocesos. El envío a la plataforma del despacho (`platform-adapter/`) quedó fuera del alcance.
+
+## Ventana Dashboard
+
+El agente lleva dentro el build de `frontend/` y lo abre en su propia ventana desde la bandeja ("Dashboard"), "Ver mi día" y el menú Inicio. Con `--background` (al iniciar Windows y tras actualizarse) el agente arranca solo con el ícono. Es la misma web, con estas diferencias (`agent/crates/session/src-tauri/src/dashboard.rs` y `frontend/src/desktop/`):
+
+- **Sesión:** usa la del agente. El token se entrega por un comando que solo responde a esa ventana y React lo guarda en memoria, nunca en `localStorage`. Si el backend lo rechaza (401), el agente cierra la sesión y pide entrar en la bandeja. No hay botón "Salir", porque cerrar la sesión también detiene el envío.
+- **Servidor:** la URL de la API es la de `config.json`. La CSP solo deja llamar a ese servidor y el backend acepta el origen `http://tauri.localhost`; los demás orígenes van en `CORS_ORIGINS`.
+- **Navegación:** las rutas van en el `#` y los enlaces externos se abren en el navegador.
+- **Cerrar** la ventana la oculta; al abrirla de nuevo se recarga.
 
 Aparte del flujo: la IA de la web (`ai/`, decisión 010) solo sugiere, y el bot de Telegram (`telegram/`, decisión 011) registra actividades fuera de la computadora como eventos `manual`.

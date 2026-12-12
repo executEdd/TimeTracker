@@ -2,7 +2,6 @@
 //! - "Ahora": `POST /classification/preview` con la ventana activa → cliente y proceso detectados.
 //! - "Hoy": `GET /agent/summary` → total del día y bloques sin clasificar.
 //! - Carpetas de los clientes (`GET /catalog/clients`) para la captura de rutas, cada 10 min.
-//! - "Ver mi día": abre la revisión diaria de la web en el navegador.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -289,101 +288,5 @@ mod tests {
             .unwrap_err();
         assert_eq!(error, ApiError::Unauthorized);
         server.join().unwrap();
-    }
-}
-
-#[derive(Deserialize)]
-struct WebCode {
-    code: String,
-}
-
-/// Abre la revisión diaria de la web en el navegador predeterminado, ya con la sesión del agente:
-/// `{web_base_url}/acceso#code=…`, con un código de un solo uso que vence en 60 s. Si no se
-/// consigue el código (sin conexión), abre `/revision` y la web pide la contraseña.
-pub async fn open_day(app: &AppHandle) -> Result<(), String> {
-    let base = web_base(app.state::<Auth>().web_base_url())?;
-    let code = call::<WebCode>(app, |http, api| {
-        http.post(format!("{api}/auth/agent/web-code"))
-    })
-    .await;
-    let url = match code {
-        Ok(WebCode { code }) => access_url(&base, &code),
-        Err(e) => {
-            tracing::warn!("\"Ver mi día\" se abre sin la sesión del agente: {e}");
-            day_url(&base)
-        }
-    };
-    // El código no va al registro: solo la dirección base.
-    open_in_browser(&url).map_err(|e| {
-        tracing::error!("no se pudo abrir {base}: {e}");
-        "No se pudo abrir el navegador".to_string()
-    })
-}
-
-/// Solo `http(s)://`: la dirección sale de `config.json` y no debe abrir un archivo o programa.
-fn web_base(web_base_url: &str) -> Result<String, String> {
-    let base = web_base_url.trim().trim_end_matches('/');
-    if !(base.starts_with("https://") || base.starts_with("http://")) {
-        tracing::error!("web_base_url no es una dirección web: {base}");
-        return Err("La dirección de la web en config.json no es válida".into());
-    }
-    Ok(base.to_owned())
-}
-
-fn day_url(base: &str) -> String {
-    format!("{base}/revision")
-}
-
-/// El código va en el fragmento (`#`), que el navegador no manda al servidor.
-fn access_url(base: &str, code: &str) -> String {
-    format!("{base}/acceso#code={code}")
-}
-
-#[cfg(windows)]
-fn open_in_browser(url: &str) -> std::io::Result<()> {
-    // El Explorador abre la dirección con el navegador predeterminado del usuario.
-    std::process::Command::new("explorer")
-        .arg(url)
-        .spawn()
-        .map(drop)
-}
-
-/// Solo para desarrollar en Linux; el agente se instala únicamente en Windows.
-#[cfg(not(windows))]
-fn open_in_browser(url: &str) -> std::io::Result<()> {
-    std::process::Command::new("xdg-open")
-        .arg(url)
-        .spawn()
-        .map(drop)
-}
-
-#[cfg(test)]
-mod open_day_tests {
-    use super::{access_url, day_url, web_base};
-
-    #[test]
-    fn ver_mi_dia_sin_sesion_abre_la_revision_diaria() {
-        assert_eq!(
-            day_url(&web_base("https://tt.despacho.mx/").unwrap()),
-            "https://tt.despacho.mx/revision"
-        );
-        assert_eq!(
-            day_url(&web_base("http://localhost:5173").unwrap()),
-            "http://localhost:5173/revision"
-        );
-    }
-
-    #[test]
-    fn ver_mi_dia_con_sesion_lleva_el_codigo_en_el_fragmento() {
-        assert_eq!(
-            access_url(&web_base("https://tt.despacho.mx/").unwrap(), "abc-_1"),
-            "https://tt.despacho.mx/acceso#code=abc-_1"
-        );
-    }
-
-    #[test]
-    fn una_direccion_que_no_es_web_no_se_abre() {
-        assert!(web_base(r"C:\Windows\System32\calc.exe").is_err());
-        assert!(web_base("file:///C:/").is_err());
     }
 }

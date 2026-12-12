@@ -9,7 +9,8 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    "paths": { "@agent/*": ["../agent/crates/session/ui/src/*"] }
   },
   "include": ["src", "vite.config.ts"]
 }

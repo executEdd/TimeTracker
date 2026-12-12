@@ -1,4 +1,7 @@
-// Sesión del usuario en el navegador: el token JWT y los datos básicos del usuario, en localStorage.
+// Sesión del usuario: el token JWT y sus datos básicos. En el navegador va en localStorage; en la
+// ventana del agente, solo en memoria, porque el token (30 días) ya lo guarda cifrado el agente.
+import { isDesktop } from '../desktop/bridge';
+
 export type Role = 'OPERATOR' | 'SUPERVISOR' | 'ADMIN' | 'SUPERUSER';
 
 export interface SessionUser {
@@ -14,8 +17,10 @@ export interface Session {
 }
 
 const STORAGE_KEY = 'timetracker.session';
+let desktopSession: Session | null = null;
 
 export function getSession(): Session | null {
+  if (isDesktop()) return desktopSession;
   // En las pruebas que dibujan en Node no hay localStorage: sin sesión.
   if (typeof localStorage === 'undefined') return null;
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -23,14 +28,16 @@ export function getSession(): Session | null {
 }
 
 export function setSession(session: Session): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  if (isDesktop()) desktopSession = session;
+  else localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 }
 
 /** Conversaciones con Conti guardadas en la pestaña (`conti.chat.<usuario>`). */
 export const CONTI_CHAT_PREFIX = 'conti.chat.';
 
 export function clearSession(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  if (isDesktop()) desktopSession = null;
+  else localStorage.removeItem(STORAGE_KEY);
   // Lo que alguien habló con Conti no lo ve quien entre después en la misma pestaña.
   if (typeof sessionStorage === 'undefined') return;
   for (const key of Object.keys(sessionStorage)) {

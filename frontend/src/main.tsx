@@ -1,10 +1,13 @@
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
-import { StrictMode } from 'react';
+import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, createHashRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { mockLogin } from './api/mock';
 import { setSession } from './auth/session';
+import { Loading } from './components/ui/EmptyState';
+import { isDesktop } from './desktop/bridge';
+import { connectDesktop } from './desktop/connect';
 import { routes } from './routes';
 import './index.css';
 // Registra <aura-cristal> (solo en el navegador: las pruebas renderizan en Node).
@@ -17,18 +20,29 @@ if (mockUser) {
   if (session) setSession(session);
 }
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Falta el elemento #root en index.html');
+const element = document.getElementById('root');
+if (!element) throw new Error('Falta el elemento #root en index.html');
+const root = createRoot(element);
 
-const router = createBrowserRouter(routes);
+const show = (content: ReactNode) =>
+  root.render(
+    <StrictMode>
+      {/* Motion ligero y respetando "reducir movimiento" del sistema. */}
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="user">{content}</MotionConfig>
+      </LazyMotion>
+    </StrictMode>,
+  );
 
-createRoot(root).render(
-  <StrictMode>
-    {/* Motion ligero y respetando "reducir movimiento" del sistema. */}
-    <LazyMotion features={domAnimation} strict>
-      <MotionConfig reducedMotion="user">
-        <RouterProvider router={router} />
-      </MotionConfig>
-    </LazyMotion>
-  </StrictMode>,
-);
+// En la ventana del agente las rutas van en el `#`: la página se sirve como archivo, sin un
+// servidor que responda a /revision.
+if (isDesktop()) {
+  show(
+    <div className="min-h-screen bg-page text-ink">
+      <Loading message="Abriendo TimeTracker" />
+    </div>,
+  );
+  connectDesktop().then(() => show(<RouterProvider router={createHashRouter(routes)} />));
+} else {
+  show(<RouterProvider router={createBrowserRouter(routes)} />);
+}
