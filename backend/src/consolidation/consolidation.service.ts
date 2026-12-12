@@ -46,9 +46,15 @@ export class ConsolidationService {
         where: { userId, blockId: null, startedAt: { gte: start, lt: end } },
       });
 
+      // Los que siguen en un bloque conservado no se reagrupan, pero son la actividad anterior de
+      // un tiempo inactivo que se mantiene.
+      const kept = await tx.event.findMany({
+        where: { userId, blockId: { not: null }, startedAt: { gte: start, lt: end } },
+      });
+
       // Cada grupo se queda con el bloque de su mismo cliente y proceso (el id no cambia); los
       // bloques que se quedan sin grupo se borran.
-      const groups = groupEvents(events).filter((g) => g.seconds > 0);
+      const groups = groupEvents(events, kept).filter((g) => g.seconds > 0);
       const { matched, stale } = matchBlocks(existing, groups);
       if (stale.length > 0) await tx.block.deleteMany({ where: { id: { in: stale } } });
 
