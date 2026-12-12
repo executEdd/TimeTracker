@@ -147,8 +147,8 @@ class PrivacyNoticeDto implements FirmNotice {
 }
 
 class SettingsDto {
-  @IsNumber()
-  @Min(3)
+  @IsInt()
+  @Min(1)
   @Max(10)
   idle_threshold_minutes: number;
 
@@ -172,6 +172,16 @@ class SettingsDto {
   @ValidateNested()
   @Type(() => PrivacyNoticeDto)
   privacy_notice: PrivacyNoticeDto;
+
+  /** Si todo el equipo usa la IA del despacho o solo administración. */
+  @IsBoolean()
+  ai_shared: boolean;
+
+  /** Consultas a la IA por persona y día. */
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  ai_daily_limit: number;
 }
 
 /** El mismo horario por omisión que el agente (Schedule::default). */
@@ -181,6 +191,8 @@ export const DEFAULT_SETTINGS: SettingsDto = {
   capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
   retention_days: 90,
   privacy_notice: { firm_name: '', address: '', contact_email: '', full_notice_url: '' },
+  ai_shared: false,
+  ai_daily_limit: 50,
 };
 
 const userSelect = {
@@ -366,6 +378,8 @@ export class AdminController {
           contact_email: dto.privacy_notice.contact_email,
           full_notice_url: dto.privacy_notice.full_notice_url,
         },
+        ai_shared: dto.ai_shared,
+        ai_daily_limit: dto.ai_daily_limit,
       }).map(([key, value]) =>
         this.prisma.setting.upsert({
           where: { key },

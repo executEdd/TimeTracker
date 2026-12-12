@@ -46,7 +46,7 @@ Las carpetas de los clientes se buscan en la ruta que tenga el catálogo (por ej
 | Dos clientes tienen un archivo con el mismo nombre y sale "Sin clasificar" | El agente elige con los Recientes de Windows: que no esté activa la política "No conservar el historial de documentos abiertos recientemente" |
 | "La cuenta está abierta en otra sesión" | Una cuenta, un agente (decisión 009): hay que cerrar sesión en el equipo que indica el aviso |
 | "Demasiados intentos" al entrar | Son 10 cada 15 min por correo y dirección IP. Si le pasa a todos a la vez, falta `TRUST_PROXY` |
-| La web no muestra la IA | Falta `ANTHROPIC_API_KEY` |
+| No aparece Conti | Administración debe conectar una IA en Ajustes y, para los demás, encender "Todo el equipo puede usarla" |
 
 ## Pendientes
 

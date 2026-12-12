@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockLogin } from './api/mock';
 import { type Session, setSession } from './auth/session';
+import { markWelcomeSeen } from './lib/welcome';
 import { pages } from './pages';
 import { routes } from './routes';
 import { useMemoryStorage } from './test/memory-storage';
@@ -40,6 +41,13 @@ describe('rutas', () => {
     const active = html.match(/<a [^>]*aria-current="page"[^>]*>/g) ?? [];
     expect(active).toHaveLength(1);
     expect(active[0]).toContain(`href="${path}"`);
+  });
+
+  it('/perfil no está en el menú, pero cualquiera llega desde su nombre', async () => {
+    loginAs('contador1');
+    const html = await render('/perfil');
+    expect(html).toContain('Mi perfil</h1>');
+    expect(html).toContain('href="/perfil"');
   });
 
   it('ya no existe la sección de reglas aprendidas', () => {
@@ -102,7 +110,14 @@ describe('reportes según el rol', () => {
 });
 
 describe('login', () => {
-  it('sin sesión, cualquier sección redirige a /login', async () => {
+  it('la primera vez, sin sesión, se muestran los primeros pasos', async () => {
+    const router = await load('/reportes');
+    expect(router.state.location.pathname).toBe('/bienvenida');
+    expect(await render('/bienvenida')).toContain('Tu tiempo se registra solo');
+  });
+
+  it('después, sin sesión, cualquier sección redirige a /login', async () => {
+    markWelcomeSeen();
     const router = await load('/reportes');
     expect(router.state.location.pathname).toBe('/login');
   });

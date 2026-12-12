@@ -95,6 +95,8 @@ model User {
   agentSession       AgentSession?
   webLoginCodes      WebLoginCode[]
   privacyAcceptances PrivacyAcceptance[]
+  avatar             UserAvatar?
+  aiUsage            AiUsage[]
   clientsResponsible Client[]
   events             Event[]
   blocks             Block[]
@@ -254,4 +256,31 @@ model PrivacyAcceptance {
   user User @relation(fields: [userId], references: [id])
 
   @@id([userId, version])
+}
+
+// Foto de perfil, opcional: un data URL pequeño. Aparte de User para no cargarla en cada consulta.
+model UserAvatar {
+  userId String @id @db.Uuid
+  image  String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// La IA del despacho: una sola fila, con la llave cifrada (ai/key-cipher.ts).
+model AiConfig {
+  id        String @id
+  provider  String
+  model     String
+  encrypted String
+}
+
+// Consultas a la IA de cada usuario por día local, para el tope diario.
+model AiUsage {
+  userId String   @db.Uuid
+  date   DateTime @db.Date
+  count  Int
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, date])
 }

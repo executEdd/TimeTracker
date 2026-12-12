@@ -46,6 +46,34 @@ describe('login y roles', () => {
     });
   });
 
+  it('cada quien cambia solo su foto de perfil, y los demás la ven', async () => {
+    const avatar = async (email: string, method = 'GET', image?: string) => {
+      const res = await fetch(`${base}/me/avatar`, {
+        method,
+        headers: {
+          authorization: `Bearer ${await tokenOf(email)}`,
+          'content-type': 'application/json',
+        },
+        ...(image === undefined ? {} : { body: JSON.stringify({ image }) }),
+      });
+      return { status: res.status, image: ((await res.json()) as { image?: unknown }).image };
+    };
+    const [me, other] = ['contador1@timetracker.test', 'contador2@timetracker.test'];
+    const image = 'data:image/webp;base64,UklGRg==';
+    expect(await avatar(me, 'PUT', image)).toEqual({ status: 200, image });
+    expect((await avatar(me)).image).toBe(image);
+    expect((await avatar(other)).image).toBeNull();
+    const all = await fetch(`${base}/avatars`, {
+      headers: { authorization: `Bearer ${await tokenOf(other)}` },
+    });
+    expect(await all.json()).toContainEqual({ user_id: expect.any(String), image });
+    for (const bad of ['https://otro.sitio/x.png', 'data:image/svg+xml;base64,PHN2Zz4=']) {
+      expect((await avatar(me, 'PUT', bad)).status).toBe(400);
+    }
+    expect((await avatar(me, 'DELETE')).image).toBeNull();
+    expect((await avatar(me)).image).toBeNull();
+  });
+
   it('contador1 recibe 403 en GET /users', async () => {
     expect((await getUsers(await tokenOf('contador1@timetracker.test'))).status).toBe(403);
   });

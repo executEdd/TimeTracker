@@ -24,7 +24,7 @@ use timetracker_common::config::AgentConfig;
 use timetracker_session_core::schedule::Schedule;
 use timetracker_session_core::storage::{protect, unprotect};
 
-use crate::privacy;
+use crate::{privacy, tray};
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
 const LOGOUT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -129,11 +129,11 @@ impl Auth {
     }
 
     /// Tiempo sin actividad antes de preguntar (spec §5.1): el que fijó el administrador en Ajustes
-    /// si ya llegó del backend, si no el de `config.json`. Siempre entre 3 y 10 minutos.
+    /// si ya llegó del backend, si no el de `config.json`. Siempre entre 1 y 10 minutos.
     pub fn idle_threshold(&self) -> Duration {
         match self.settings().as_ref() {
             None => self.config.idle_threshold(),
-            Some(s) => Duration::from_secs(s.idle_threshold_minutes.clamp(3, 10) * 60),
+            Some(s) => Duration::from_secs(s.idle_threshold_minutes.clamp(1, 10) * 60),
         }
     }
 
@@ -218,6 +218,8 @@ pub async fn login(app: &AppHandle, email: &str, password: &str) -> Result<Sessi
     let user = session.user.clone();
     // Antes de guardar la sesión: no se captura nada de quien entra hasta saber que aceptó el aviso.
     privacy::reset(app);
+    // Cada quien enciende su registro.
+    tray::set_paused(app, true);
     app.state::<Auth>().save(session);
     tracing::info!("sesión iniciada");
     notify(app, Some(user.clone()));
@@ -516,11 +518,11 @@ mod tests {
         };
         set(8);
         assert_eq!(auth.idle_threshold(), Duration::from_secs(8 * 60));
-        // Siempre entre 3 y 10 minutos (spec §5.1), aunque el backend mande otra cosa.
+        // Siempre entre 1 y 10 minutos (spec §5.1), aunque el backend mande otra cosa.
         set(30);
         assert_eq!(auth.idle_threshold(), Duration::from_secs(10 * 60));
-        set(1);
-        assert_eq!(auth.idle_threshold(), Duration::from_secs(3 * 60));
+        set(0);
+        assert_eq!(auth.idle_threshold(), Duration::from_secs(60));
         fs::remove_dir_all(dir).unwrap();
     }
 

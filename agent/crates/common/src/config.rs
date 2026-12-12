@@ -18,13 +18,13 @@ const DEFAULT_API_URL: &str = match option_env!("TIMETRACKER_API_URL") {
 pub struct AgentConfig {
     /// URL base del backend (NestJS).
     pub api_base_url: String,
-    /// Minutos sin actividad antes de preguntar. Por defecto 5; se acepta de 3 a 10.
+    /// Minutos sin actividad antes de preguntar. Por defecto 5; se acepta de 1 a 10.
     pub idle_threshold_minutes: u64,
 }
 
 impl AgentConfig {
     pub fn idle_threshold(&self) -> Duration {
-        Duration::from_secs(self.idle_threshold_minutes.clamp(3, 10) * 60)
+        Duration::from_secs(self.idle_threshold_minutes.clamp(1, 10) * 60)
     }
 }
 
@@ -52,11 +52,11 @@ mod tests {
     }
 
     #[test]
-    fn el_umbral_de_inactividad_queda_entre_3_y_10_minutos() {
+    fn el_umbral_de_inactividad_queda_entre_1_y_10_minutos() {
         let mut config = AgentConfig::default();
         assert_eq!(config.idle_threshold(), Duration::from_secs(5 * 60));
-        config.idle_threshold_minutes = 1;
-        assert_eq!(config.idle_threshold(), Duration::from_secs(3 * 60));
+        config.idle_threshold_minutes = 0;
+        assert_eq!(config.idle_threshold(), Duration::from_secs(60));
         config.idle_threshold_minutes = 30;
         assert_eq!(config.idle_threshold(), Duration::from_secs(10 * 60));
     }

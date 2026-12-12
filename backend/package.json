@@ -42,6 +42,7 @@
     "class-validator": "0.15.1",
     "grammy": "1.48.0",
     "helmet": "9.0.0",
+    "openai": "7.72.0",
     "passport": "^0.7.0",
     "passport-jwt": "4.0.1",
     "pg": "8.23.1",

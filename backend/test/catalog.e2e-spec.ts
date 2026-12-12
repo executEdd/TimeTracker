@@ -40,8 +40,10 @@ describe('catálogo de solo lectura', () => {
   it('GET /catalog/processes trae las 14 actividades en orden', async () => {
     const res = await get('/catalog/processes');
     expect(res.status).toBe(200);
-    const processes = (await res.json()) as { code: number }[];
-    expect(processes.map((p) => p.code)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+    const processes = (await res.json()) as { code: number; name: string }[];
+    // Otra suite crea los suyos ("E2E …") a la vez.
+    const codes = processes.filter((p) => !p.name.startsWith('E2E ')).map((p) => p.code);
+    expect(codes).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
   });
 
   it('sin token responde 401', async () => {

@@ -8,7 +8,7 @@ const agent = vi.hoisted(() => ({
   commands: {
     dashboardToken: vi.fn(),
     dashboardTokenRejected: vi.fn(),
-    openPanel: vi.fn(),
+    login: vi.fn(),
   },
   events: { sessionChanged: { listen: vi.fn() }, privacyChanged: { listen: vi.fn() } },
 }));
@@ -74,14 +74,22 @@ describe('ventana Dashboard del agente', () => {
     expect(html).not.toContain('aria-label="Salir"');
   });
 
-  it('sin sesión manda a entrar en la bandeja, sin pedir la contraseña aquí', async () => {
+  it('sin sesión muestra los primeros pasos y después pide la contraseña aquí', async () => {
     agent.commands.dashboardToken.mockResolvedValue(null);
     const { routes } = await openWindow();
-    const { html, router } = await render(routes, '/revision');
-    expect(router.state.location.pathname).toBe('/login');
-    expect(html).toContain('Inicia sesión en TimeTracker');
-    expect(html).not.toContain('type="password"');
+    const { router } = await render(routes, '/revision');
+    expect(router.state.location.pathname).toBe('/bienvenida');
+    expect((await render(routes, '/login')).html).toContain('type="password"');
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('entra con la sesión del agente y, si falla, dice por qué', async () => {
+    const { desktopLogin } = await import('./bridge');
+    agent.commands.login.mockResolvedValueOnce({ name: 'Contador Uno' });
+    expect(await desktopLogin('c1@despacho.mx', 'clave')).toBeNull();
+    expect(agent.commands.login).toHaveBeenCalledWith('c1@despacho.mx', 'clave');
+    agent.commands.login.mockRejectedValueOnce('Correo o contraseña incorrectos');
+    expect(await desktopLogin('c1@despacho.mx', 'x')).toBe('Correo o contraseña incorrectos');
   });
 
   it('sin conexión lo dice, en vez de pedir que entre', async () => {

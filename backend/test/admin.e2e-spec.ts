@@ -1,7 +1,8 @@
 // Catálogo, usuarios, tarifas y ajustes (B7). Requiere la base migrada y con el seed.
 import 'dotenv/config';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ServiceUnavailableException, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { AiClient } from '../src/ai/ai.client';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma.service';
 
@@ -10,11 +11,24 @@ describe('administración (B7)', () => {
   let prisma: PrismaService;
   let base: string;
   const token: Record<string, string> = {};
+  // La IA se simula: ninguna prueba sale a internet.
+  const KEY = 'sk-prueba-e2e-000-WXYZ';
+  const ai = {
+    serverKey: false,
+    models: async () => [{ id: 'm-grande' }, { id: 'm-mini' }, { id: 'm-audio' }],
+    test: async ({ key }: { key: string }) => {
+      if (key !== KEY) throw new ServiceUnavailableException('La llave de la IA no es válida');
+    },
+    withTools: jest.fn(async () => 'Listo'),
+  };
   // Los ajustes que ya tenía la base (los del seed): se quitan para probar y al final se devuelven.
   let previous: { key: string; value: string }[] = [];
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AiClient)
+      .useValue(ai)
+      .compile();
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
     await app.listen(0);
@@ -64,6 +78,8 @@ describe('administración (B7)', () => {
     capture_schedule: { days: [1], start: '08:00', end: '19:00' },
     retention_days: 90,
     privacy_notice: firm,
+    ai_shared: false,
+    ai_daily_limit: 3,
   };
 
   const client = {
@@ -178,9 +194,11 @@ describe('administración (B7)', () => {
       capture_schedule: { days: [1, 2, 3, 4, 5], start: '08:00', end: '19:00' },
       retention_days: 90,
       privacy_notice: { firm_name: '', address: '', contact_email: '', full_notice_url: '' },
+      ai_shared: false,
+      ai_daily_limit: 50,
     };
     expect((await call('contador1', 'GET', '/settings')).body).toEqual(defaults);
-    const bad = { ...defaults, idle_threshold_minutes: 2 };
+    const bad = { ...defaults, idle_threshold_minutes: 0 };
     expect((await call('admin', 'PUT', '/settings', bad)).status).toBe(400);
     const ok = {
       idle_threshold_minutes: 7,
@@ -188,6 +206,8 @@ describe('administración (B7)', () => {
       capture_schedule: { days: [1, 6], start: '09:30', end: '00:00' },
       retention_days: 365,
       privacy_notice: firm,
+      ai_shared: true,
+      ai_daily_limit: 5,
     };
     expect((await call('admin', 'PUT', '/settings', ok)).body).toEqual(ok);
     expect((await call('contador1', 'GET', '/settings')).body).toEqual(ok);
@@ -251,5 +271,88 @@ describe('administración (B7)', () => {
     });
     expect((await status('contador1')).body.accepted_at).toBeNull();
     expect((await accept('contador1', notice.version)).status).toBe(409);
+  });
+
+  describe('IA del despacho', () => {
+    const config = { provider: 'openai', model: 'm-mini', key: KEY };
+    const ask = (who: string) =>
+      call(who, 'POST', '/ai/ask', { question: '¿Cuántas horas llevo?' });
+    const enabled = async (who: string) => (await call(who, 'GET', '/ai/status')).body.enabled;
+    const clean = async () => {
+      await prisma.aiConfig.deleteMany();
+      await prisma.aiUsage.deleteMany();
+    };
+
+    beforeEach(async () => {
+      await clean();
+      ai.withTools.mockClear();
+      await call('admin', 'PUT', '/settings', settings);
+    });
+    afterAll(clean);
+
+    it('solo administración la configura', async () => {
+      expect((await call('contador1', 'GET', '/ai/config')).status).toBe(403);
+      expect((await call('contador1', 'PUT', '/ai/config', config)).status).toBe(403);
+      expect((await call('contador1', 'DELETE', '/ai/config')).status).toBe(403);
+    });
+
+    it('la llave se prueba, se guarda cifrada y nunca se devuelve', async () => {
+      const bad = { ...config, key: 'sk-esta-no-sirve' };
+      expect((await call('admin', 'PUT', '/ai/config', bad)).status).toBe(503);
+      expect(await prisma.aiConfig.count()).toBe(0);
+
+      const saved = { provider: 'openai', model: 'm-mini', last4: 'WXYZ' };
+      expect((await call('admin', 'PUT', '/ai/config', config)).body).toEqual(saved);
+      expect((await call('admin', 'GET', '/ai/config')).body).toEqual(saved);
+      expect((await prisma.aiConfig.findFirstOrThrow()).encrypted).not.toContain(KEY);
+    });
+
+    it('para cambiar de modelo sirve la llave guardada, pero no para otro proveedor', async () => {
+      const { key: _, ...noKey } = config;
+      expect(
+        (await call('admin', 'POST', '/ai/config/models', { provider: 'openai' })).status,
+      ).toBe(400);
+      await call('admin', 'PUT', '/ai/config', config);
+      expect(
+        (await call('admin', 'POST', '/ai/config/models', { provider: 'openai' })).body,
+      ).toEqual({
+        models: ['m-mini', 'm-grande'],
+        suggested: 'm-mini',
+      });
+      const other = await call('admin', 'PUT', '/ai/config', { ...noKey, model: 'm-grande' });
+      expect(other.body).toMatchObject({ model: 'm-grande', last4: 'WXYZ' });
+      expect(
+        (await call('admin', 'PUT', '/ai/config', { ...noKey, provider: 'gemini' })).status,
+      ).toBe(400);
+    });
+
+    it('el equipo la usa solo con el interruptor encendido', async () => {
+      expect((await ask('admin')).status).toBe(503);
+      await call('admin', 'PUT', '/ai/config', config);
+      expect([await enabled('admin'), await enabled('contador1')]).toEqual([true, false]);
+      expect((await ask('contador1')).status).toBe(403);
+      expect(ai.withTools).not.toHaveBeenCalled();
+
+      await call('admin', 'PUT', '/settings', { ...settings, ai_shared: true });
+      expect(await enabled('contador1')).toBe(true);
+      expect((await ask('contador1')).body).toEqual({ answer: 'Listo' });
+      expect(ai.withTools.mock.lastCall).toContainEqual({
+        provider: 'openai',
+        model: 'm-mini',
+        key: KEY,
+      });
+    });
+
+    it('el tope diario es por persona, aguanta consultas a la vez y no cuenta las que fallan', async () => {
+      await call('admin', 'PUT', '/ai/config', config);
+      await call('admin', 'PUT', '/settings', { ...settings, ai_shared: true });
+      ai.withTools.mockRejectedValueOnce(new ServiceUnavailableException('ocupada'));
+      expect((await ask('contador1')).status).toBe(503);
+
+      const many = await Promise.all(Array.from({ length: 8 }, () => ask('contador1')));
+      expect(many.filter((r) => r.status === 200)).toHaveLength(settings.ai_daily_limit);
+      expect(many.find((r) => r.status === 429)?.body.message).toContain('tope de 3');
+      expect((await ask('admin')).status).toBe(200);
+    });
   });
 });

@@ -478,13 +478,15 @@ const settings: Settings = {
     contact_email: 'privacidad@despacho.test',
     full_notice_url: '',
   },
+  ai_shared: true,
+  ai_daily_limit: 50,
 };
 
 export function updateMockSettings(input: Settings): MockResult<Settings> {
   const { idle_threshold_minutes: idle, workday_hours: hours, capture_schedule } = input;
   const { retention_days: retention } = input;
-  if (!Number.isInteger(idle) || idle < 3 || idle > 10)
-    return fail(400, 'El umbral de inactividad va de 3 a 10 minutos');
+  if (!Number.isInteger(idle) || idle < 1 || idle > 10)
+    return fail(400, 'El umbral de inactividad va de 1 a 10 minutos');
   if (!(hours >= 1 && hours <= 12)) return fail(400, 'La jornada va de 1 a 12 horas');
   const { days, start, end } = capture_schedule;
   if (days.length === 0) return fail(400, 'Elige al menos un día');
@@ -492,9 +494,13 @@ export function updateMockSettings(input: Settings): MockResult<Settings> {
     return fail(400, 'El horario debe terminar después de la hora de inicio');
   if (!Number.isInteger(retention) || retention < 30 || retention > 1825)
     return fail(400, 'El detalle se conserva de 30 a 1825 días');
+  if (!Number.isInteger(input.ai_daily_limit) || input.ai_daily_limit < 1)
+    return fail(400, 'El tope diario va de 1 a 1000 consultas');
   Object.assign(settings, input);
   return { data: { ...settings } };
 }
+
+let mockAvatar: string | null = null;
 
 // Aviso de privacidad: se acepta una vez por usuario y versión, y se recuerda en este navegador.
 const PRIVACY_KEY = 'mock.privacy';
@@ -560,6 +566,16 @@ export const mockMiddleware: Middleware = {
       }
       case 'GET /me':
         return user ? json(user) : json({ message: 'Sin sesión' }, 401);
+      case 'GET /avatars':
+        return json(user && mockAvatar ? [{ user_id: user.id, image: mockAvatar }] : []);
+      case 'GET /me/avatar':
+        return json({ image: mockAvatar });
+      case 'PUT /me/avatar':
+        mockAvatar = (await request.json()).image;
+        return json({ image: mockAvatar });
+      case 'DELETE /me/avatar':
+        mockAvatar = null;
+        return json({ image: null });
       case 'GET /me/privacy':
         return user ? reply(mockPrivacy(user.id)) : json({ message: 'Sin sesión' }, 401);
       case 'POST /me/privacy':

@@ -8,15 +8,13 @@ const TIMEOUT_MS = 10_000;
 export type DesktopStatus = 'ready' | 'signed-out' | 'offline';
 let status: DesktopStatus = 'signed-out';
 
-/** Cómo terminó el arranque: /login lo usa para decir si falta entrar o si no hay conexión. */
+/** Cómo terminó el arranque: /login lo usa para pedir la contraseña o decir que no hay conexión. */
 export const desktopStatus = () => status;
 
 export async function connectDesktop(): Promise<void> {
   try {
-    // Al entrar o salir en la bandeja, la página arranca de nuevo con la sesión que haya.
+    // Al entrar o salir, la página arranca de nuevo con la sesión que haya.
     await events.sessionChanged.listen(() => window.location.reload());
-    // Igual si el aviso de privacidad se acepta en la bandeja, o si hay uno nuevo.
-    await events.privacyChanged.listen(() => window.location.reload());
 
     const token = await commands.dashboardToken();
     if (!token) {

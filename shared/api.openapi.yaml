@@ -340,6 +340,73 @@ paths:
         "409":
           description: El aviso cambió mientras lo leía; hay que mostrar el nuevo
 
+  /avatars:
+    get:
+      summary: Fotos de los usuarios activos (cualquier usuario)
+      operationId: listAvatars
+      responses:
+        "200":
+          description: Solo quienes tienen foto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [user_id, image]
+                  properties:
+                    user_id:
+                      type: string
+                      format: uuid
+                    image:
+                      type: string
+
+  /me/avatar:
+    get:
+      summary: Foto de perfil del usuario
+      operationId: getAvatar
+      responses:
+        "200":
+          description: La foto, o null si no tiene
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+    put:
+      summary: Cambia la foto de perfil
+      operationId: saveAvatar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  maxLength: 100000
+                  description: Data URL en base64 de una imagen WebP, PNG o JPEG
+      responses:
+        "200":
+          description: Foto guardada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+        "400":
+          description: No es una imagen admitida o pesa demasiado
+    delete:
+      summary: Quita la foto de perfil
+      operationId: deleteAvatar
+      responses:
+        "200":
+          description: Sin foto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Avatar"
+
   /me/telegram-link:
     post:
       summary: Código de un solo uso para vincular Telegram
@@ -1000,10 +1067,106 @@ paths:
                 items:
                   $ref: "#/components/schemas/ReworkRow"
 
+  /ai/config:
+    get:
+      summary: La IA del despacho (ADMIN o SUPERUSER)
+      operationId: getAiConfig
+      responses:
+        "200":
+          description: Proveedor, modelo y final de la llave
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "403":
+          description: Sin permiso
+    put:
+      summary: Cambia la IA del despacho, después de probarla (ADMIN o SUPERUSER)
+      operationId: saveAiConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, model]
+              properties:
+                provider:
+                  $ref: "#/components/schemas/AiProvider"
+                model:
+                  type: string
+                key:
+                  type: string
+                  description: Sin ella se conserva la guardada, si es del mismo proveedor
+      responses:
+        "200":
+          description: Guardada, cifrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "400":
+          description: Falta la llave o un dato está mal escrito
+        "403":
+          description: Sin permiso
+        "502":
+          description: Ese modelo no sirve para Conti
+        "503":
+          description: La llave no es válida, no tiene crédito o no hay conexión
+    delete:
+      summary: Quita la IA del despacho (ADMIN o SUPERUSER)
+      operationId: deleteAiConfig
+      responses:
+        "200":
+          description: Lo que queda (nada, o la llave del servidor)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiConfig"
+        "403":
+          description: Sin permiso
+
+  /ai/config/models:
+    post:
+      summary: Modelos que se pueden usar con una llave (ADMIN o SUPERUSER)
+      operationId: listAiModels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider:
+                  $ref: "#/components/schemas/AiProvider"
+                key:
+                  type: string
+                  description: Sin ella se usa la guardada, si es del mismo proveedor
+      responses:
+        "200":
+          description: Del más nuevo al más viejo, y uno económico sugerido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [models, suggested]
+                properties:
+                  models:
+                    type: array
+                    items:
+                      type: string
+                  suggested:
+                    type: [string, "null"]
+        "403":
+          description: Sin permiso
+        "503":
+          description: La llave no es válida o no hay conexión
+
   /ai/status:
     get:
-      summary: Si la IA está configurada en este servidor (decisión 010)
-      description: Sin llave de la API de Claude, `enabled` es false y la web oculta las funciones de IA.
+      summary: Si el usuario puede usar la IA del despacho (decisiones 010 y 016)
+      description: La IA está apagada (`enabled` en false) si no hay llave o si administración no la activó para el equipo.
       operationId: aiStatus
       responses:
         "200":
@@ -1323,6 +1486,32 @@ components:
         role:
           $ref: "#/components/schemas/Role"
 
+    AiProvider:
+      type: string
+      enum: [anthropic, openai, gemini, openrouter]
+
+    AiConfig:
+      type: object
+      description: La IA del despacho; todo en null si no hay. La llave nunca se devuelve.
+      required: [provider, model, last4]
+      properties:
+        provider:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AiProvider"
+        model:
+          type: [string, "null"]
+        last4:
+          type: [string, "null"]
+          description: Final de la llave; null si es la del servidor (ANTHROPIC_API_KEY)
+
+    Avatar:
+      type: object
+      required: [image]
+      properties:
+        image:
+          type: [string, "null"]
+
     UserRef:
       type: object
       required: [id, name]
@@ -1408,11 +1597,17 @@ components:
     Settings:
       type: object
       required:
-        [idle_threshold_minutes, workday_hours, capture_schedule, retention_days, privacy_notice]
+        - idle_threshold_minutes
+        - workday_hours
+        - capture_schedule
+        - retention_days
+        - privacy_notice
+        - ai_shared
+        - ai_daily_limit
       properties:
         idle_threshold_minutes:
-          type: number
-          minimum: 3
+          type: integer
+          minimum: 1
           maximum: 10
         workday_hours:
           type: number
@@ -1429,6 +1624,14 @@ components:
             eventos). Después se borra solo, sin vuelta atrás. Los bloques no se borran.
         privacy_notice:
           $ref: "#/components/schemas/PrivacyNoticeSettings"
+        ai_shared:
+          type: boolean
+          description: Si todo el equipo usa la IA del despacho o solo administración
+        ai_daily_limit:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: Consultas a la IA por persona y día
 
     PrivacyNoticeSettings:
       type: object
@@ -1859,8 +2062,7 @@ components:
         enabled:
           type: boolean
         model:
-          type: string
-          example: claude-haiku-5-5
+          type: [string, "null"]
 
     AiSuggestion:
       type: object

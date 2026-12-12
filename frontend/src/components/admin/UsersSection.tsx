@@ -7,6 +7,7 @@ import { ROLE_LABELS, ROLES } from '../../auth/roles';
 import { getSession, type Role } from '../../auth/session';
 import { messageOf } from '../../lib/errors';
 import Alert from '../ui/Alert';
+import Avatar from '../ui/Avatar';
 import Button from '../ui/Button';
 import Card from '../ui/Card';
 import { Checkbox, Field, Input, Select } from '../ui/controls';
@@ -18,6 +19,7 @@ const EMPTY: NewUserInput = { name: '', email: '', role: 'OPERATOR', password: '
 
 export default function UsersSection() {
   const [users, setUsers] = useState<UserRow[] | null>(null);
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<NewUserInput>(EMPTY);
   const myId = getSession()?.user.id;
@@ -30,6 +32,13 @@ export default function UsersSection() {
 
   useEffect(() => {
     load();
+    // Sin las fotos se ven las iniciales.
+    api
+      .GET('/avatars')
+      .then(
+        ({ data }) => data && setAvatars(Object.fromEntries(data.map((a) => [a.user_id, a.image]))),
+      )
+      .catch(() => {});
   }, [load]);
 
   async function run(call: Promise<{ error?: unknown }>) {
@@ -70,7 +79,12 @@ export default function UsersSection() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id} className={cx(!u.active && 'text-ink-3')}>
-                  <td className="font-medium">{u.name}</td>
+                  <td className="font-medium">
+                    <span className="flex items-center gap-2.5">
+                      <Avatar name={u.name} image={avatars[u.id]} className="size-7 text-xs" />
+                      {u.name}
+                    </span>
+                  </td>
                   <td className="text-ink-2">{u.email}</td>
                   <td>
                     <Select

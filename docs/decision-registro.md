@@ -104,3 +104,26 @@ Cada entrada: fecha, decisión, motivo y estado.
 
 **Motivo:** la LFPDPPP pide informar antes de recabar (art. 16) y no guardar los datos más de lo necesario (art. 10). El detalle sirve para revisar y corregir el día; la rentabilidad sale de los bloques.
 **Estado:** aceptada. El texto y los plazos los debe validar un abogado. La aceptación bloquea la captura en el agente; el backend no rechaza los eventos de quien no ha aceptado.
+
+## 016 · La IA la elige y la paga el despacho · 2026-12-12
+
+**Decisión:** Conti usa una sola llave, del despacho. La ponen `ADMIN` o `SUPERUSER` al entrar por primera vez (paso opcional) o en Ajustes, y puede ser de **Claude, ChatGPT, Gemini u OpenRouter**. Los modelos se piden al proveedor con esa llave y se sugiere uno económico. Antes de guardarla se hace una prueba real (JSON y herramientas).
+- **Quién la usa:** siempre administración. Los demás, solo si está encendido "Todo el equipo puede usarla" (`ai_shared`, apagado al inicio). Se exige en el backend, y cada quien ve lo que su rol permite.
+- **Tope:** `ai_daily_limit` consultas por persona y día (50 al inicio). Una consulta que falla no cuenta.
+- **La llave** se guarda cifrada (AES-256-GCM, clave derivada de `JWT_SECRET`) y la API nunca la devuelve. `ANTHROPIC_API_KEY` en el servidor sigue sirviendo como respaldo, con las mismas reglas.
+- **Direcciones fijas:** no se acepta escribir la de otra API, para que el backend no llame a donde alguien le diga.
+
+**Motivo:** cada despacho ya paga una IA distinta, y con llaves personales los datos de los clientes pasarían por las cuentas de los empleados.
+**Estado:** aceptada. Amplía la 010, que solo contemplaba Claude. Elegir otro proveedor cambia quién recibe los datos: hay que ponerlo en el aviso de privacidad y que el abogado lo revise. OpenRouter puede llevarlos a otros países según el modelo. Cambiar `JWT_SECRET` obliga a poner la llave otra vez.
+
+## 017 · Perfil de usuario · 2026-12-12
+
+**Decisión:** cada usuario tiene "Mi perfil", con una foto opcional que ven todos los usuarios (`UserAvatar`) y preferencias visuales (color, animaciones, burbuja de Conti) que se quedan en cada equipo.
+**Motivo:** reconocer a cada quien y ajustar la vista sin tocar cómo se registra el tiempo.
+**Estado:** aceptada.
+
+## 018 · Primeros pasos, login en la app y registro en pausa al abrir · 2026-12-12
+
+**Decisión:** la primera vez, la app muestra los primeros pasos (`/bienvenida`) y termina en el login. La sesión se inicia en la ventana Dashboard; la bandeja ya no pide la contraseña. Al aceptar el aviso se abre el panel del agente, que **empieza siempre en pausa**: el usuario enciende el registro cada vez que abre el agente. Solo sigue registrando por su cuenta si se reinició para actualizarse mientras lo hacía. El umbral de inactividad va de 1 a 10 minutos.
+**Motivo:** que se entienda qué hace el sistema antes de usarlo y que nada se registre sin que el usuario lo encienda.
+**Estado:** aceptada. Si alguien olvida encenderlo, ese tiempo no se registra.
