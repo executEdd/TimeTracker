@@ -28,7 +28,7 @@ import { messageOf } from '../../lib/errors';
 import Aura, { type AuraState } from '../aura/Aura';
 import { cx } from '../ui/cx';
 import IconButton from '../ui/IconButton';
-import { base } from '../ui/motion';
+import { base, fast } from '../ui/motion';
 import AiText from './AiText';
 
 const TEASER_KEY = 'conti.teaser';
@@ -181,17 +181,17 @@ export default function ContiChat() {
           <m.section
             role="dialog"
             aria-label="Chat con Conti"
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            initial={{ opacity: 0, y: 12, scale: 0.92 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
+            exit={{ opacity: 0, y: 12, scale: 0.92, transition: fast }}
             transition={base}
             style={{ transformOrigin: '100% 100%' }}
-            className="flex h-[min(620px,calc(100vh-8rem))] w-[400px] flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-2xl shadow-black/50"
+            className="material-thick flex h-[min(620px,calc(100vh-8rem))] w-[400px] flex-col overflow-hidden rounded-3xl border border-line-strong"
           >
-            <header className="flex items-center gap-3 border-line border-b bg-raised/40 px-4 py-3">
+            <header className="flex items-center gap-3 border-line border-b px-4 py-3">
               <Aura state={face} size={48} />
               <div className="min-w-0 flex-1">
-                <p className="font-medium">Conti</p>
+                <p className="font-semibold tracking-[-0.01em]">Conti</p>
                 <p className="truncate text-ink-3 text-xs">
                   {asking ? 'Buscando en tus reportes…' : 'Tu asistente de reportes · IA'}
                 </p>
@@ -219,7 +219,7 @@ export default function ContiChat() {
                       key={example}
                       type="button"
                       onClick={() => ask(example)}
-                      className="rounded-full border border-accent/30 bg-accent/5 px-3 py-1.5 text-left text-accent text-xs transition-colors hover:bg-accent/15"
+                      className="rounded-full border border-accent/30 bg-accent/5 px-3 py-1.5 text-left text-accent text-xs transition hover:bg-accent/15 active:scale-[0.97]"
                     >
                       {example}
                     </button>
@@ -258,7 +258,7 @@ export default function ContiChat() {
             </ol>
 
             <form onSubmit={submit} className="border-line border-t p-3">
-              <div className="flex items-end gap-2 rounded-xl border border-line bg-raised px-3 py-2 focus-within:border-accent/50">
+              <div className="control flex h-auto items-end gap-2 rounded-2xl py-2 pr-2">
                 <textarea
                   ref={inputRef}
                   aria-label="Tu pregunta para Conti"
@@ -277,8 +277,9 @@ export default function ContiChat() {
                   aria-label="Enviar"
                   title="Enviar (Enter)"
                   disabled={asking || question.trim().length < 2}
-                  whileTap={{ scale: 0.92 }}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-page transition-opacity disabled:opacity-30"
+                  whileTap={{ scale: 0.9 }}
+                  transition={fast}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-page transition-opacity disabled:opacity-30"
                 >
                   <SendHorizontal size={16} strokeWidth={2} />
                 </m.button>
@@ -297,10 +298,11 @@ export default function ContiChat() {
             <m.button
               type="button"
               onClick={toggle}
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 8 }}
+              initial={{ opacity: 0, x: 8, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 8, scale: 0.96 }}
               transition={base}
+              style={{ transformOrigin: '100% 50%' }}
               className="relative rounded-2xl bg-ink px-4 py-2.5 font-medium text-page text-sm shadow-lg shadow-black/30"
             >
               ¿Te ayudo con tus reportes?
@@ -318,7 +320,8 @@ export default function ContiChat() {
           aria-expanded={open}
           title={open ? 'Cerrar' : 'Pregúntale a Conti'}
           whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          whileTap={{ scale: 0.94 }}
+          transition={fast}
           className={cx(
             'grid size-16 place-items-center rounded-full bg-surface transition-colors',
             open ? 'border border-line-strong' : 'ai-glow',
@@ -345,18 +348,24 @@ function Bubble({
   children: ReactNode;
 }) {
   return (
-    <li className={cx('flex', from === 'user' ? 'justify-end' : 'justify-start')}>
+    <m.li
+      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={base}
+      style={{ transformOrigin: from === 'user' ? '100% 100%' : '0% 100%' }}
+      className={cx('flex', from === 'user' ? 'justify-end' : 'justify-start')}
+    >
       <div
         className={cx(
           'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed',
           from === 'user'
             ? 'rounded-br-md bg-accent/15 text-ink'
-            : 'rounded-bl-md border border-line bg-raised/60',
+            : 'rounded-bl-md border border-line bg-raised/70',
           failed && 'opacity-60',
         )}
       >
         {children}
       </div>
-    </li>
+    </m.li>
   );
 }

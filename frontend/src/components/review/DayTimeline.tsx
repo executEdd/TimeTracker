@@ -9,7 +9,7 @@ import { useState } from 'react';
 import type { Block } from '../../api/types';
 import { colorOf, effectiveSeconds, nameOf } from '../../lib/blocks';
 import { formatHM } from '../../lib/time';
-import { ease } from '../ui/motion';
+import { base, ease } from '../ui/motion';
 import HourTimeline from './HourTimeline';
 
 // Para llevar etiqueta, un tramo necesita medir al menos MIN_SEGMENT (en % de la barra) y su
@@ -107,7 +107,7 @@ export default function DayTimeline({
           initial={{ opacity: 0, y: 6, filter: 'blur(2px)' }}
           animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
           exit={{ opacity: 0, y: -6, filter: 'blur(2px)' }}
-          transition={{ duration: 0.35, ease }}
+          transition={base}
         >
           {mode === 'activity' ? (
             <ActivityView blocks={blocks} workdaySeconds={workdaySeconds} />
@@ -149,7 +149,7 @@ function ActivityView({ blocks, workdaySeconds }: { blocks: Block[]; workdaySeco
               style={{ backgroundColor: colorOf(s.block), opacity: dim(s.block.id) }}
               initial={false}
               animate={{ left: `${s.start}%`, width: `${s.width}%` }}
-              transition={{ duration: 0.5, ease }}
+              transition={base}
             />
           ))}
         </m.div>
@@ -181,35 +181,40 @@ function ActivityView({ blocks, workdaySeconds }: { blocks: Block[]; workdaySeco
             (s.labelWidth > 0 || hovered === s.block.id) && (
               <m.div
                 key={s.block.id}
-                className="absolute space-y-0.5"
+                className="absolute"
                 style={{
                   left: `${s.start}%`,
                   top: s.row === 0 ? 0 : 46,
                   maxWidth: s.labelWidth > 0 ? `${s.labelWidth}%` : undefined,
                 }}
                 initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: dim(s.block.id), y: 0 }}
-                transition={{ duration: 0.3, ease, delay: 0.5 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...base, delay: s.labelWidth > 0 ? 0.5 : 0 }}
               >
-                <p className="text-xs tabular-nums">
-                  <span
-                    className={`font-medium ${s.block.client_id === null ? 'text-warn' : 'text-ink'}`}
-                  >
-                    {formatHM(s.seconds)}
-                  </span>
-                  <span className="text-ink-3"> · {s.percent}%</span>
-                </p>
-                <p className="flex items-center gap-1.5 text-sm">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: colorOf(s.block) }}
-                  />
-                  <span
-                    className={`truncate ${s.block.client_id === null ? 'text-warn' : 'text-ink'}`}
-                  >
-                    {nameOf(s.block)}
-                  </span>
-                </p>
+                <div
+                  className="space-y-0.5 transition-opacity"
+                  style={{ opacity: dim(s.block.id) }}
+                >
+                  <p className="text-xs tabular-nums">
+                    <span
+                      className={`font-medium ${s.block.client_id === null ? 'text-warn' : 'text-ink'}`}
+                    >
+                      {formatHM(s.seconds)}
+                    </span>
+                    <span className="text-ink-3"> · {s.percent}%</span>
+                  </p>
+                  <p className="flex items-center gap-1.5 text-sm">
+                    <span
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: colorOf(s.block) }}
+                    />
+                    <span
+                      className={`truncate ${s.block.client_id === null ? 'text-warn' : 'text-ink'}`}
+                    >
+                      {nameOf(s.block)}
+                    </span>
+                  </p>
+                </div>
               </m.div>
             ),
         )}

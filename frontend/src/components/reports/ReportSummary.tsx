@@ -124,8 +124,8 @@ function Alerts({ alerts }: { alerts: ReportAlert[] }) {
     );
   }
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="font-medium text-sm">Para revisar</h2>
+    <div className="surface-edge rounded-2xl border border-line bg-surface p-5">
+      <h2 className="font-semibold text-sm">Para revisar</h2>
       <ul className="mt-3 space-y-2">
         {alerts.map((a) => {
           const high = a.severity === 'high';

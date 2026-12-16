@@ -15,6 +15,10 @@
  *   speed       multiplicador de duración: 0.5 = el doble de rápido, 2 = la mitad de rápido   (por defecto: 1)
  *   follow      si está presente, los ojos siguen al cursor en reposo/escuchando
  *   no-shadow   si está presente, oculta la sombra del piso
+ *   look        "x y", cada uno de -1 a 1: hacia dónde mira ("0 1" = abajo). Gana a follow
+ *   eyes        closed | peek: cierra los ojos, o cierra uno y se asoma con el otro. Gana al estado
+ *   turn        grados que gira el cuerpo (negativo = hacia su izquierda), con transición
+ *   no-appear   si está presente, no crece al aparecer (p. ej. cuando llega volando de otra vista)
  *
  * MÉTODOS (JavaScript)
  *   el.setState('think')                 cambia la animación de forma permanente
@@ -60,6 +64,9 @@
   .scan{animation:crScan calc(2.6s*var(--k)) ease-in-out infinite}
   @keyframes crScan{0%,100%{transform:translate(-5px,-6px)}50%{transform:translate(6px,-6px)}}
   .look{transition:transform .12s ease-out}
+  [data-gaze] .look{transition:transform calc(.35s*var(--k)) ${EASE}}
+  .turn{transform-origin:100px 100px;transition:transform calc(.5s*var(--k)) ${EASE}}
+  [data-eyes=closed] .blink{animation:none}
 
   /* Adornos de cada estado: siempre dibujados, visibles solo en su estado. */
   .acc{opacity:0;transition:opacity calc(.4s*var(--k)) ease}
@@ -127,6 +134,7 @@
     smile: [100, 7.5, 92, 96.5],  // celebrando: media luna hacia arriba
     closed: [99, 6.5, 100, 102.5],// dormido: línea curva hacia abajo
     wide: [97, 8, 89, 105],       // alerta: ojos redondos
+    peek: [99, 5, 92.5, 105.5],   // asomándose: un ojo chico, a la altura de los cerrados
   };
   const EYE_OF = { idle: 'open', hello: 'open', talk: 'open', listen: 'tall', think: 'short', happy: 'smile', sleep: 'closed', alert: 'wide' };
   const LOOP_OF = { happy: 'jump', alert: 'shake' };
@@ -180,7 +188,7 @@
         <clipPath id="${id}k"><circle cx="100" cy="100" r="60"/></clipPath>
       </defs>
       ${floorShadow ? `<ellipse cx="100" cy="186" rx="38" ry="5" fill="#000" opacity=".22"/>` : ''}
-      <g class="float"><g class="act"><g class="tr">
+      <g class="float"><g class="act"><g class="tr"><g class="turn">
         ${ripples}${ring}
         ${core(40)}
         ${glass === 'solid' ? '' : thinking}
@@ -193,12 +201,12 @@
           <path class="eye" data-x="85.5" fill="${C.ivory}"/><path class="eye" data-x="114.5" fill="${C.ivory}"/>
         </g>${pupils}</g></g></g>
         ${mouth}${hello}${sparks}${zs}${badge}
-      </g></g></g>
+      </g></g></g></g>
     </svg>`;
   }
 
   class AuraCristal extends HTMLElement {
-    static get observedAttributes() { return ['state', 'size', 'background', 'radius', 'glass', 'speed', 'follow', 'no-shadow']; }
+    static get observedAttributes() { return ['state', 'size', 'background', 'radius', 'glass', 'speed', 'follow', 'no-shadow', 'look', 'eyes', 'turn']; }
     static get states() { return STATES.slice(); }
 
     constructor() {
@@ -217,7 +225,7 @@
       this._build();
       this._syncFollow();
       // Aparece una sola vez, con un crecimiento suave.
-      this._animate(this._root.querySelector('.act'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 450);
+      if (!this.hasAttribute('no-appear')) this._animate(this._root.querySelector('.act'), [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 450);
     }
     disconnectedCallback() { window.removeEventListener('mousemove', this._onMove); clearTimeout(this._timer); }
 
@@ -228,6 +236,9 @@
         this.dispatchEvent(new CustomEvent('aura-statechange', { detail: { state: this.state, previous: oldV || 'idle' }, bubbles: true }));
       } else if (name === 'glass' || name === 'no-shadow') this._build();
       else if (name === 'follow') this._syncFollow();
+      else if (name === 'look') this._applyLook();
+      else if (name === 'eyes') { this._svg.style.setProperty('--eye', '.4s'); this._applyEyes(); }
+      else if (name === 'turn') this._applyTurn();
       else this._applyVars();
     }
 
@@ -261,9 +272,12 @@
       this._box.innerHTML = render(this._id, this.getAttribute('glass') === 'solid' ? 'solid' : 'clear', !this.hasAttribute('no-shadow'));
       this._svg = this._box.querySelector('svg');
       this._look = this._box.querySelector('.look');
+      this._turn = this._box.querySelector('.turn');
       this._shown = null;
       this._loop = null;
       this._apply();
+      this._applyLook();
+      this._applyTurn();
     }
 
     _apply() {
@@ -278,18 +292,53 @@
       svg.dataset.s = to;
       if (gesture) this._animate(svg.querySelector('.tr'), gesture.kf, gesture.ms);
 
-      // Ojos: misma estructura de curvas, así la transición de d los transforma. Sin soporte
-      // para transicionar d (WebKitGTK), cambian de golpe, sin romper nada.
-      const [y, w, top, bottom] = EYE[EYE_OF[to]];
-      for (const eye of svg.querySelectorAll('.eye')) {
-        const d = eyePath(+eye.dataset.x, y, w, top, bottom);
-        eye.setAttribute('d', d);
-        eye.style.d = `path("${d}")`;
-      }
-      if (!['idle', 'listen'].includes(to) && this._look) this._look.removeAttribute('transform');
+      this._applyEyes();
+      if (!['idle', 'listen'].includes(to) && !this.hasAttribute('look')) this._setLook(0, 0);
 
       this._setLoop(svg.querySelector('.scanner'), to === 'think' ? 'scan' : null);
       this._setLoop(svg.querySelector('.act'), LOOP_OF[to] || null);
+    }
+
+    // Ojos: misma estructura de curvas, así la transición de d los transforma (también entre
+    // un ojo cerrado y uno que se asoma). Sin soporte para transicionar d (WebKitGTK), cambian
+    // de golpe, sin romper nada. `eyes` gana a la forma del estado.
+    _applyEyes() {
+      const svg = this._svg;
+      if (!svg) return;
+      const mode = this.getAttribute('eyes');
+      const own = EYE[EYE_OF[this._shown || this.state]];
+      const shapes = mode === 'closed' ? [EYE.closed, EYE.closed] : mode === 'peek' ? [EYE.closed, EYE.peek] : [own, own];
+      svg.dataset.eyes = mode === 'closed' || mode === 'peek' ? mode : '';
+      svg.querySelectorAll('.eye').forEach((eye, i) => {
+        const [y, w, top, bottom] = shapes[i];
+        const d = eyePath(+eye.dataset.x, y, w, top, bottom);
+        eye.setAttribute('d', d);
+        eye.style.d = `path("${d}")`;
+      });
+    }
+
+    // Mirada: desplaza los ojos hasta 8 de lado y 6 hacia arriba o abajo (unidades del dibujo).
+    _setLook(x, y) {
+      if (this._look) this._look.style.transform = x || y ? `translate(${(x * 8).toFixed(1)}px,${(y * 6).toFixed(1)}px)` : '';
+    }
+
+    _applyLook() {
+      const value = this.getAttribute('look');
+      if (!this._svg) return;
+      if (value === null) {
+        delete this._svg.dataset.gaze;
+        this._setLook(0, 0);
+        return;
+      }
+      const clamp = n => Math.max(-1, Math.min(1, Number.isFinite(n) ? n : 0));
+      const [x, y] = value.trim().split(/\s+/).map(Number);
+      this._svg.dataset.gaze = '';
+      this._setLook(clamp(x), clamp(y));
+    }
+
+    _applyTurn() {
+      const deg = parseFloat(this.getAttribute('turn')) || 0;
+      if (this._turn) this._turn.style.transform = deg ? `rotate(${deg}deg) translateX(${(deg * 0.3).toFixed(1)}px)` : '';
     }
 
     // Cambia el movimiento en bucle de `el` sin saltos: el anterior vuelve suave a reposo
@@ -316,15 +365,15 @@
     _syncFollow() {
       window.removeEventListener('mousemove', this._onMove);
       if (this.hasAttribute('follow')) window.addEventListener('mousemove', this._onMove, { passive: true });
-      else if (this._look) this._look.removeAttribute('transform');
+      else if (!this.hasAttribute('look')) this._setLook(0, 0);
     }
 
     _onMove(e) {
-      if (!this._look || !['idle', 'listen'].includes(this.state)) return;
+      if (!this._look || this.hasAttribute('look') || !['idle', 'listen'].includes(this.state)) return;
       const r = this.getBoundingClientRect();
       const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
       const d = Math.hypot(dx, dy) || 1, m = Math.min(1, d / 300);
-      this._look.setAttribute('transform', `translate(${(dx / d * 8 * m).toFixed(1)} ${(dy / d * 6 * m).toFixed(1)})`);
+      this._setLook(dx / d * m, dy / d * m);
     }
   }
 

@@ -1,5 +1,6 @@
 // Catálogo: clientes y actividades (el catálogo de actividades del despacho) con las reglas que usa la clasificación automática (spec §3).
 import { Pencil, Plus } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Client, ClientInput, Process, ProcessInput, UserRow } from '../api/types';
@@ -202,23 +203,27 @@ export default function Catalog() {
         )}
       </Reveal>
 
-      {editing?.tab === 'clients' && (
-        <ClientDialog
-          client={editing.item}
-          users={users}
-          error={error}
-          onSubmit={(input) => saveClient(editing.item?.id, input)}
-          onClose={() => setEditing(null)}
-        />
-      )}
-      {editing?.tab === 'processes' && (
-        <ProcessDialog
-          process={editing.item}
-          error={error}
-          onSubmit={(input) => saveProcess(editing.item?.id, input)}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      <AnimatePresence>
+        {editing?.tab === 'clients' && (
+          <ClientDialog
+            key="client"
+            client={editing.item}
+            users={users}
+            error={error}
+            onSubmit={(input) => saveClient(editing.item?.id, input)}
+            onClose={() => setEditing(null)}
+          />
+        )}
+        {editing?.tab === 'processes' && (
+          <ProcessDialog
+            key="process"
+            process={editing.item}
+            error={error}
+            onSubmit={(input) => saveProcess(editing.item?.id, input)}
+            onClose={() => setEditing(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

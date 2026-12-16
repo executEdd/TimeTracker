@@ -14,7 +14,7 @@ export default function Badge({ dot, mono, className, children }: Props) {
   return (
     <span
       className={cx(
-        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-md bg-raised px-2 text-xs text-ink-2',
+        'inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-raised px-2.5 text-xs text-ink-2',
         mono && 'font-mono',
         className,
       )}

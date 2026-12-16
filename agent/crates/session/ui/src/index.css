@@ -11,10 +11,65 @@
   --color-ink-2: #a1a1a6;
   --color-ink-3: #6e6e73;
   --color-accent: #e2c88f;
+  /* Una sola curva para lo que anima CSS: sale rápido y se asienta sin pasarse, como el resorte
+     sin rebote de Motion. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: var(--ease-out-soft);
 }
 
 /* La ventana es transparente en Windows: solo se ve el recuadro redondeado. */
 html,
 body {
   background: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Campos del panel (cliente, proceso, fecha, duración, notas). En la capa de componentes, para que
+   una clase de utilidad (text-center…) los ajuste. El foco se ve como un halo del acento. */
+@layer components {
+  .field {
+    height: --spacing(9);
+    width: 100%;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    border-radius: 10px;
+    background-color: var(--color-raised);
+    padding-inline: --spacing(3);
+    color: var(--color-ink);
+    color-scheme: dark;
+    outline: none;
+    transition:
+      border-color 180ms var(--ease-out-soft),
+      box-shadow 180ms var(--ease-out-soft);
+
+    &::placeholder {
+      color: var(--color-ink-3);
+    }
+
+    &:focus {
+      border-color: color-mix(in oklab, var(--color-accent) 60%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 16%, transparent);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+    }
+  }
+
+  /* Selector con la flecha doble de macOS en lugar de la del sistema. */
+  select.field {
+    appearance: none;
+    padding-right: --spacing(8);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a6' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 0.875rem;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Superficie elevada (tarjetas, botones del panel): un filo claro arriba, donde le pega la luz. */
+@utility surface-edge {
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.04);
 }

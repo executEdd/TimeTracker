@@ -16,14 +16,14 @@ export default function DayConfirmedToast({ show, onDone }: { show: boolean; onD
       {show && (
         <m.div
           role="status"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 12, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 12, scale: 0.96 }}
           transition={base}
-          className="fixed right-6 bottom-6 z-20 flex items-center gap-3 rounded-2xl border border-line bg-surface py-2 pr-5 pl-2 shadow-2xl shadow-black/40"
+          className="material fixed right-6 bottom-6 z-20 flex items-center gap-3 rounded-full border border-line-strong py-1.5 pr-5 pl-1.5"
         >
           <Aura state="happy" size={56} />
-          <span className="text-sm">Día confirmado</span>
+          <span className="font-medium text-sm">Día confirmado</span>
         </m.div>
       )}
     </AnimatePresence>

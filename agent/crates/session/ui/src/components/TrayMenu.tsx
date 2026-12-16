@@ -176,10 +176,11 @@ function openDay() {
   if (isTauri()) commands.openDashboard();
 }
 
-// Una sola curva y dos duraciones para todo el recuadro.
+// Lo que responde al usuario va con un resorte sin rebote: llega sin pasarse y, si se interrumpe,
+// sigue desde donde va. La curva `ease` queda para la presentación, que nadie interrumpe.
 const ease = [0.22, 1, 0.36, 1] as const;
-const fast = { duration: 0.15, ease };
-const base = { duration: 0.28, ease };
+const fast = { type: 'spring', bounce: 0, duration: 0.2 } as const;
+const base = { type: 'spring', bounce: 0, duration: 0.35 } as const;
 
 // Entrada al abrir el recuadro: las secciones suben 6 px y aparecen en cascada.
 const panel = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } };
@@ -418,7 +419,7 @@ export default function TrayMenu() {
       variants={panel}
       initial="hidden"
       animate={open && !intro ? 'show' : 'hidden'}
-      className="mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/8 bg-surface p-4 text-ink text-sm"
+      className="surface-edge mx-auto flex h-[440px] w-[320px] select-none flex-col overflow-hidden rounded-2xl border border-white/8 bg-surface p-4 text-ink text-sm"
     >
       <m.header variants={section} className="flex h-8 items-center gap-2 text-xs">
         <span className="flex-1 font-medium text-ink-2">TimeTracker</span>
@@ -434,7 +435,7 @@ export default function TrayMenu() {
               className={`flex items-center gap-1.5 [grid-area:1/1] ${status === 'Grabando' ? 'text-accent' : 'text-ink-3'}`}
             >
               {status === 'Grabando' && (
-                <span className="size-1.5 animate-pulse rounded-full bg-accent" />
+                <span className="size-1.5 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />
               )}
               {status}
             </m.span>
@@ -447,7 +448,7 @@ export default function TrayMenu() {
           whileTap={{ scale: 0.92 }}
           title={paused ? 'Reanudar la captura' : 'Pausar la captura'}
           aria-label={paused ? 'Reanudar la captura' : 'Pausar la captura'}
-          className={`grid size-8 place-items-center rounded-lg transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${
+          className={`grid size-8 place-items-center rounded-full transition-colors hover:bg-white/6 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent ${
             paused ? 'text-ink' : 'text-ink-2'
           }`}
         >
@@ -460,7 +461,7 @@ export default function TrayMenu() {
           whileTap={{ scale: 0.92 }}
           title="Cerrar TimeTracker"
           aria-label="Cerrar TimeTracker"
-          className={`grid size-8 place-items-center rounded-lg transition-colors hover:text-red-400 focus-visible:outline-2 focus-visible:outline-accent ${
+          className={`grid size-8 place-items-center rounded-full transition-colors hover:bg-white/6 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-accent ${
             quitting ? 'text-red-400' : 'text-ink-2'
           }`}
         >
@@ -472,7 +473,7 @@ export default function TrayMenu() {
       <div ref={slotRef} className="relative z-10 grid flex-1 place-items-center">
         {/* Cuando el contenido de abajo cambia de alto (la pregunta de cerrar, los formularios),
             el personaje se desliza a su nuevo centro en vez de saltar. */}
-        <m.div layout="position" transition={{ duration: 0.5, ease }}>
+        <m.div layout="position" transition={{ type: 'spring', bounce: 0, duration: 0.5 }}>
           <m.div
             initial={false}
             animate={intro ? { y: lift, scale: INTRO_SCALE } : { y: 0, scale: 1 }}
@@ -519,7 +520,7 @@ export default function TrayMenu() {
             onMouseDown={noFocusOnClick}
             onClick={openDay}
             whileTap={{ scale: 0.97 }}
-            className="h-9 w-full rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+            className="h-9 w-full rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
           >
             Iniciar sesión
           </m.button>
@@ -576,7 +577,7 @@ export default function TrayMenu() {
         <>
           <m.section
             variants={section}
-            className="grid h-24 place-items-center overflow-hidden rounded-xl border border-white/6 bg-raised px-4 text-center"
+            className="surface-edge grid h-24 place-items-center overflow-hidden rounded-2xl border border-white/6 bg-raised px-4 text-center"
           >
             <AnimatePresence initial={false}>
               <m.div
@@ -627,7 +628,7 @@ export default function TrayMenu() {
 
           <m.p variants={section} className="mt-3 text-center text-ink-3 text-xs">
             Hoy{' '}
-            <span className="font-medium text-ink tabular-nums">
+            <span className="font-semibold text-ink tabular-nums">
               {today ? hoursMinutes(today.total_seconds) : '—'}
             </span>
             {!!today?.unclassified_blocks && (
@@ -786,7 +787,7 @@ function ActionButton({
       type="button"
       onClick={onClick}
       whileTap={{ scale: 0.97 }}
-      className="flex h-16 flex-col items-center justify-start gap-1.5 rounded-xl border border-white/6 bg-raised px-2 pt-3 text-xs leading-tight transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent"
+      className="surface-edge flex h-16 flex-col items-center justify-start gap-1.5 rounded-2xl border border-white/6 bg-raised px-2 pt-3 text-xs leading-tight transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent"
     >
       <Icon size={16} strokeWidth={1.75} className="text-ink-2" />
       {label}
@@ -810,7 +811,7 @@ function LinkButton({
       onMouseDown={noFocusOnClick}
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1 rounded-md text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent"
+      className="-mx-2 -my-1 flex items-center gap-1 rounded-full px-2 py-1 text-ink-2 transition hover:bg-white/5 hover:text-ink active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent"
     >
       {!iconAfter && <Icon size={14} strokeWidth={1.75} />}
       {label}

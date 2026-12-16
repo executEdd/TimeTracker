@@ -103,6 +103,7 @@ export default function UsersSection() {
                   </td>
                   <td>
                     <Checkbox
+                      switch
                       aria-label={`${u.name} activo`}
                       checked={u.active}
                       disabled={u.id === myId}

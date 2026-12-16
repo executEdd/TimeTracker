@@ -16,7 +16,7 @@ interface Props {
 export default function Tile({ icon: Icon, title, hint, warn, className, children }: Props) {
   return (
     <Card className={cx('flex flex-col gap-3 p-4', className)}>
-      <h2 className="flex items-center gap-2 font-medium text-sm">
+      <h2 className="flex items-center gap-2 font-semibold text-sm tracking-[-0.005em]">
         <Icon size={16} strokeWidth={1.75} className="text-accent" />
         {title}
       </h2>

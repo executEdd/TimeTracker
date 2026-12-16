@@ -15,7 +15,12 @@ const TABLE = [
 
 export default function DataTable({ bare, children }: { bare?: boolean; children: ReactNode }) {
   return (
-    <div className={cx('overflow-x-auto', !bare && 'rounded-2xl border border-line bg-surface')}>
+    <div
+      className={cx(
+        'overflow-x-auto',
+        !bare && 'surface-edge rounded-2xl border border-line bg-surface',
+      )}
+    >
       <table className={TABLE}>{children}</table>
     </div>
   );
