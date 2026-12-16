@@ -7,8 +7,6 @@ import { commands } from '../bindings';
 import { useCatalog, wait } from './useCatalog';
 
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
-const field =
-  'h-9 w-full rounded-lg border border-white/8 bg-raised px-2 text-ink [color-scheme:dark] placeholder:text-ink-3 focus:outline-2 focus:outline-accent disabled:opacity-60';
 
 /** Hoy en la computadora del usuario, AAAA-MM-DD. */
 function localToday() {
@@ -74,7 +72,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
         value={clientId}
         onChange={(e) => setClientId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           {catalog ? 'Cliente' : 'Cargando clientes…'}
@@ -91,7 +89,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
         value={processId}
         onChange={(e) => setProcessId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           Proceso
@@ -111,7 +109,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
           max={localToday()}
           onChange={(e) => setDate(e.target.value)}
           disabled={busy}
-          className={field}
+          className="field"
         />
         <input
           required
@@ -121,7 +119,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
           value={duration}
           onChange={(e) => setDuration(e.target.value)}
           disabled={busy}
-          className={`${field} text-center tabular-nums`}
+          className="field text-center tabular-nums"
         />
       </div>
       <input
@@ -131,7 +129,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         disabled={busy}
-        className={field}
+        className="field"
       />
       <p role="alert" className="h-4 truncate text-center text-red-300/90 text-xs">
         {loadError ?? error}
@@ -142,7 +140,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
           onMouseDown={noFocusOnClick}
           onClick={onCancel}
           disabled={busy}
-          className="h-9 rounded-lg text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+          className="h-9 rounded-full text-ink-2 transition hover:bg-white/5 hover:text-ink enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
           Volver
         </button>
@@ -150,7 +148,7 @@ export function ManualForm({ onSaved, onCancel }: { onSaved: () => void; onCance
           type="submit"
           whileTap={{ scale: 0.97 }}
           disabled={disabled || !clientId || !processId || !durationOk}
-          className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+          className="h-9 rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
         >
           {busy ? 'Guardando…' : 'Guardar'}
         </m.button>

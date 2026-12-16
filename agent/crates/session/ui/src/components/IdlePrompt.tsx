@@ -14,8 +14,6 @@ import { useEffect, useState } from 'react';
 import { commands } from '../bindings';
 import { stillThereLabel } from './ExternalActivity';
 
-const ease = [0.22, 1, 0.36, 1] as const;
-
 // Un clic con el mouse no deja contorno de foco; con el teclado sí se ve.
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
 
@@ -55,7 +53,12 @@ export default function IdlePrompt() {
         role="status"
         initial={{ opacity: 0, scale: 0.6 }}
         animate={leaving ? { opacity: 0, scale: 0.6 } : { opacity: 1, scale: 1 }}
-        transition={{ duration: leaving ? 0.2 : 0.35, delay: leaving ? 0 : 0.55, ease }}
+        transition={{
+          type: 'spring',
+          bounce: 0,
+          duration: leaving ? 0.2 : 0.35,
+          delay: leaving ? 0 : 0.55,
+        }}
         style={{ transformOrigin: '100% 100%' }}
         className="relative mb-20 rounded-2xl bg-ink px-4 py-2.5 font-medium text-[15px] text-surface shadow-lg shadow-black/30"
       >
@@ -70,7 +73,12 @@ export default function IdlePrompt() {
       <m.div
         initial={{ x: '110%' }}
         animate={{ x: leaving ? '110%' : 0 }}
-        transition={{ duration: leaving ? 0.45 : 0.6, delay: leaving ? 0.12 : 0, ease }}
+        transition={{
+          type: 'spring',
+          bounce: 0,
+          duration: leaving ? 0.45 : 0.6,
+          delay: leaving ? 0.12 : 0,
+        }}
         onAnimationComplete={onAuraDone}
         className="shrink-0"
       >

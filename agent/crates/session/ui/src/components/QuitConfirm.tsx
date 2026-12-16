@@ -17,8 +17,8 @@ export default function QuitConfirm({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl border border-white/6 bg-raised px-4 py-3 text-center">
-        <p className="font-medium">¿Cerrar TimeTracker?</p>
+      <div className="surface-edge rounded-2xl border border-white/6 bg-raised px-4 py-3 text-center">
+        <p className="font-semibold">¿Cerrar TimeTracker?</p>
         <p className="mt-1 text-ink-3 text-xs">
           Dejaré de registrar tu tiempo y cerraré tu sesión, aquí y en la web. Lo que llevas hoy ya
           está guardado.
@@ -30,7 +30,7 @@ export default function QuitConfirm({
           onMouseDown={noFocusOnClick}
           onClick={onCancel}
           disabled={closing}
-          className="h-9 rounded-lg text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+          className="h-9 rounded-full text-ink-2 transition hover:bg-white/5 hover:text-ink enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
           Volver
         </button>
@@ -43,7 +43,7 @@ export default function QuitConfirm({
             setClosing(true);
             onConfirm();
           }}
-          className="h-9 rounded-lg bg-red-500/90 font-medium text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-red-400 focus-visible:outline-offset-2 disabled:opacity-60"
+          className="h-9 rounded-full bg-red-500/90 font-medium text-white transition-colors hover:bg-red-500 focus-visible:outline-2 focus-visible:outline-red-400 focus-visible:outline-offset-2 disabled:opacity-60"
         >
           {closing ? 'Cerrando…' : 'Cerrar'}
         </m.button>
