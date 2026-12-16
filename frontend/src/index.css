@@ -18,8 +18,15 @@
   --color-positive: #4cc38a;
   --color-negative: #e5484d;
   --color-warn: #f0b35a;
+  /* Una sola curva para lo que anima CSS: sale rápido y se asienta sin pasarse, como el resorte
+     sin rebote que usa Motion (components/ui/motion.ts). */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 180ms;
+  --default-transition-timing-function: var(--ease-out-soft);
 }
+
+/* Ventanas bajas, como la mínima del agente (640 px de alto). */
+@custom-variant short (@media (max-height: 700px));
 
 @layer base {
   :root {
@@ -30,6 +37,9 @@
   body {
     background: var(--color-page);
     color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   :focus-visible {
@@ -37,8 +47,109 @@
     outline-offset: 2px;
   }
 
+  /* Casilla: cuadro redondeado que se llena del acento; la palomita crece al marcarla y la casilla
+     se hunde un poco mientras se presiona. */
   input[type="checkbox"] {
-    accent-color: var(--color-accent);
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 5px;
+    background-color: var(--color-raised);
+    cursor: pointer;
+    transition:
+      background-color 150ms var(--ease-out-soft),
+      border-color 150ms var(--ease-out-soft),
+      scale 100ms ease-out;
+
+    &::before {
+      content: "";
+      width: 0.625rem;
+      height: 0.625rem;
+      background-color: var(--color-page);
+      mask:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+      scale: 0;
+      transition: scale 200ms var(--ease-out-soft);
+    }
+
+    &:hover:where(:not(:disabled)) {
+      border-color: color-mix(in oklab, var(--color-ink) 30%, transparent);
+    }
+
+    &:checked {
+      border-color: var(--color-accent);
+      background-color: var(--color-accent);
+
+      &::before {
+        scale: 1;
+      }
+    }
+
+    &:active:where(:not(:disabled)) {
+      scale: 0.88;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  /* Interruptor (role="switch"): para lo que cambia al momento. La perilla se estira al presionarla
+     y se desliza al otro lado, como en iOS. */
+  input[type="checkbox"][role="switch"] {
+    position: relative;
+    display: inline-block;
+    width: 2.125rem;
+    height: 1.25rem;
+    border: none;
+    border-radius: 9999px;
+    background-color: var(--color-raised-hover);
+    box-shadow: inset 0 0 0 1px var(--color-line-strong);
+
+    &::before {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 1rem;
+      height: 1rem;
+      border-radius: 9999px;
+      background-color: var(--color-ink);
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+      mask: none;
+      scale: 1;
+      transition:
+        translate 250ms var(--ease-out-soft),
+        width 150ms var(--ease-out-soft);
+    }
+
+    &:hover:where(:not(:disabled)) {
+      box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ink) 30%, transparent);
+    }
+
+    &:checked {
+      background-color: var(--color-accent);
+      box-shadow: none;
+
+      &::before {
+        translate: 0.875rem 0;
+      }
+    }
+
+    &:active:where(:not(:disabled)) {
+      scale: 1;
+
+      &::before {
+        width: 1.25rem;
+      }
+
+      &:checked::before {
+        translate: 0.625rem 0;
+      }
+    }
   }
 
   /* El autocompletado del navegador no cambia el fondo de los campos. */
@@ -55,6 +166,106 @@
   * {
     scrollbar-color: #2e2e32 transparent;
   }
+
+  /* Si el sistema pide más contraste: líneas y textos secundarios más marcados. */
+  @media (prefers-contrast: more) {
+    :root {
+      --color-line: #ededed3d;
+      --color-line-strong: #ededed66;
+      --color-ink-2: #c7c7cc;
+      --color-ink-3: #a1a1a6;
+    }
+  }
+}
+
+/* Campos de formulario (components/ui/controls.tsx). Van en la capa de componentes para que una
+   clase de utilidad (h-8, w-20, border-warn/50…) los ajuste sin pelear con estos valores. */
+@layer components {
+  .control {
+    height: --spacing(9);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background-color: var(--color-raised);
+    padding-inline: --spacing(3);
+    color: var(--color-ink);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    outline: none;
+    transition:
+      border-color 180ms var(--ease-out-soft),
+      box-shadow 180ms var(--ease-out-soft);
+
+    &::placeholder {
+      color: var(--color-ink-3);
+    }
+
+    &:hover:where(:not(:disabled)) {
+      border-color: var(--color-line-strong);
+    }
+
+    /* El foco se ve como un halo del acento alrededor del campo. */
+    &:focus,
+    &:focus-within {
+      border-color: color-mix(in oklab, var(--color-accent) 60%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 16%, transparent);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  /* Selector con la flecha doble de macOS en lugar de la del navegador. */
+  .control-select {
+    appearance: none;
+    padding-right: --spacing(8);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2385858b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 0.875rem;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Material: la capa de lo que flota sobre la página (ventanas, el chat de Conti, avisos, la barra
+   de selección). Translúcido y desenfocado, con un filo claro arriba donde le pega la luz, para que
+   el contenido que pasa por debajo se intuya sin estorbar. `material-thick`, para superficies más
+   grandes: más opaco, más desenfoque y una sombra más honda. Si el sistema pide menos
+   transparencia, ambos quedan sólidos. */
+@utility material {
+  background-color: color-mix(in oklab, var(--color-surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+    0 12px 32px -12px rgb(0 0 0 / 0.6);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility material-thick {
+  background-color: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(170%);
+  backdrop-filter: blur(40px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.07),
+    0 32px 64px -16px rgb(0 0 0 / 0.7);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Superficie fija (tarjetas, tablas): el mismo filo claro arriba, muy tenue. */
+@utility surface-edge {
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.035);
 }
 
 /* Botones de IA (Conti, decisión 010): borde dorado y un halo amarillo que respira, para que se

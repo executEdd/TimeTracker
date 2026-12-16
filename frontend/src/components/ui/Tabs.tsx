@@ -1,5 +1,7 @@
-// Pestañas con subrayado dorado: la activa en texto principal y el subrayado crece al elegirla.
+// Pestañas con subrayado dorado: la activa en texto principal y el subrayado se desliza hasta ella.
+// El nombre va primero dentro de cada pestaña (las pruebas leen ahí la etiqueta).
 import { m } from 'motion/react';
+import { useId } from 'react';
 import { cx } from './cx';
 import { base } from './motion';
 
@@ -10,6 +12,7 @@ interface Props<T extends string> {
 }
 
 export default function Tabs<T extends string>({ items, value, onChange }: Props<T>) {
+  const underline = useId();
   return (
     <div role="tablist" className="flex gap-6 border-line border-b">
       {items.map((t) => {
@@ -22,7 +25,7 @@ export default function Tabs<T extends string>({ items, value, onChange }: Props
             aria-selected={active}
             onClick={() => onChange(t.id)}
             className={cx(
-              'relative -mb-px h-10 text-sm transition-colors',
+              'relative -mb-px h-10 select-none text-sm transition-colors',
               active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
             )}
           >
@@ -30,8 +33,7 @@ export default function Tabs<T extends string>({ items, value, onChange }: Props
             {active && (
               <m.span
                 aria-hidden
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
+                layoutId={underline}
                 transition={base}
                 className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent"
               />

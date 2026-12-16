@@ -21,6 +21,14 @@ interface AuraCristalAttributes extends DetailedHTMLProps<HTMLAttributes<AuraCri
   follow?: '';
   /** Presente (`""`): sin sombra en el piso. */
   'no-shadow'?: '';
+  /** "x y", cada uno de -1 a 1: hacia dónde mira. Gana a `follow`. */
+  look?: string;
+  /** Ojos cerrados, o uno cerrado y el otro asomándose. Gana a la forma del estado. */
+  eyes?: 'closed' | 'peek';
+  /** Grados que gira el cuerpo (negativo: hacia su izquierda). */
+  turn?: string;
+  /** Presente (`""`): no crece al aparecer. */
+  'no-appear'?: '';
 }
 
 declare module 'react' {

@@ -1,5 +1,6 @@
 // Bandeja del día (spec §6): el contador revisa sus bloques, los corrige, marca reprocesos y
 // confirma. Nada llega a los reportes sin confirmarse.
+import { AnimatePresence } from 'motion/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { Block, BlockPatch, Client, Process, UserRef } from '../api/types';
@@ -235,7 +236,7 @@ export default function DailyReview() {
       )}
 
       {readOnly ? (
-        <p className="flex min-h-14 items-center rounded-xl border border-line bg-surface px-4 py-2 text-ink-2 text-sm">
+        <p className="surface-edge flex min-h-14 items-center rounded-2xl border border-line bg-surface px-4 py-2 text-ink-2 text-sm">
           Estás viendo el día de {users.find((u) => u.id === userId)?.name ?? 'otro usuario'}. Solo
           lectura: cada quien revisa y confirma su propio día.
         </p>
@@ -285,28 +286,32 @@ export default function DailyReview() {
           ))}
       </Reveal>
 
-      {dialog === 'split' && toSplit && (
-        <SplitDialog
-          block={toSplit}
-          clients={clients}
-          processes={processes}
-          onClose={() => setDialog(null)}
-          onSubmit={(body) =>
-            run(() =>
-              api.POST('/blocks/{id}/split', { params: { path: { id: toSplit.id } }, body }),
-            )
-          }
-        />
-      )}
-      {dialog === 'manual' && (
-        <ManualActivityDialog
-          date={date}
-          clients={clients}
-          processes={processes}
-          onClose={() => setDialog(null)}
-          onSubmit={(body) => run(() => api.POST('/blocks', { body }))}
-        />
-      )}
+      <AnimatePresence>
+        {dialog === 'split' && toSplit && (
+          <SplitDialog
+            key="split"
+            block={toSplit}
+            clients={clients}
+            processes={processes}
+            onClose={() => setDialog(null)}
+            onSubmit={(body) =>
+              run(() =>
+                api.POST('/blocks/{id}/split', { params: { path: { id: toSplit.id } }, body }),
+              )
+            }
+          />
+        )}
+        {dialog === 'manual' && (
+          <ManualActivityDialog
+            key="manual"
+            date={date}
+            clients={clients}
+            processes={processes}
+            onClose={() => setDialog(null)}
+            onSubmit={(body) => run(() => api.POST('/blocks', { body }))}
+          />
+        )}
+      </AnimatePresence>
       {confirmDialog}
       <DayConfirmedToast show={dayConfirmed} onDone={() => setDayConfirmed(false)} />
     </div>

@@ -62,13 +62,13 @@ function Ask({ notice }: { notice: Notice }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-center font-medium">Aviso de privacidad</h2>
+      <h2 className="text-center font-semibold">Aviso de privacidad</h2>
       {/* Con foco, para leerlo completo también con el teclado. */}
       <section
         aria-label="Texto del aviso"
         // biome-ignore lint/a11y/noNoninteractiveTabindex: es un texto con desplazamiento.
         tabIndex={0}
-        className="max-h-44 overflow-y-auto [color-scheme:dark] rounded-xl border border-white/6 bg-raised px-3 py-2 text-ink-2 text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-accent"
+        className="max-h-44 overflow-y-auto [color-scheme:dark] rounded-2xl border border-white/6 bg-raised px-3 py-2 text-ink-2 text-xs leading-relaxed focus-visible:outline-2 focus-visible:outline-accent"
       >
         {notice.text}
       </section>
@@ -89,7 +89,7 @@ function Ask({ notice }: { notice: Notice }) {
         onClick={accept}
         disabled={busy}
         whileTap={{ scale: 0.97 }}
-        className="h-9 rounded-lg bg-accent font-medium text-surface transition-opacity focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+        className="h-9 rounded-full bg-accent font-medium text-surface transition-opacity focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
       >
         {busy ? 'Guardando…' : 'Leí el aviso y lo acepto'}
       </m.button>

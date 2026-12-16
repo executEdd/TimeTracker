@@ -1,4 +1,4 @@
-import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { domMax, LazyMotion, MotionConfig } from 'motion/react';
 import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, createHashRouter } from 'react-router';
@@ -33,8 +33,10 @@ function Motion({ children }: { children: ReactNode }) {
 const show = (content: ReactNode) =>
   root.render(
     <StrictMode>
-      {/* Motion ligero; sin movimiento si lo pide el sistema o el usuario en su perfil. */}
-      <LazyMotion features={domAnimation} strict>
+      {/* Motion con animaciones de diseño (el indicador que se desliza entre las opciones del menú,
+          las pestañas y los controles segmentados); sin movimiento si lo pide el sistema o el
+          usuario en su perfil. */}
+      <LazyMotion features={domMax} strict>
         <Motion>{content}</Motion>
       </LazyMotion>
     </StrictMode>,

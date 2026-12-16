@@ -1,5 +1,6 @@
 // Barra de acciones de la revisión. Sin selección: actividad manual y confirmar todo el día. Con
-// bloques seleccionados: cuántos y qué hacer con ellos. El contenido se cruza al cambiar.
+// bloques seleccionados: cuántos y qué hacer con ellos. El contenido se cruza al cambiar. Es una capa
+// de material que se queda arriba al desplazarse: las acciones siguen a la mano con la tabla abajo.
 import { Check, Combine, Plus, Split, Trash2 } from 'lucide-react';
 import { AnimatePresence, m } from 'motion/react';
 import Button from '../ui/Button';
@@ -20,7 +21,7 @@ interface Props {
 
 export default function SelectionBar(p: Props) {
   return (
-    <div className="grid min-h-14 items-center rounded-xl border border-line bg-surface px-4 py-2">
+    <div className="material sticky top-3 z-10 grid min-h-14 items-center rounded-2xl border border-line px-4 py-2">
       <AnimatePresence initial={false} mode="popLayout">
         {p.count > 0 ? (
           <m.div

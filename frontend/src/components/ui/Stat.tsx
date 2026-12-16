@@ -17,11 +17,11 @@ const toneClass = (tone: Tone | undefined, neutral: string) =>
 
 export default function Stat({ label, value, tone, detail, detailTone }: Props) {
   return (
-    <div className="rounded-2xl border border-line bg-surface px-5 py-4">
+    <div className="surface-edge rounded-2xl border border-line bg-surface px-5 py-4">
       <div className="text-ink-3 text-xs">{label}</div>
       <div
         className={cx(
-          'mt-2 font-medium text-[28px] tabular-nums leading-none',
+          'mt-2 font-semibold text-[28px] tabular-nums leading-none tracking-[-0.02em]',
           toneClass(tone, 'text-ink'),
         )}
       >

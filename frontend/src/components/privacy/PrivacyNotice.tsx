@@ -46,8 +46,8 @@ export default function PrivacyNotice({ notice, onChange }: Props) {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-page p-6 text-ink">
-      <section className="w-full max-w-xl space-y-5 rounded-2xl border border-line bg-surface p-8">
-        <h1 className="font-medium text-xl">Aviso de privacidad</h1>
+      <section className="surface-edge w-full max-w-xl space-y-5 rounded-3xl border border-line bg-surface p-8">
+        <h1 className="font-semibold text-2xl tracking-[-0.02em]">Aviso de privacidad</h1>
         <p className="text-ink-2 text-sm leading-relaxed">{notice.text}</p>
         {notice.full_notice_url && (
           <a

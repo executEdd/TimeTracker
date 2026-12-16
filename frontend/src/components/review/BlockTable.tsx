@@ -218,7 +218,7 @@ function BlockRow({
             onClick={toggleTrace}
             title="Ver archivos y páginas"
             aria-expanded={expanded}
-            className="group flex items-center gap-1.5"
+            className="group -mx-1.5 flex items-center gap-1.5 rounded-lg px-1.5 py-1 transition hover:bg-raised/60 active:scale-[0.98]"
           >
             <ToolTags tools={block.tools} />
             <ChevronDown
@@ -247,7 +247,7 @@ function BlockRow({
               disabled={locked}
               onClick={() => setEditingTime(true)}
               title={block.adjust_reason ?? 'Editar el tiempo'}
-              className="rounded-md px-1.5 py-0.5 font-mono tabular-nums transition-colors enabled:hover:bg-raised"
+              className="rounded-lg px-1.5 py-0.5 font-mono tabular-nums transition enabled:hover:bg-raised enabled:active:scale-[0.96]"
             >
               {formatHM(seconds)}
               {block.adjusted_seconds !== null && (

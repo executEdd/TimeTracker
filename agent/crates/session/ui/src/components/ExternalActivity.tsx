@@ -65,8 +65,6 @@ export function useExternal() {
 }
 
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
-const field =
-  'h-9 w-full rounded-lg border border-white/8 bg-raised px-2 text-ink [color-scheme:dark] focus:outline-2 focus:outline-accent disabled:opacity-60';
 
 const message = (err: unknown, fallback: string) => (typeof err === 'string' ? err : fallback);
 
@@ -113,14 +111,14 @@ export function ExternalStart({
   const disabled = busy || !catalog;
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <p className="mb-1 text-center font-medium">{externalLabel[kind]}</p>
+      <p className="mb-1 text-center font-semibold">{externalLabel[kind]}</p>
       <select
         required
         aria-label="Cliente"
         value={clientId}
         onChange={(e) => setClientId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           {catalog ? 'Cliente' : 'Cargando clientes…'}
@@ -137,7 +135,7 @@ export function ExternalStart({
         value={processId}
         onChange={(e) => setProcessId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           Proceso
@@ -157,7 +155,7 @@ export function ExternalStart({
           onMouseDown={noFocusOnClick}
           onClick={onCancel}
           disabled={busy}
-          className="h-9 rounded-lg text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+          className="h-9 rounded-full text-ink-2 transition hover:bg-white/5 hover:text-ink enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
           Volver
         </button>
@@ -165,7 +163,7 @@ export function ExternalStart({
           type="submit"
           whileTap={{ scale: 0.97 }}
           disabled={disabled || !clientId || !processId}
-          className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+          className="h-9 rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
         >
           {busy ? 'Empezando…' : 'Empezar'}
         </m.button>
@@ -221,9 +219,9 @@ export function ExternalRunning({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="rounded-xl border border-white/6 bg-raised px-4 py-3 text-center">
+      <div className="surface-edge rounded-2xl border border-white/6 bg-raised px-4 py-3 text-center">
         <p className="text-ink-3 text-xs">{runningLabel[running.kind]}</p>
-        <p className="mt-0.5 truncate font-medium">{running.client_name}</p>
+        <p className="mt-0.5 truncate font-semibold">{running.client_name}</p>
         <p className="mt-2 font-mono text-accent text-lg tabular-nums">{clock}</p>
       </div>
       {backSince !== null ? (
@@ -239,7 +237,7 @@ export function ExternalRunning({
               whileTap={{ scale: 0.97 }}
               disabled={busy}
               onClick={() => finish(true)}
-              className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+              className="h-9 rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
             >
               {busy ? 'Guardando…' : `Terminó a las ${hourOf(backSince)}`}
             </m.button>
@@ -249,7 +247,7 @@ export function ExternalRunning({
               whileTap={{ scale: 0.97 }}
               disabled={busy}
               onClick={stillThere}
-              className="h-9 rounded-lg border border-white/8 bg-raised font-medium focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+              className="surface-edge h-9 rounded-full border border-white/8 bg-raised font-medium focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
             >
               Sí, sigo
             </m.button>
@@ -262,7 +260,7 @@ export function ExternalRunning({
           whileTap={{ scale: 0.97 }}
           disabled={busy}
           onClick={() => finish(false)}
-          className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+          className="h-9 rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
         >
           {busy ? 'Guardando…' : 'Terminar'}
         </m.button>

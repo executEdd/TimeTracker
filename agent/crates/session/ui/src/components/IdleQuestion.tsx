@@ -36,9 +36,7 @@ const time = (value: number | null) =>
 const noFocusOnClick = (e: { preventDefault: () => void }) => e.preventDefault();
 
 const option =
-  'h-9 w-full rounded-lg border border-white/6 bg-raised px-3 text-left transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
-const field =
-  'h-9 w-full rounded-lg border border-white/8 bg-raised px-2 text-ink [color-scheme:dark] focus:outline-2 focus:outline-accent disabled:opacity-60';
+  'surface-edge h-9 w-full rounded-full border border-white/6 bg-raised px-4 text-left transition-colors hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 
 export default function IdleQuestion({
   ask,
@@ -83,7 +81,7 @@ export default function IdleQuestion({
   return (
     <div className="flex flex-col gap-2">
       <div className="mb-1 text-center">
-        <p className="font-medium">Estuviste inactivo durante {awayLength(ask)}.</p>
+        <p className="font-semibold">Estuviste inactivo durante {awayLength(ask)}.</p>
         <p className="mt-0.5 text-ink-3 text-xs">
           ¿Qué deseas hacer con este tiempo? (de {time(ask.started_ms)} a {time(ask.ended_ms)})
         </p>
@@ -172,14 +170,14 @@ function Reassign({
   const disabled = busy || !catalog;
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
-      <p className="mb-1 text-center font-medium">Reasignar {awayLength(ask)}</p>
+      <p className="mb-1 text-center font-semibold">Reasignar {awayLength(ask)}</p>
       <select
         required
         aria-label="Cliente"
         value={clientId}
         onChange={(e) => setClientId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           {catalog ? 'Cliente' : 'Cargando clientes…'}
@@ -196,7 +194,7 @@ function Reassign({
         value={processId}
         onChange={(e) => setProcessId(e.target.value)}
         disabled={disabled}
-        className={field}
+        className="field"
       >
         <option value="" disabled>
           Proceso
@@ -216,7 +214,7 @@ function Reassign({
           onMouseDown={noFocusOnClick}
           onClick={onBack}
           disabled={busy}
-          className="h-9 rounded-lg text-ink-2 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
+          className="h-9 rounded-full text-ink-2 transition hover:bg-white/5 hover:text-ink enabled:active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60"
         >
           Volver
         </button>
@@ -224,7 +222,7 @@ function Reassign({
           type="submit"
           whileTap={{ scale: 0.97 }}
           disabled={disabled || !clientId || !processId}
-          className="h-9 rounded-lg bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
+          className="h-9 rounded-full bg-accent font-medium text-surface focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 disabled:opacity-60"
         >
           {busy ? 'Guardando…' : 'Guardar'}
         </m.button>

@@ -1,7 +1,7 @@
 // Ajustes del despacho: horario en que captura el agente, umbral de inactividad (1 a 10 min),
 // jornada en horas, días que se conserva el detalle, datos del aviso de privacidad y la IA de Conti.
 import { CalendarClock, Check, Clock, Moon, ShieldCheck, Trash2 } from 'lucide-react';
-import { m } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { AiConfig, Settings as SettingsData } from '../api/types';
@@ -158,7 +158,7 @@ export default function Settings() {
                           aria-pressed={on}
                           onClick={() => toggleDay(i + 1)}
                           className={cx(
-                            'size-8 rounded-lg border text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                            'size-8 select-none rounded-full border text-sm transition enabled:active:scale-[0.92] disabled:cursor-not-allowed disabled:opacity-50',
                             on
                               ? 'border-accent/60 bg-raised text-ink'
                               : 'border-line text-ink-3 hover:border-line-strong',
@@ -294,19 +294,21 @@ export default function Settings() {
         )}
       </Reveal>
       {/* Fuera del formulario de los ajustes: tiene el suyo. */}
-      {editingAi && (
-        <Modal title="IA del despacho" onClose={() => setEditingAi(false)}>
-          <AiSetup
-            current={ai}
-            cancelLabel="Cancelar"
-            onCancel={() => setEditingAi(false)}
-            onSaved={(config) => {
-              setAi(config);
-              setEditingAi(false);
-            }}
-          />
-        </Modal>
-      )}
+      <AnimatePresence>
+        {editingAi && (
+          <Modal key="ai" title="IA del despacho" onClose={() => setEditingAi(false)}>
+            <AiSetup
+              current={ai}
+              cancelLabel="Cancelar"
+              onCancel={() => setEditingAi(false)}
+              onSaved={(config) => {
+                setAi(config);
+                setEditingAi(false);
+              }}
+            />
+          </Modal>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
