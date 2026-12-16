@@ -29,7 +29,7 @@ export function BarList({ items }: { items: BarItem[] }) {
   const total = sorted.reduce((sum, i) => sum + i.seconds, 0);
 
   return (
-    <ul className="space-y-1 rounded-2xl border border-line bg-surface p-5">
+    <ul className="surface-edge space-y-1 rounded-2xl border border-line bg-surface p-5">
       {sorted.map((item, index) => {
         const share = total ? Math.round((item.seconds / total) * 100) : 0;
         return (

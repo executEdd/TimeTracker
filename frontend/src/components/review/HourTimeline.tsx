@@ -8,7 +8,7 @@ import { api } from '../../api/client';
 import type { Block, TimelineSpan } from '../../api/types';
 import { colorOf, effectiveSeconds, nameOf } from '../../lib/blocks';
 import { formatHM } from '../../lib/time';
-import { ease } from '../ui/motion';
+import { base, ease } from '../ui/motion';
 
 /** Minutos desde la medianoche en la zona del despacho. */
 export function minutesOf(iso: string): number {
@@ -128,7 +128,7 @@ export default function HourTimeline({
                 }}
                 initial={false}
                 animate={{ left: `${s.start}%`, width: `${s.width}%` }}
-                transition={{ duration: 0.5, ease }}
+                transition={base}
               />
             ))}
           </m.div>

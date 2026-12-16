@@ -2,6 +2,7 @@
 //   const [confirm, dialog] = useConfirm();
 //   if (await confirm({ title, message, action: 'Descartar', danger: true })) …
 //   …y en el JSX: {dialog}
+import { AnimatePresence } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import Button from './Button';
 import Modal, { ModalActions } from './Modal';
@@ -26,18 +27,22 @@ export default function useConfirm() {
     setRequest(null);
   };
 
-  const dialog = request && (
-    <Modal title={request.title} size="sm" onClose={() => answer(false)}>
-      <p className="text-ink-2 text-sm">{request.message}</p>
-      <ModalActions>
-        <Button variant="ghost" onClick={() => answer(false)}>
-          Cancelar
-        </Button>
-        <Button variant={request.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
-          {request.action}
-        </Button>
-      </ModalActions>
-    </Modal>
+  const dialog = (
+    <AnimatePresence>
+      {request && (
+        <Modal key="confirm" title={request.title} size="sm" onClose={() => answer(false)}>
+          <p className="text-ink-2 text-sm">{request.message}</p>
+          <ModalActions>
+            <Button variant="ghost" onClick={() => answer(false)}>
+              Cancelar
+            </Button>
+            <Button variant={request.danger ? 'danger' : 'primary'} onClick={() => answer(true)}>
+              {request.action}
+            </Button>
+          </ModalActions>
+        </Modal>
+      )}
+    </AnimatePresence>
   );
 
   return [confirm, dialog] as const;

@@ -1,5 +1,6 @@
 // Botón "Vincular Telegram": pide un código de un solo uso y explica cómo mandárselo al bot.
 import { Send } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import IconButton from '../ui/IconButton';
@@ -22,23 +23,25 @@ export default function TelegramLink() {
   return (
     <>
       <IconButton icon={Send} label="Vincular Telegram" onClick={openDialog} />
-      {open && (
-        <Modal title="Vincular Telegram" size="sm" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-3 text-ink-2 text-sm">
-            <p>Abre el bot de TimeTracker en Telegram y mándale este mensaje:</p>
-            {error ? (
-              <p className="text-negative">No se pudo generar el código. Intenta de nuevo.</p>
-            ) : (
-              <code className="rounded-lg bg-raised px-3 py-2 text-center font-medium text-base text-ink">
-                {code ? `/vincular ${code}` : '…'}
-              </code>
-            )}
-            <p className="text-ink-3 text-xs">
-              El código vence en 10 minutos y sirve una sola vez.
-            </p>
-          </div>
-        </Modal>
-      )}
+      <AnimatePresence>
+        {open && (
+          <Modal key="telegram" title="Vincular Telegram" size="sm" onClose={() => setOpen(false)}>
+            <div className="flex flex-col gap-3 text-ink-2 text-sm">
+              <p>Abre el bot de TimeTracker en Telegram y mándale este mensaje:</p>
+              {error ? (
+                <p className="text-negative">No se pudo generar el código. Intenta de nuevo.</p>
+              ) : (
+                <code className="rounded-xl bg-raised px-3 py-2 text-center font-medium text-base text-ink">
+                  {code ? `/vincular ${code}` : '…'}
+                </code>
+              )}
+              <p className="text-ink-3 text-xs">
+                El código vence en 10 minutos y sirve una sola vez.
+              </p>
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
     </>
   );
 }

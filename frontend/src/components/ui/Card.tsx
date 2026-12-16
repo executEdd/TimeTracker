@@ -11,10 +11,10 @@ interface Props {
 
 export default function Card({ title, actions, className, children }: Props) {
   return (
-    <section className={cx('rounded-2xl border border-line bg-surface', className)}>
+    <section className={cx('surface-edge rounded-2xl border border-line bg-surface', className)}>
       {(title || actions) && (
         <header className="flex min-h-14 items-center justify-between gap-4 border-line border-b px-5">
-          {title && <h2 className="font-medium text-base">{title}</h2>}
+          {title && <h2 className="font-semibold text-[15px] tracking-[-0.01em]">{title}</h2>}
           {actions}
         </header>
       )}

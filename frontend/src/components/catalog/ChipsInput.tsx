@@ -36,18 +36,18 @@ export default function ChipsInput({ label, values, onChange, placeholder }: Pro
       <label htmlFor={id} className="text-ink-2 text-xs">
         {label}
       </label>
-      <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-lg border border-line bg-raised px-2 py-1 transition-colors focus-within:border-accent/60 hover:border-line-strong">
+      <div className="control flex h-auto min-h-9 flex-wrap items-center gap-1 px-2 py-1">
         {values.map((v) => (
           <span
             key={v}
-            className="inline-flex h-6 items-center gap-1 rounded-md bg-raised-hover pr-1 pl-2 font-mono text-ink-2 text-xs"
+            className="inline-flex h-6 items-center gap-1 rounded-full bg-raised-hover pr-1 pl-2.5 font-mono text-ink-2 text-xs"
           >
             {v}
             <button
               type="button"
               aria-label={`Quitar ${v}`}
               onClick={() => onChange(values.filter((x) => x !== v))}
-              className="grid size-4 place-items-center rounded text-ink-3 hover:text-ink"
+              className="grid size-4 place-items-center rounded-full text-ink-3 transition-colors hover:bg-white/10 hover:text-ink"
             >
               <X size={12} strokeWidth={2} />
             </button>

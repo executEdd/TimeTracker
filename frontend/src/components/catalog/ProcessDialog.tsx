@@ -51,7 +51,7 @@ export default function ProcessDialog({ process, error, onSubmit, onClose }: Pro
               type="color"
               value={form.color}
               onChange={(e) => set({ color: e.target.value })}
-              className="h-9 w-12 cursor-pointer rounded-lg border border-line bg-raised p-1"
+              className="h-9 w-12 cursor-pointer rounded-[10px] border border-line bg-raised p-1"
             />
           </Field>
         </div>

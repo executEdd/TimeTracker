@@ -1,5 +1,6 @@
 // Mi perfil (/perfil): la foto y cómo se ve la web para quien entró. No cambia lo que se registra.
 import { Check, Palette, Sparkles, UserRound, Wind } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { ROLE_LABELS } from '../auth/roles';
 import { getSession } from '../auth/session';
@@ -46,9 +47,16 @@ export default function Profile() {
     <div className="space-y-5">
       <PageHeader title="Mi perfil" description="Tu foto y cómo se ve la app para ti" />
       {error && <Alert>{error}</Alert>}
-      {photo && (
-        <AvatarCropper photo={photo} onClose={() => setPhoto(null)} onSave={uploadAvatar} />
-      )}
+      <AnimatePresence>
+        {photo && (
+          <AvatarCropper
+            key="foto"
+            photo={photo}
+            onClose={() => setPhoto(null)}
+            onSave={uploadAvatar}
+          />
+        )}
+      </AnimatePresence>
       <div className="grid grid-cols-3 gap-3">
         <Tile
           icon={UserRound}
@@ -103,7 +111,7 @@ export default function Profile() {
                   onClick={() => changePreferences({ accent: color })}
                   style={{ backgroundColor: color }}
                   className={cx(
-                    'grid size-9 place-items-center rounded-full text-page transition-transform hover:scale-105',
+                    'grid size-9 place-items-center rounded-full text-page transition hover:scale-105 active:scale-95',
                     on && 'ring-2 ring-ink ring-offset-2 ring-offset-surface',
                   )}
                 >
@@ -117,6 +125,7 @@ export default function Profile() {
         <Tile icon={Wind} title="Animaciones" hint="Quita los deslizamientos entre pantallas">
           <div className="flex items-center gap-2 text-ink-2 text-sm">
             <Checkbox
+              switch
               id="reducir"
               checked={preferences.reduceMotion}
               onChange={(e) => changePreferences({ reduceMotion: e.target.checked })}
@@ -130,6 +139,7 @@ export default function Profile() {
         <Tile icon={Sparkles} title="Burbuja de Conti" hint="Si tienes activada la IA">
           <div className="flex items-center gap-2 text-ink-2 text-sm">
             <Checkbox
+              switch
               id="conti"
               checked={preferences.showConti}
               onChange={(e) => changePreferences({ showConti: e.target.checked })}
